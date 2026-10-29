@@ -227,6 +227,12 @@
     Expand.insertAtCaret(el, "", match.replaceLength);
 
     if (cmd.builtin === "ocr") {
+      if (window !== window.top) {
+        alert(
+          "OCR region capture works on the top-level page. Click into the main page and run /ocr again."
+        );
+        return;
+      }
       try {
         await openOcrPanel(el);
       } catch (err) {
