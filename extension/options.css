@@ -214,10 +214,26 @@ textarea {
   background: #e5e7eb;
   color: var(--ink);
   font-weight: 700;
+  margin-bottom: 8px;
 }
 
 .btn-support:hover {
   background: #d1d5db;
+}
+
+.btn-support-secondary {
+  background: #fff;
+  border-color: #d4b8c3;
+  color: #6d213f;
+}
+
+.btn-support-secondary:hover {
+  background: #f3e8ee;
+}
+
+.field-hint a {
+  color: #6d213f;
+  font-weight: 700;
 }
 
 .privacy-note {

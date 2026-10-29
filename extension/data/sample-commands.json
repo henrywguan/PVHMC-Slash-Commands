@@ -3,28 +3,24 @@
     "id": "cmd-ack",
     "name": "Ticket acknowledgment",
     "shortcut": "/ack",
-    "category": "Remedyforce",
     "body": "Hi {{text:Caller Name}},\n\nThanks for contacting IT. I've received ticket {{text:Ticket Number}} regarding {{text:Issue Summary}}.\n\nI'll update you as soon as I have next steps.\n\n— PVHMC IT Support"
   },
   {
     "id": "cmd-triage",
     "name": "Triage note",
     "shortcut": "/triage",
-    "category": "Remedyforce",
     "body": "Triage\n- Priority: {{dropdown:Priority|Low,Medium,High,Critical}}\n- Category: {{dropdown:Category|Hardware,Software,Network,Access,Other}}\n- Impact: {{paragraph:Impact}}\n{{toggle:Needs Escalation}}\nEscalated to: {{text:Escalation Target}}\n{{/toggle:Needs Escalation}}"
   },
   {
     "id": "cmd-resolve",
     "name": "Resolution summary",
     "shortcut": "/resolve",
-    "category": "Remedyforce",
     "body": "Resolution for {{text:Ticket Number}}\n\nRoot cause: {{paragraph:Root Cause}}\nFix applied: {{paragraph:Fix Applied}}\nVerified by: {{text:Verified By}}\n\nStatus: Resolved — pending caller confirmation."
   },
   {
     "id": "cmd-sig",
     "name": "IT signature",
     "shortcut": "/sig",
-    "category": "General",
     "body": "Regards,\n{{text:Your Name}}\nPVHMC IT Support"
   }
 ]
