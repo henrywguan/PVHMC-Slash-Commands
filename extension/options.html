@@ -7,49 +7,79 @@
     <link rel="stylesheet" href="options.css" />
   </head>
   <body>
-    <div class="shell">
-      <aside>
-        <div class="brand">PVHMC Slash Commands</div>
-        <p class="aside-copy">
-          Remedyforce ticket templates with TextZen-like form fields.
-        </p>
-        <nav>
-          <button type="button" class="nav is-active" data-view="library">
-            Library
+    <header class="topbar">
+      <div class="topbar-brand">PVHMC Slash Commands</div>
+      <button type="button" id="open-settings" class="settings-btn" title="Settings">
+        <span class="gear" aria-hidden="true">⚙</span>
+        Settings
+      </button>
+    </header>
+
+    <div class="layout">
+      <aside class="sidebar">
+        <div class="sidebar-actions">
+          <button type="button" id="add-shortcut" class="btn-add">+ Add shortcut</button>
+          <button type="button" id="export-list" class="icon-btn" title="Export list">
+            ⬆
           </button>
-          <button type="button" class="nav" data-view="editor">Editor</button>
-          <button type="button" class="nav" data-view="help">Field syntax</button>
-        </nav>
-        <div class="aside-meta">
-          <div>Author: Henry Guan</div>
-          <div>Version <span id="ext-version">0.1.0</span></div>
-          <div>
-            Questions:
-            <a href="mailto:Henry.guan@pvhmc.org">Henry.guan@pvhmc.org</a>
-          </div>
+          <button type="button" id="import-list" class="icon-btn" title="Import list">
+            ⬇
+          </button>
+          <input type="file" id="import-file" accept="application/json,.json" hidden />
+        </div>
+
+        <input
+          type="search"
+          id="search"
+          class="search"
+          placeholder="Type to search shortcuts..."
+          autocomplete="off"
+        />
+
+        <div class="list-head">
+          Shortcuts List (<span id="list-count">0</span> total)
+        </div>
+        <div id="shortcut-list" class="shortcut-list" role="list"></div>
+
+        <div class="sidebar-footer">
+          <div class="help-label">Need help?</div>
+          <a
+            class="btn-support"
+            href="mailto:Henry.guan@pvhmc.org?subject=PVHMC%20Slash%20Commands%20support"
+          >
+            Support Center
+          </a>
+          <p class="privacy-note">
+            Internal tool. Your shortcuts stay in this browser unless you export
+            them.
+          </p>
         </div>
       </aside>
 
-      <main>
-        <section id="view-library" class="view is-active">
-          <header class="page-head">
-            <h1>Command library</h1>
-            <button type="button" id="new-command" class="primary">
-              New command
-            </button>
-          </header>
-          <div id="library" class="library"></div>
-        </section>
+      <main class="main">
+        <div id="empty-state" class="empty-state">
+          <div class="empty-icon" aria-hidden="true">✉</div>
+          <p>
+            Select a shortcut to edit or
+            <button type="button" id="empty-create" class="linkish">
+              create a new one
+            </button>.
+          </p>
+        </div>
 
-        <section id="view-editor" class="view">
-          <header class="page-head">
-            <h1 id="editor-title">Edit command</h1>
-            <div class="actions">
-              <button type="button" id="cancel-edit">Cancel</button>
-              <button type="button" id="save-command" class="primary">Save</button>
+        <section id="editor-panel" class="editor-panel" hidden>
+          <header class="editor-head">
+            <h1 id="editor-title">Edit shortcut</h1>
+            <div class="editor-actions">
+              <button type="button" id="delete-command" class="btn-danger">
+                Delete
+              </button>
+              <button type="button" id="save-command" class="btn-primary">
+                Save
+              </button>
             </div>
           </header>
-          <form id="editor-form" class="editor">
+          <form id="editor-form" class="editor-form">
             <input type="hidden" id="cmd-id" />
             <label>
               Name
@@ -60,11 +90,11 @@
               <input id="cmd-shortcut" required placeholder="/ack" />
             </label>
             <label>
-              Category
+              Category / tag
               <input id="cmd-category" placeholder="Remedyforce" />
             </label>
             <label class="grow">
-              Body
+              Snippet body
               <textarea
                 id="cmd-body"
                 required
@@ -72,54 +102,72 @@
                 placeholder="Hi {{text:Caller Name}}, ..."
               ></textarea>
             </label>
+            <p class="field-hint">
+              Form fields:
+              <code>{{text:Name}}</code>
+              <code>{{paragraph:Notes}}</code>
+              <code>{{dropdown:Priority|Low,High}}</code>
+              <code>{{toggle:X}}…{{/toggle:X}}</code>
+            </p>
           </form>
         </section>
 
-        <section id="view-help" class="view">
-          <header class="page-head">
-            <h1>Form field syntax</h1>
-          </header>
-          <article class="help">
-            <p>
-              Authoring mirrors TextZen’s form-field model (compiled to
-              <code>custom-command</code> spans at expand time).
-            </p>
-            <table>
-              <thead>
-                <tr>
-                  <th>Syntax</th>
-                  <th>TextZen type</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td><code>{{text:Field Name}}</code></td>
-                  <td><code>textFieldCommand</code></td>
-                </tr>
-                <tr>
-                  <td><code>{{paragraph:Notes}}</code></td>
-                  <td><code>paragraphFieldCommand</code></td>
-                </tr>
-                <tr>
-                  <td><code>{{dropdown:Priority|Low,Medium,High}}</code></td>
-                  <td><code>dropdownFieldCommand</code></td>
-                </tr>
-                <tr>
-                  <td>
-                    <code>{{toggle:Urgent}}…{{/toggle:Urgent}}</code>
-                  </td>
-                  <td><code>toggleFieldCommand</code></td>
-                </tr>
-              </tbody>
-            </table>
-            <p>
-              REA notes live in
-              <code>reference/textzen/</code> (TextZen 2.4.4 ZIP + analysis).
-            </p>
-          </article>
+        <section class="test-box">
+          <h2>Test box! Type any shortcut from the left panel in the box below…</h2>
+          <textarea
+            id="test-input"
+            placeholder="Try /ack or another shortcut here"
+            rows="4"
+          ></textarea>
+          <p class="test-note">
+            When typed, your shortcut will insert the snippet. This works on most
+            websites!
+          </p>
         </section>
       </main>
     </div>
+
+    <a
+      class="fab-errors"
+      href="mailto:Henry.guan@pvhmc.org?subject=PVHMC%20Slash%20Commands%20error%20report"
+      title="Report an error"
+    >
+      <span aria-hidden="true">💬</span>
+      For errors
+    </a>
+
+    <dialog id="settings-dialog" class="settings-dialog">
+      <form method="dialog" id="settings-form" class="settings-form">
+        <header>
+          <h2>Settings</h2>
+          <button type="submit" value="cancel" class="icon-btn" aria-label="Close">
+            ✕
+          </button>
+        </header>
+        <label class="switch-row">
+          <span>Enable slash commands</span>
+          <input type="checkbox" id="set-enabled" checked />
+        </label>
+        <label>
+          Trigger character
+          <input id="set-trigger" type="text" maxlength="3" value="/" />
+        </label>
+        <div class="settings-meta">
+          <div>Author: Henry Guan</div>
+          <div>Version <span id="ext-version">0.1.1</span></div>
+          <div>
+            Contact:
+            <a href="mailto:Henry.guan@pvhmc.org">Henry.guan@pvhmc.org</a>
+          </div>
+        </div>
+        <div class="settings-actions">
+          <button type="submit" value="save" class="btn-primary">Save settings</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script src="lib/form-fields.js"></script>
+    <script src="lib/expand.js"></script>
     <script type="module" src="options.js"></script>
   </body>
 </html>

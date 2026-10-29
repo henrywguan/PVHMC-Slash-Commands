@@ -7,7 +7,7 @@ Chrome MV3 extension that brings **TextZen-like slash commands and form fields**
 | **Name** | PVHMC Slash Commands |
 | **Author** | Henry Guan |
 | **Contact** | [Henry.guan@pvhmc.org](mailto:Henry.guan@pvhmc.org) |
-| **Version** | 0.1.1 (see `extension/manifest.json`) |
+| **Version** | 0.2.0 (see `extension/manifest.json`) |
 | **Distribution** | Internal only — **Load unpacked** (Developer mode). Not published to the Chrome Web Store. |
 
 ## Quick start (load unpacked)
@@ -28,7 +28,7 @@ Chrome MV3 extension that brings **TextZen-like slash commands and form fields**
 ### Extension surfaces
 
 - **Toolbar popup** — enable/disable, trigger character, command list, link to options
-- **Options page** — create/edit/delete commands; field-syntax help
+- **Options page** — TextZen-style library (add / export / import, unlimited list), Settings (top right), Support Center + For errors → `Henry.guan@pvhmc.org`
 - **Content script** — `/` menu in editable fields on **all websites** (`<all_urls>`); form-field modal before insert
 
 ### Form field authoring (TextZen-compatible compile target)
@@ -64,4 +64,4 @@ Seeded on first install from `extension/data/sample-commands.json`:
 
 ## Status
 
-Internal scaffold / v0.1.1 — load-unpacked distribution only. Core expand + form-field modal wired; deepen Remedyforce targeting and team share/import later if needed.
+Internal scaffold / v0.2.0 — load-unpacked distribution only. Options UI mirrors TextZen’s library layout; JSON import/export included.

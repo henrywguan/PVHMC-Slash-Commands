@@ -1,24 +1,34 @@
 import {
   getCommands,
+  saveCommands,
   upsertCommand,
-  deleteCommand
+  deleteCommand,
+  getSettings,
+  saveSettings
 } from "./lib/storage.js";
 
-const libraryEl = document.getElementById("library");
-const form = document.getElementById("editor-form");
-const editorTitle = document.getElementById("editor-title");
+const SUPPORT =
+  "mailto:Henry.guan@pvhmc.org?subject=PVHMC%20Slash%20Commands%20support";
+
+const FF = globalThis.PvhSlashFormFields;
+const Expand = globalThis.PvhSlashExpand;
+
+const listEl = document.getElementById("shortcut-list");
+const countEl = document.getElementById("list-count");
+const searchEl = document.getElementById("search");
+const emptyState = document.getElementById("empty-state");
+const editorPanel = document.getElementById("editor-panel");
+const settingsDialog = document.getElementById("settings-dialog");
+const testInput = document.getElementById("test-input");
+
+let commands = [];
+let selectedId = null;
+let settings = { trigger: "/", enabled: true };
 
 function uuid() {
   return crypto.randomUUID
     ? crypto.randomUUID()
     : `cmd-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-}
-
-function showView(name) {
-  document.querySelectorAll(".view").forEach((v) => v.classList.remove("is-active"));
-  document.querySelectorAll(".nav").forEach((n) => n.classList.remove("is-active"));
-  document.getElementById(`view-${name}`)?.classList.add("is-active");
-  document.querySelector(`.nav[data-view="${name}"]`)?.classList.add("is-active");
 }
 
 function escape(s) {
@@ -29,73 +39,98 @@ function escape(s) {
     .replace(/"/g, "&quot;");
 }
 
-async function renderLibrary() {
-  const commands = await getCommands();
-  if (!commands.length) {
-    libraryEl.innerHTML =
-      `<div class="card"><div>No commands yet. Create one to get started.</div></div>`;
+async function refresh() {
+  commands = await getCommands();
+  settings = await getSettings();
+  renderList();
+  if (selectedId) {
+    const cmd = commands.find((c) => c.id === selectedId);
+    if (cmd) openEditor(cmd, { keepSelection: true });
+    else showEmpty();
+  }
+}
+
+function filteredCommands() {
+  const q = searchEl.value.trim().toLowerCase();
+  if (!q) return commands;
+  return commands.filter(
+    (c) =>
+      c.shortcut.toLowerCase().includes(q) ||
+      c.name.toLowerCase().includes(q) ||
+      (c.category || "").toLowerCase().includes(q) ||
+      (c.body || "").toLowerCase().includes(q)
+  );
+}
+
+function renderList() {
+  const items = filteredCommands();
+  countEl.textContent = String(commands.length);
+  if (!items.length) {
+    listEl.innerHTML = `<button type="button" class="shortcut-item" disabled><span class="empty-list">${
+      commands.length ? "No matches." : "No shortcuts yet. Add one to get started."
+    }</span></button>`;
     return;
   }
-  libraryEl.innerHTML = commands
+  listEl.innerHTML = items
     .map(
-      (c) => `<article class="card" data-id="${escape(c.id)}">
-        <div>
-          <div><span class="sc">${escape(c.shortcut)}</span>${escape(c.name)}</div>
-          <div class="meta">${escape(c.category || "General")}</div>
-        </div>
-        <div class="btns">
-          <button type="button" data-act="edit">Edit</button>
-          <button type="button" class="danger" data-act="delete">Delete</button>
-        </div>
-      </article>`
+      (c) => `<button type="button" class="shortcut-item${
+        c.id === selectedId ? " is-active" : ""
+      }" data-id="${escape(c.id)}" role="listitem">
+        <span class="sc">${escape(c.shortcut)}</span>
+        <span class="nm">${escape(c.name)}</span>
+      </button>`
     )
     .join("");
 
-  libraryEl.querySelectorAll(".card").forEach((card) => {
-    const id = card.dataset.id;
-    card.querySelector('[data-act="edit"]').addEventListener("click", async () => {
-      const cmd = (await getCommands()).find((c) => c.id === id);
+  listEl.querySelectorAll(".shortcut-item[data-id]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const cmd = commands.find((c) => c.id === btn.dataset.id);
       if (cmd) openEditor(cmd);
-    });
-    card.querySelector('[data-act="delete"]').addEventListener("click", async () => {
-      if (!confirm("Delete this command?")) return;
-      await deleteCommand(id);
-      await renderLibrary();
     });
   });
 }
 
-function openEditor(cmd) {
-  document.getElementById("cmd-id").value = cmd?.id || "";
-  document.getElementById("cmd-name").value = cmd?.name || "";
-  document.getElementById("cmd-shortcut").value = cmd?.shortcut || "/";
-  document.getElementById("cmd-category").value = cmd?.category || "Remedyforce";
-  document.getElementById("cmd-body").value = cmd?.body || "";
-  editorTitle.textContent = cmd?.id ? "Edit command" : "New command";
-  showView("editor");
+function showEmpty() {
+  selectedId = null;
+  emptyState.hidden = false;
+  editorPanel.hidden = true;
+  renderList();
 }
 
-document.querySelectorAll(".nav").forEach((btn) => {
-  btn.addEventListener("click", () => showView(btn.dataset.view));
-});
+function openEditor(cmd, { keepSelection = false } = {}) {
+  selectedId = cmd.id || null;
+  emptyState.hidden = true;
+  editorPanel.hidden = false;
+  document.getElementById("editor-title").textContent = cmd.id
+    ? "Edit shortcut"
+    : "New shortcut";
+  document.getElementById("cmd-id").value = cmd.id || "";
+  document.getElementById("cmd-name").value = cmd.name || "";
+  document.getElementById("cmd-shortcut").value = cmd.shortcut || "/";
+  document.getElementById("cmd-category").value = cmd.category || "Remedyforce";
+  document.getElementById("cmd-body").value = cmd.body || "";
+  document.getElementById("delete-command").hidden = !cmd.id;
+  if (!keepSelection) renderList();
+}
 
-document.getElementById("new-command").addEventListener("click", () => {
-  openEditor({
+function blankCommand() {
+  return {
     id: "",
     name: "",
     shortcut: "/",
     category: "Remedyforce",
     body: ""
-  });
+  };
+}
+
+document.getElementById("add-shortcut").addEventListener("click", () => {
+  openEditor(blankCommand());
+});
+document.getElementById("empty-create").addEventListener("click", () => {
+  openEditor(blankCommand());
 });
 
-document.getElementById("cancel-edit").addEventListener("click", () => {
-  showView("library");
-});
-
-form.addEventListener("submit", async (e) => {
-  e.preventDefault();
-});
+searchEl.addEventListener("input", renderList);
 
 document.getElementById("save-command").addEventListener("click", async () => {
   const shortcut = document.getElementById("cmd-shortcut").value.trim();
@@ -108,18 +143,163 @@ document.getElementById("save-command").addEventListener("click", async () => {
   const command = {
     id: document.getElementById("cmd-id").value || uuid(),
     name,
-    shortcut: shortcut.startsWith("/") ? shortcut : `/${shortcut}`,
+    shortcut: shortcut.startsWith("/") || shortcut.startsWith(settings.trigger || "/")
+      ? shortcut
+      : `/${shortcut.replace(/^\/*/, "")}`,
     category: document.getElementById("cmd-category").value.trim() || "General",
     body
   };
   await upsertCommand(command);
-  await renderLibrary();
-  showView("library");
+  selectedId = command.id;
+  await refresh();
 });
 
-const versionEl = document.getElementById("ext-version");
-if (versionEl) {
-  versionEl.textContent = chrome.runtime.getManifest().version;
+document.getElementById("delete-command").addEventListener("click", async () => {
+  const id = document.getElementById("cmd-id").value;
+  if (!id) return;
+  if (!confirm("Delete this shortcut?")) return;
+  await deleteCommand(id);
+  showEmpty();
+  await refresh();
+});
+
+document.getElementById("editor-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+});
+
+document.getElementById("export-list").addEventListener("click", async () => {
+  const data = {
+    exportedAt: new Date().toISOString(),
+    extension: "PVHMC Slash Commands",
+    commands: await getCommands()
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], {
+    type: "application/json"
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `pvhmc-slash-commands-${new Date()
+    .toISOString()
+    .slice(0, 10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+});
+
+document.getElementById("import-list").addEventListener("click", () => {
+  document.getElementById("import-file").click();
+});
+
+document.getElementById("import-file").addEventListener("change", async (e) => {
+  const file = e.target.files?.[0];
+  e.target.value = "";
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const parsed = JSON.parse(text);
+    const incoming = Array.isArray(parsed)
+      ? parsed
+      : Array.isArray(parsed.commands)
+        ? parsed.commands
+        : null;
+    if (!incoming) {
+      alert("JSON must be an array of commands or { commands: [...] }.");
+      return;
+    }
+    const normalized = incoming
+      .filter((c) => c && c.shortcut && c.name && c.body != null)
+      .map((c) => ({
+        id: c.id || uuid(),
+        name: String(c.name),
+        shortcut: String(c.shortcut),
+        category: String(c.category || "General"),
+        body: String(c.body)
+      }));
+    if (!normalized.length) {
+      alert("No valid shortcuts found in that file.");
+      return;
+    }
+    const mode = confirm(
+      `Import ${normalized.length} shortcut(s).\n\nOK = replace all existing\nCancel = merge with existing`
+    );
+    if (mode) {
+      await saveCommands(normalized);
+    } else {
+      const byShortcut = new Map(commands.map((c) => [c.shortcut, c]));
+      for (const c of normalized) byShortcut.set(c.shortcut, c);
+      await saveCommands([...byShortcut.values()]);
+    }
+    selectedId = null;
+    showEmpty();
+    await refresh();
+  } catch (err) {
+    alert(`Import failed: ${err.message || err}`);
+  }
+});
+
+document.getElementById("open-settings").addEventListener("click", async () => {
+  const s = await getSettings();
+  document.getElementById("set-enabled").checked = s.enabled !== false;
+  document.getElementById("set-trigger").value = s.trigger || "/";
+  settingsDialog.showModal();
+});
+
+document.getElementById("settings-form").addEventListener("submit", async (e) => {
+  const submitter = e.submitter;
+  if (submitter?.value === "cancel") return;
+  e.preventDefault();
+  const trigger = (document.getElementById("set-trigger").value || "/").slice(0, 3);
+  settings = await saveSettings({
+    enabled: document.getElementById("set-enabled").checked,
+    trigger
+  });
+  settingsDialog.close();
+});
+
+/** Lightweight expand in the options test box (no modal for form fields). */
+testInput.addEventListener("keydown", (e) => {
+  if (!settings.enabled) return;
+  if (e.key !== " " && e.key !== "Enter" && e.key !== "Tab") return;
+  const trigger = settings.trigger || "/";
+  const value = testInput.value;
+  const pos = testInput.selectionStart;
+  const before = value.slice(0, pos);
+  const m = before.match(
+    new RegExp(`(?:^|\\s)(${escapeReg(trigger)}[^\\s]+)$`)
+  );
+  if (!m) return;
+  const token = m[1];
+  const cmd = commands.find(
+    (c) => c.shortcut.toLowerCase() === token.toLowerCase()
+  );
+  if (!cmd) return;
+  e.preventDefault();
+  const compiled = FF.compileBody(cmd.body || "");
+  // Test box uses blank defaults for form fields for a quick smoke check.
+  const { fields } = FF.extractFields(compiled);
+  const defaults = {};
+  fields.forEach((f) => {
+    if (f.fieldType === "toggle") defaults[f.fieldName] = f.defaultEnabled !== false;
+    else if (f.fieldType === "dropdown")
+      defaults[f.fieldName] = f.options?.[0]?.content || f.options?.[0]?.name || "";
+    else defaults[f.fieldName] = f.defaultValue || `[${f.fieldName}]`;
+  });
+  const text = FF.applyValues(compiled, defaults);
+  Expand.insertAtCaret(testInput, text, token.length);
+});
+
+function escapeReg(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-renderLibrary();
+const versionEl = document.getElementById("ext-version");
+if (versionEl) versionEl.textContent = chrome.runtime.getManifest().version;
+
+// Ensure Support Center always uses the contact mailto (defense in depth).
+document.querySelectorAll(".btn-support, .fab-errors").forEach((el) => {
+  if (!el.getAttribute("href")?.startsWith("mailto:")) {
+    el.setAttribute("href", SUPPORT);
+  }
+});
+
+refresh();
