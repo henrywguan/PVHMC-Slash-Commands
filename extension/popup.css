@@ -1,9 +1,9 @@
 :root {
-  --bg: #f8fafc;
+  --bg: #f5f3ea;
   --ink: #0f172a;
   --muted: #64748b;
-  --brand: #0f766e;
-  --line: #e2e8f0;
+  --brand: #6d213f;
+  --line: #e8e4d8;
   --card: #ffffff;
 }
 
@@ -17,10 +17,7 @@ body {
   padding: 14px;
   font: 13px/1.4 "Segoe UI", system-ui, sans-serif;
   color: var(--ink);
-  background:
-    radial-gradient(120% 80% at 0% 0%, #ccfbf1 0%, transparent 55%),
-    radial-gradient(100% 70% at 100% 0%, #e0f2fe 0%, transparent 50%),
-    var(--bg);
+  background: var(--bg);
 }
 
 header {
@@ -64,9 +61,9 @@ header {
 
 kbd {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  background: #ecfdf5;
+  background: #f3e8ee;
   color: var(--brand);
-  border: 1px solid #99f6e4;
+  border: 1px solid #d4b8c3;
   border-radius: 4px;
   padding: 0 4px;
 }
