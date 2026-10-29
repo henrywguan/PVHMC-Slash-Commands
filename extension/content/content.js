@@ -7,23 +7,45 @@
   const Expand = globalThis.PvhSlashExpand;
   const Modal = globalThis.PvhSlashFormModal;
 
-  let commands = [];
+  const BUILTIN_COMMANDS = [
+    {
+      id: "builtin-ocr",
+      name: "OCR capture (SAR checklist)",
+      shortcut: "/ocr",
+      builtin: "ocr"
+    }
+  ];
+
+  let userCommands = [];
   let settings = { trigger: "/", enabled: true };
   let menuEl = null;
   let activeEditable = null;
   let query = "";
   let selectedIndex = 0;
 
+  function allCommands() {
+    // Built-ins first so /ocr is easy to find; user shortcuts follow.
+    const shortcuts = new Set(
+      BUILTIN_COMMANDS.map((c) => c.shortcut.toLowerCase())
+    );
+    return [
+      ...BUILTIN_COMMANDS,
+      ...userCommands.filter(
+        (c) => !shortcuts.has(String(c.shortcut || "").toLowerCase())
+      )
+    ];
+  }
+
   function loadState() {
     chrome.storage.local.get(["commands", "settings"], (data) => {
-      commands = Array.isArray(data.commands) ? data.commands : [];
+      userCommands = Array.isArray(data.commands) ? data.commands : [];
       settings = { trigger: "/", enabled: true, ...(data.settings || {}) };
     });
   }
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== "local") return;
-    if (changes.commands) commands = changes.commands.newValue || [];
+    if (changes.commands) userCommands = changes.commands.newValue || [];
     if (changes.settings)
       settings = { trigger: "/", enabled: true, ...changes.settings.newValue };
   });
@@ -66,7 +88,7 @@
     const q = query.toLowerCase().trim();
     const trigger = (settings.trigger || "/").toLowerCase();
 
-    const scored = commands
+    const scored = allCommands()
       .map((c) => {
         const shortcut = String(c.shortcut || "").toLowerCase();
         const name = String(c.name || "").toLowerCase();
@@ -123,7 +145,7 @@
     menu.querySelectorAll(".pvh-slash-item").forEach((btn) => {
       btn.addEventListener("mousedown", (e) => {
         e.preventDefault();
-        const cmd = commands.find((c) => c.id === btn.dataset.id);
+        const cmd = allCommands().find((c) => c.id === btn.dataset.id);
         if (cmd) void runCommand(cmd);
       });
     });
@@ -188,11 +210,31 @@
     }
   }
 
+  async function openOcrPanel(insertTarget) {
+    if (!globalThis.PvhOcrPanel) {
+      throw new Error("OCR panel failed to load");
+    }
+    await globalThis.PvhOcrPanel.open({ insertTarget });
+  }
+
   async function runCommand(cmd) {
     const el = activeEditable;
     const match = el ? getTriggerMatch(el) : null;
     hideMenu();
     if (!el || !match) return;
+
+    // Clear the typed trigger token before special builtins / expands.
+    Expand.insertAtCaret(el, "", match.replaceLength);
+
+    if (cmd.builtin === "ocr") {
+      try {
+        await openOcrPanel(el);
+      } catch (err) {
+        console.error(err);
+        alert(`OCR unavailable: ${err.message || err}`);
+      }
+      return;
+    }
 
     const compiled = FF.compileBody(cmd.body || "");
     let values = {};
@@ -207,7 +249,7 @@
     }
 
     const text = await FF.applyValuesAsync(compiled, values);
-    Expand.insertAtCaret(el, text, match.replaceLength);
+    Expand.insertAtCaret(el, text, 0);
   }
 
   function caretRect(el) {
@@ -325,11 +367,11 @@
 
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     if (msg?.type === "pvh-ping") {
-      sendResponse({ ok: true, commands: commands.length });
+      sendResponse({ ok: true, commands: allCommands().length });
       return true;
     }
     if (msg?.type === "pvh-list-commands") {
-      sendResponse({ commands });
+      sendResponse({ commands: allCommands() });
       return true;
     }
   });

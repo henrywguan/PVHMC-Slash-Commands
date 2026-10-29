@@ -22,12 +22,27 @@ chrome.runtime.onInstalled.addListener(async () => {
   }
 });
 
-chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg?.type === "pvh-get-state") {
     Promise.all([getCommands(), getSettings()]).then(([commands, settings]) => {
       sendResponse({ commands, settings });
     });
     return true;
   }
+
+  if (msg?.type === "pvh-capture-visible-tab") {
+    const windowId = sender?.tab?.windowId;
+    const opts = { format: "png" };
+    const capture = windowId == null
+      ? chrome.tabs.captureVisibleTab(opts)
+      : chrome.tabs.captureVisibleTab(windowId, opts);
+    capture
+      .then((dataUrl) => sendResponse({ ok: true, dataUrl }))
+      .catch((err) =>
+        sendResponse({ ok: false, error: err?.message || String(err) })
+      );
+    return true;
+  }
+
   return false;
 });

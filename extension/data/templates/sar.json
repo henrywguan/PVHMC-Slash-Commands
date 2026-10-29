@@ -1,0 +1,108 @@
+{
+  "id": "sar",
+  "name": "System Access Request",
+  "description": "Extracts common SAR fields from OCR text and flags missing or weak values.",
+  "confidenceThreshold": 70,
+  "fields": [
+    {
+      "id": "employeeName",
+      "label": "Employee name",
+      "patterns": [
+        "employee\\s*name",
+        "requestor\\s*name",
+        "user\\s*name",
+        "full\\s*name",
+        "^name\\b"
+      ],
+      "required": true
+    },
+    {
+      "id": "employeeId",
+      "label": "Employee / user ID",
+      "patterns": [
+        "employee\\s*(id|number|#)",
+        "user\\s*id",
+        "associate\\s*id",
+        "personnel\\s*(id|number)"
+      ],
+      "required": false
+    },
+    {
+      "id": "email",
+      "label": "Email",
+      "patterns": ["e-?mail", "email\\s*address"],
+      "required": true,
+      "validate": "email"
+    },
+    {
+      "id": "department",
+      "label": "Department",
+      "patterns": ["department", "dept\\b", "cost\\s*center"],
+      "required": true
+    },
+    {
+      "id": "jobTitle",
+      "label": "Job title",
+      "patterns": ["job\\s*title", "title\\b", "position"],
+      "required": false
+    },
+    {
+      "id": "manager",
+      "label": "Manager / supervisor",
+      "patterns": [
+        "manager",
+        "supervisor",
+        "reporting\\s*manager",
+        "approver"
+      ],
+      "required": true
+    },
+    {
+      "id": "systems",
+      "label": "System(s) requested",
+      "patterns": [
+        "system\\(s\\)\\s*requested",
+        "systems?\\s*requested",
+        "application\\(s\\)",
+        "access\\s*to",
+        "system\\s*name"
+      ],
+      "required": true
+    },
+    {
+      "id": "accessLevel",
+      "label": "Access level / role",
+      "patterns": [
+        "access\\s*level",
+        "role\\b",
+        "permission\\s*level",
+        "security\\s*group"
+      ],
+      "required": false
+    },
+    {
+      "id": "startDate",
+      "label": "Start / effective date",
+      "patterns": [
+        "start\\s*date",
+        "effective\\s*date",
+        "requested\\s*date",
+        "date\\s*needed"
+      ],
+      "required": false
+    },
+    {
+      "id": "justification",
+      "label": "Business justification",
+      "patterns": [
+        "business\\s*justification",
+        "justification",
+        "reason\\s*for\\s*access",
+        "business\\s*need",
+        "comments?"
+      ],
+      "required": false,
+      "multiline": true
+    }
+  ]
+}
