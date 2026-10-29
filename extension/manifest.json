@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "PVHMC Slash Commands",
   "short_name": "PVHMC Slash",
-  "description": "Slash commands and form-field templates for Remedyforce and any Chrome text field. Author: Henry Guan.",
+  "description": "Slash commands and form-field templates for Remedyforce and any Chrome text field. Author: Henry Guan. Contact: Henry.guan@pvhmc.org",
   "version": "0.1.1",
   "version_name": "0.1.1",
   "homepage_url": "https://github.com/henrywguan/PVHMC-Slash-Commands",

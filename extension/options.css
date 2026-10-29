@@ -81,6 +81,12 @@ nav {
   opacity: 0.85;
 }
 
+.aside-meta a {
+  color: #ecfdf5;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 main {
   padding: 28px 32px 48px;
 }
