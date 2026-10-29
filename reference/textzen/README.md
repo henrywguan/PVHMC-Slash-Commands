@@ -89,6 +89,6 @@ Field-type enum names in bundle: `TEXT_SINGLE_LINE`, `TEXT_MULTI_LINE` (`paragra
 | Icon entry point | **Popup** (`action.default_popup`) + link to options (TextZen opens options only) |
 | `/shortcut` expansion | Content script slash menu + expand pipeline |
 | Form field types | text / paragraph / dropdown / toggle via `{{…}}` authoring → `custom-command` spans |
-| Salesforce/Remedyforce focus | Host matches tuned for Force.com / Lightning; still works in generic text fields |
+| All-sites expansion | Content script + host permission use `<all_urls>` (same breadth as TextZen) |
 
 See [`NOTES.md`](./NOTES.md) for file map and extraction commands.

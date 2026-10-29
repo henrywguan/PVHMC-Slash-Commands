@@ -63,4 +63,4 @@ Seeded on first install from `extension/data/sample-commands.json`:
 
 ## Status
 
-Scaffold / v0.1 — core expand + form-field modal wired; deepen Remedyforce field targeting and import/export in follow-ups.
+Internal scaffold / v0.1.1 — load-unpacked distribution only. Core expand + form-field modal wired; deepen Remedyforce targeting and team share/import later if needed.
