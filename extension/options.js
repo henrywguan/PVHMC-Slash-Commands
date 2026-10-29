@@ -19,11 +19,14 @@ const searchEl = document.getElementById("search");
 const emptyState = document.getElementById("empty-state");
 const editorPanel = document.getElementById("editor-panel");
 const settingsDialog = document.getElementById("settings-dialog");
+const datetimeDialog = document.getElementById("datetime-dialog");
 const testInput = document.getElementById("test-input");
+const bodyEl = () => document.getElementById("cmd-body");
 
 let commands = [];
 let selectedId = null;
 let settings = { trigger: "/", enabled: true };
+let selectedDateFormat = "MM/dd/yyyy";
 
 function uuid() {
   return crypto.randomUUID
@@ -255,8 +258,101 @@ document.getElementById("settings-form").addEventListener("submit", async (e) =>
   settingsDialog.close();
 });
 
+function insertAtCursor(textarea, text) {
+  const start = textarea.selectionStart ?? textarea.value.length;
+  const end = textarea.selectionEnd ?? start;
+  const before = textarea.value.slice(0, start);
+  const after = textarea.value.slice(end);
+  textarea.value = before + text + after;
+  const caret = start + text.length;
+  textarea.focus();
+  textarea.selectionStart = textarea.selectionEnd = caret;
+}
+
+function currentDateFormat() {
+  if (document.getElementById("dt-custom-toggle").checked) {
+    return document.getElementById("dt-custom-format").value.trim() || "MM/dd/yyyy";
+  }
+  return selectedDateFormat;
+}
+
+function refreshDatePreview() {
+  const format = currentDateFormat();
+  const offset = document.getElementById("dt-offset").value;
+  const preview = FF.resolveDateConfig({ format, offset });
+  document.getElementById("datetime-preview-value").textContent = preview;
+}
+
+function renderDateFormatList() {
+  const list = document.getElementById("dt-format-list");
+  const now = new Date();
+  list.innerHTML = FF.DATE_PRESETS.map((preset) => {
+    const sample = FF.formatDateTime(now, preset.value);
+    const active = preset.value === selectedDateFormat ? " is-active" : "";
+    return `<button type="button" class="dt-format-option${active}" data-format="${escape(
+      preset.value
+    )}">
+      <input type="radio" name="dt-format" ${
+        preset.value === selectedDateFormat ? "checked" : ""
+      } tabindex="-1" />
+      <span class="name">${escape(preset.label)}</span>
+      <span class="sample">${escape(sample)}</span>
+    </button>`;
+  }).join("");
+
+  list.querySelectorAll(".dt-format-option").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      selectedDateFormat = btn.dataset.format;
+      renderDateFormatList();
+      refreshDatePreview();
+    });
+  });
+}
+
+document.getElementById("insert-datetime").addEventListener("click", () => {
+  selectedDateFormat = "MM/dd/yyyy";
+  document.getElementById("dt-custom-toggle").checked = false;
+  document.getElementById("dt-custom-format").value = "";
+  document.getElementById("dt-offset").value = "";
+  document.getElementById("dt-predefined-wrap").hidden = false;
+  document.getElementById("dt-custom-wrap").hidden = true;
+  renderDateFormatList();
+  refreshDatePreview();
+  datetimeDialog.showModal();
+});
+
+document.getElementById("dt-custom-toggle").addEventListener("change", (e) => {
+  const custom = e.target.checked;
+  document.getElementById("dt-predefined-wrap").hidden = custom;
+  document.getElementById("dt-custom-wrap").hidden = !custom;
+  refreshDatePreview();
+});
+
+document.getElementById("dt-custom-format").addEventListener("input", refreshDatePreview);
+document.getElementById("dt-offset").addEventListener("input", refreshDatePreview);
+
+document.getElementById("datetime-form").addEventListener("submit", (e) => {
+  const submitter = e.submitter;
+  if (submitter?.value === "cancel") return;
+  e.preventDefault();
+  const format = currentDateFormat();
+  const offset = document.getElementById("dt-offset").value.trim();
+  const check = FF.validateOffset(offset);
+  if (!check.valid) {
+    alert(`Invalid time offset near: ${check.invalidPart}`);
+    return;
+  }
+  insertAtCursor(bodyEl(), FF.dateToken(format, offset));
+  datetimeDialog.close();
+});
+
+document.getElementById("insert-clipboard").addEventListener("click", () => {
+  insertAtCursor(bodyEl(), FF.clipboardToken());
+  bodyEl().focus();
+});
+
 /** Lightweight expand in the options test box (no modal for form fields). */
-testInput.addEventListener("keydown", (e) => {
+testInput.addEventListener("keydown", async (e) => {
   if (!settings.enabled) return;
   if (e.key !== " " && e.key !== "Enter" && e.key !== "Tab") return;
   const trigger = settings.trigger || "/";
@@ -274,7 +370,6 @@ testInput.addEventListener("keydown", (e) => {
   if (!cmd) return;
   e.preventDefault();
   const compiled = FF.compileBody(cmd.body || "");
-  // Test box uses blank defaults for form fields for a quick smoke check.
   const { fields } = FF.extractFields(compiled);
   const defaults = {};
   fields.forEach((f) => {
@@ -283,7 +378,7 @@ testInput.addEventListener("keydown", (e) => {
       defaults[f.fieldName] = f.options?.[0]?.content || f.options?.[0]?.name || "";
     else defaults[f.fieldName] = f.defaultValue || `[${f.fieldName}]`;
   });
-  const text = FF.applyValues(compiled, defaults);
+  const text = await FF.applyValuesAsync(compiled, defaults);
   Expand.insertAtCaret(testInput, text, token.length);
 });
 

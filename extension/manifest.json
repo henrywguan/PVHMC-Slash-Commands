@@ -3,8 +3,8 @@
   "name": "PVHMC Slash Commands",
   "short_name": "PVHMC Slash",
   "description": "Slash commands and form-field templates for Remedyforce and any Chrome text field. Author: Henry Guan. Contact: Henry.guan@pvhmc.org",
-  "version": "0.2.1",
-  "version_name": "0.2.1",
+  "version": "0.2.2",
+  "version_name": "0.2.2",
   "homepage_url": "https://github.com/henrywguan/PVHMC-Slash-Commands",
   "minimum_chrome_version": "114",
   "icons": {
@@ -42,6 +42,6 @@
       "run_at": "document_idle"
     }
   ],
-  "permissions": ["storage", "activeTab"],
+  "permissions": ["storage", "activeTab", "clipboardRead"],
   "host_permissions": ["<all_urls>"]
 }

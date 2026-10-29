@@ -113,6 +113,30 @@ Escalated to: {{text:Escalation Target}}
             </li>
           </ul>
         </div>
+
+        <div class="field-card">
+          <h3>Date &amp; time</h3>
+          <p>
+            Use the <strong>calendar</strong> button in the Message toolbar.
+            This inserts the date/time <em>when the shortcut expands</em>, not
+            when you build it. Optional time offset examples:
+            <code>+1d</code>, <code>-2w</code>, <code>+1M +1d</code>.
+          </p>
+          <p class="label">Examples inserted into Message</p>
+          <pre><code>{{date:MM/dd/yyyy}}
+{{date:DDDD|+1d}}</code></pre>
+        </div>
+
+        <div class="field-card">
+          <h3>Clipboard</h3>
+          <p>
+            Use the <strong>clipboard</strong> button in the Message toolbar.
+            When the shortcut expands, that spot is replaced with whatever text
+            is currently on your clipboard.
+          </p>
+          <p class="label">Inserted into Message</p>
+          <pre><code>{{clipboard}}</code></pre>
+        </div>
       </section>
 
       <section class="help-section">
@@ -142,6 +166,14 @@ Escalated to: {{text:Escalation Target}}
               <td>
                 <code>{{toggle:Label}}…{{/toggle:Label}}</code>
               </td>
+            </tr>
+            <tr>
+              <td>Date / time</td>
+              <td><code>{{date:MM/dd/yyyy}}</code> or toolbar calendar</td>
+            </tr>
+            <tr>
+              <td>Clipboard</td>
+              <td><code>{{clipboard}}</code> or toolbar clipboard</td>
             </tr>
           </tbody>
         </table>

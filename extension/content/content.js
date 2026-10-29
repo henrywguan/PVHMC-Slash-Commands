@@ -154,7 +154,7 @@
       values = collected;
     }
 
-    const text = FF.applyValues(compiled, values);
+    const text = await FF.applyValuesAsync(compiled, values);
     Expand.insertAtCaret(el, text, match.replaceLength);
   }
 
