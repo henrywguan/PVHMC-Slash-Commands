@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">PVHMC Slash Commands concept B small-size cut</title>
+  <rect width="256" height="256" rx="40" ry="40" fill="#3A1224"/>
+  <rect x="14" y="14" width="228" height="228" rx="30" ry="30" fill="#6D213F"/>
+  <g id="symbol" fill="#C5B38A" transform="translate(128 134) scale(0.9) translate(-128 -172)">
+    <rect x="44" y="172" width="168" height="18" rx="4"/>
+    <path d="M76 172 A52 52 0 0 1 180 172 H158 A30 30 0 0 0 98 172 Z"/>
+    <g transform="rotate(-72 128 172)"><rect x="118" y="64" width="16" height="52" rx="3"/></g>
+    <g transform="rotate(-36 128 172)"><rect x="118" y="64" width="16" height="52" rx="3"/></g>
+    <rect x="118" y="64" width="16" height="52" rx="3"/>
+    <g transform="rotate(36 128 172)"><rect x="118" y="64" width="16" height="52" rx="3"/></g>
+    <g transform="rotate(72 128 172)"><rect x="118" y="64" width="16" height="52" rx="3"/></g>
+  </g>
+</svg>

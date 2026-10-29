@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">PVHMC Slash Commands concept C Command Tile (black)</title>
+  <!-- Banner-frame tile: simplified sunburst + bold slash (header stack, icon-scaled). -->
+  <g id="symbol" fill="#000000">
+    <path fill-rule="evenodd" d="M36 44 H220 V220 H36 Z M56 64 H200 V200 H56 Z"/>
+    <path d="M84 124 A44 44 0 0 1 172 124 H152 A24 24 0 0 0 104 124 Z"/>
+    <g transform="rotate(-45 128 124)"><rect x="122" y="58" width="8" height="40" rx="1"/></g>
+    <rect x="122" y="52" width="8" height="44" rx="1"/>
+    <g transform="rotate(45 128 124)"><rect x="118" y="48" width="16" height="52" rx="2"/></g>
+    <path d="M112 140 L168 188 L144 198 L88 150 Z"/>
+  </g>
+</svg>

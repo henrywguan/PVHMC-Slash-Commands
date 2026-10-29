@@ -1,0 +1,49 @@
+POMONA VALLEY HOSPITAL MEDICAL CENTER (PVHMC)
+COLOR PALETTE - Exact Hex Codes
+==============================================
+
+PRIMARY BRAND COLORS (from CSS :root variables):
+
+#6D213F - Primary Burgundy/Maroon
+          Main brand identifier
+          Logo background, buttons, headings, icons
+          Most important color for extension design
+
+#54524C - Secondary Grey/Charcoal
+          Navigation text, body copy
+
+#446970 - Tertiary Teal/Blue-Grey
+          Section backgrounds, Cancer Center blocks
+
+#403B65 - Quaternary Dark Purple/Navy
+          Heart & Vascular section background
+
+#827263 - Accent Tan/Taupe
+          Secondary UI elements (--click1-color)
+
+#FFFFFF - Neutral White
+          Primary background, logo text
+
+
+VISUAL ESTIMATES (Sampled):
+
+#C5B38A - Gold/Tan
+          Logo sunburst symbol
+
+#F7F6F2 - Off-White/Cream
+          Section backgrounds
+
+#76BC21 - Bright Green
+          Leapfrog Safety Grade badge
+
+
+CHROME EXTENSION COLOR RECOMMENDATIONS:
+---------------------------------------
+Primary: #6D213F (maroon) - Background/primary element
+White: #FFFFFF - Text and symbols
+Accent: #C5B38A (gold) - Optional highlight for sunburst
+
+ACCESSIBILITY NOTES:
+- Maroon (#6D213F) on white provides excellent contrast
+- White text on maroon highly legible
+- Clean contrast ratios throughout brand

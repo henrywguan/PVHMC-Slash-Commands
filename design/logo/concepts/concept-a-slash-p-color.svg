@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">PVHMC Slash Commands concept A Slash-P (color app icon)</title>
+  <rect width="256" height="256" fill="#6D213F"/>
+  <g id="symbol">
+    <path fill="#F5E6C8" fill-rule="evenodd" d="M56 36 H100 V44 H80 V204 H100 V212 H56 V204 H72 V44 H56 Z M80 44 H128 C174 44 204 70 204 112 C204 154 174 180 128 180 H80 V152 H124 C150 152 168 136 168 112 C168 88 150 72 124 72 H80 Z"/>
+    <path fill="#C5B38A" d="M196 44 L240 176 L216 186 L172 54 Z"/>
+  </g>
+</svg>

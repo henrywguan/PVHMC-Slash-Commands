@@ -32,6 +32,18 @@ header {
   gap: 2px;
 }
 
+.brand-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.brand-mark {
+  flex: 0 0 auto;
+  border-radius: 6px;
+  display: block;
+}
+
 .brand {
   font-size: 15px;
   font-weight: 750;

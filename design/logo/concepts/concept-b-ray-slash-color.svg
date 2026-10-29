@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">PVHMC Slash Commands concept B Ray Slash (color app icon)</title>
+  <!-- 5px@128px = 10vb smoky-red frame; five identical rays at equal 36deg steps, inset so tips clear the border. -->
+  <rect width="256" height="256" rx="36" ry="36" fill="#3A1224"/>
+  <rect x="10" y="10" width="236" height="236" rx="28" ry="28" fill="#6D213F"/>
+  <g id="symbol" fill="#C5B38A" transform="translate(128 132) scale(0.88) translate(-128 -176)">
+    <rect x="52" y="176" width="152" height="15" rx="3"/>
+    <path d="M84 176 A44 44 0 0 1 172 176 H156 A28 28 0 0 0 100 176 Z"/>
+    <!-- identical 12x44 bars; equal 36-degree spacing -->
+    <g transform="rotate(-72 128 176)"><rect x="122" y="78" width="12" height="44" rx="2"/></g>
+    <g transform="rotate(-36 128 176)"><rect x="122" y="78" width="12" height="44" rx="2"/></g>
+    <rect x="122" y="78" width="12" height="44" rx="2"/>
+    <g transform="rotate(36 128 176)"><rect x="122" y="78" width="12" height="44" rx="2"/></g>
+    <g transform="rotate(72 128 176)"><rect x="122" y="78" width="12" height="44" rx="2"/></g>
+  </g>
+</svg>
