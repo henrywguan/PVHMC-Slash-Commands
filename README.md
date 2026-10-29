@@ -5,21 +5,16 @@ Type `/` in any text field → pick a shortcut → insert ticket-ready text.
 Built for PVHMC’s Remedyforce / Salesforce workflows. Runs entirely in Chrome — no cloud API, no Chrome Web Store publish. Load it unpacked and you’re set.
 
 <p align="center">
-  <img src="extension/icons/icon128.png" alt="PVHMC Slash Commands" width="72" height="72" />
+  <img src="docs/logo.png" alt="PVHMC Slash Commands" width="128" height="128" />
 </p>
 
 | | |
 |---|---|
 | **Author** | Henry Guan |
 | **Contact** | [Henry.guan@pvhmc.org](mailto:Henry.guan@pvhmc.org) |
-<<<<<<< HEAD
-| **Version** | 0.3.3 (see `extension/manifest.json`) |
-| **Distribution** | Internal only — **Load unpacked** (Developer mode). Not published to the Chrome Web Store. |
-=======
 | **Version** | 0.3.3 |
 | **Chrome** | Manifest V3 · Chrome 114+ |
 | **Distribution** | Internal — load unpacked only |
->>>>>>> origin/main
 
 ---
 
@@ -32,16 +27,7 @@ Built for PVHMC’s Remedyforce / Salesforce workflows. Runs entirely in Chrome 
 
 That’s it. Open any site, click a text field, type `/`, and the shortcut menu appears.
 
-<<<<<<< HEAD
-| Path | Purpose |
-|------|---------|
-| `extension/` | MV3 extension (popup, options, content script, sample commands, OCR) |
-| `design/logo/` | Extension logo brief, concepts, and Chrome icon kit (PVHMC brand) |
-| `.cursor/skills/logo-design/` | Integrated [logo-design skill](https://github.com/kaankiziltug/logo-design-skill) (lite) |
-| `reference/` | Internal reverse-engineering notes (not part of the end-user UI) |
-=======
 Need more detail? See [docs/install.md](docs/install.md).
->>>>>>> origin/main
 
 ---
 
@@ -104,10 +90,13 @@ extension/          ← load this folder in Chrome
   form-fields.html  In-extension field guide
   content/          Slash menu, form modal, OCR panel
   lib/              Shared helpers (fields, expand, OCR)
+  icons/            Ray Slash toolbar icons (PVHMC brand)
   ocr/vendor/       Offline Tesseract assets
   data/             Sample commands + intake template
 
-docs/               Install + usage guides (this site)
+docs/               Install + usage guides + GitHub logo
+design/logo/        Logo brief, concepts, and icon kit
+.cursor/skills/     Integrated logo-design skill (lite)
 reference/          Internal engineering notes (not part of the UI)
 ```
 
@@ -127,12 +116,8 @@ Optional but recommended: protect `main` and require the **Verify extension** ch
 
 ## Support
 
-<<<<<<< HEAD
-Internal scaffold / v0.3.3 — load-unpacked distribution only. Includes `/ocr` with local Tesseract and intake checklist/discrepancy reports (no compare mode). Toolbar icons use the Ray Slash mark from `design/logo/` (maroon / gold sunburst from pvhmc.org, smoky-red border).
-=======
 Questions, bugs, or new shortcut ideas:
 
 **[Henry.guan@pvhmc.org](mailto:Henry.guan@pvhmc.org)**
 
 Internal tool for the PVHMC team — not published to the Chrome Web Store.
->>>>>>> origin/main
