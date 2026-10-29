@@ -57,7 +57,6 @@ function filteredCommands() {
     (c) =>
       c.shortcut.toLowerCase().includes(q) ||
       c.name.toLowerCase().includes(q) ||
-      (c.category || "").toLowerCase().includes(q) ||
       (c.body || "").toLowerCase().includes(q)
   );
 }
@@ -107,7 +106,6 @@ function openEditor(cmd, { keepSelection = false } = {}) {
   document.getElementById("cmd-id").value = cmd.id || "";
   document.getElementById("cmd-name").value = cmd.name || "";
   document.getElementById("cmd-shortcut").value = cmd.shortcut || "/";
-  document.getElementById("cmd-category").value = cmd.category || "Remedyforce";
   document.getElementById("cmd-body").value = cmd.body || "";
   document.getElementById("delete-command").hidden = !cmd.id;
   if (!keepSelection) renderList();
@@ -118,7 +116,6 @@ function blankCommand() {
     id: "",
     name: "",
     shortcut: "/",
-    category: "Remedyforce",
     body: ""
   };
 }
@@ -137,7 +134,7 @@ document.getElementById("save-command").addEventListener("click", async () => {
   const name = document.getElementById("cmd-name").value.trim();
   const body = document.getElementById("cmd-body").value;
   if (!shortcut || !name || !body) {
-    alert("Name, shortcut, and body are required.");
+    alert("Name, shortcut, and message are required.");
     return;
   }
   const command = {
@@ -146,7 +143,6 @@ document.getElementById("save-command").addEventListener("click", async () => {
     shortcut: shortcut.startsWith("/") || shortcut.startsWith(settings.trigger || "/")
       ? shortcut
       : `/${shortcut.replace(/^\/*/, "")}`,
-    category: document.getElementById("cmd-category").value.trim() || "General",
     body
   };
   await upsertCommand(command);
@@ -212,7 +208,6 @@ document.getElementById("import-file").addEventListener("change", async (e) => {
         id: c.id || uuid(),
         name: String(c.name),
         shortcut: String(c.shortcut),
-        category: String(c.category || "General"),
         body: String(c.body)
       }));
     if (!normalized.length) {

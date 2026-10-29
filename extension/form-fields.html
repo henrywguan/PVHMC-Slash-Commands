@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Form fields — PVHMC Slash Commands</title>
+    <link rel="stylesheet" href="options.css" />
+    <link rel="stylesheet" href="form-fields.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="topbar-brand topbar-brand-link" href="options.html"
+        >PVHMC Slash Commands</a
+      >
+      <a class="settings-btn" href="options.html">← Back to shortcuts</a>
+    </header>
+
+    <article class="help-page">
+      <header class="help-hero">
+        <p class="eyebrow">Help</p>
+        <h1>Form fields</h1>
+        <p class="lede">
+          Form fields let one shortcut ask you for details before it inserts
+          text. Type a placeholder in the <strong>Message</strong>, then when
+          you run the shortcut a small form appears so you can fill those values
+          in.
+        </p>
+      </header>
+
+      <section class="help-section">
+        <h2>How it works</h2>
+        <ol class="steps">
+          <li>
+            In a shortcut’s <strong>Message</strong>, add a placeholder such as
+            <code>{{text:Caller Name}}</code>.
+          </li>
+          <li>
+            On any website, type the shortcut (for example
+            <code>/ack</code>) and choose it from the menu.
+          </li>
+          <li>
+            If the message has form fields, a dialog asks for each value.
+          </li>
+          <li>
+            After you click <strong>Insert</strong>, those answers replace the
+            placeholders in the final text.
+          </li>
+        </ol>
+      </section>
+
+      <section class="help-section">
+        <h2>Field types</h2>
+
+        <div class="field-card">
+          <h3>Single-line text</h3>
+          <p>One short answer on a single line (names, ticket numbers, etc.).</p>
+          <p class="label">Write this in Message</p>
+          <pre><code>{{text:Caller Name}}</code></pre>
+          <p class="label">Example message</p>
+          <pre><code>Hi {{text:Caller Name}},
+
+Thanks for contacting IT.</code></pre>
+          <p class="label">What you type in the form</p>
+          <p class="example-value">Caller Name → <em>Jordan Lee</em></p>
+          <p class="label">What gets inserted</p>
+          <pre><code>Hi Jordan Lee,
+
+Thanks for contacting IT.</code></pre>
+        </div>
+
+        <div class="field-card">
+          <h3>Paragraph (multi-line)</h3>
+          <p>Longer notes that may span several lines.</p>
+          <p class="label">Write this in Message</p>
+          <pre><code>{{paragraph:Impact}}</code></pre>
+          <p class="label">Example</p>
+          <pre><code>Impact:
+{{paragraph:Impact}}</code></pre>
+        </div>
+
+        <div class="field-card">
+          <h3>Dropdown</h3>
+          <p>
+            Pick from a fixed list. Put the field name, then a
+            <code>|</code>, then choices separated by commas.
+          </p>
+          <p class="label">Write this in Message</p>
+          <pre><code>{{dropdown:Priority|Low,Medium,High,Critical}}</code></pre>
+          <p class="label">Example message</p>
+          <pre><code>Priority: {{dropdown:Priority|Low,Medium,High,Critical}}</code></pre>
+          <p class="label">What gets inserted (if you pick High)</p>
+          <pre><code>Priority: High</code></pre>
+        </div>
+
+        <div class="field-card">
+          <h3>Toggle (optional block)</h3>
+          <p>
+            Include or skip a whole section. Wrap the optional text between a
+            start and end marker with the <strong>same</strong> name.
+          </p>
+          <p class="label">Write this in Message</p>
+          <pre><code>{{toggle:Needs Escalation}}
+Escalated to: {{text:Escalation Target}}
+{{/toggle:Needs Escalation}}</code></pre>
+          <ul>
+            <li>
+              If the toggle is <strong>on</strong>, that section (and any fields
+              inside it) is included.
+            </li>
+            <li>
+              If the toggle is <strong>off</strong>, that section is removed
+              entirely.
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="help-section">
+        <h2>Quick reference</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>What you want</th>
+              <th>Syntax</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Short text</td>
+              <td><code>{{text:Label}}</code></td>
+            </tr>
+            <tr>
+              <td>Long text</td>
+              <td><code>{{paragraph:Label}}</code></td>
+            </tr>
+            <tr>
+              <td>Choose from a list</td>
+              <td><code>{{dropdown:Label|Option A,Option B}}</code></td>
+            </tr>
+            <tr>
+              <td>Optional section</td>
+              <td>
+                <code>{{toggle:Label}}…{{/toggle:Label}}</code>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="help-section tip">
+        <h2>Tips</h2>
+        <ul>
+          <li>
+            Use clear labels — they appear as the form’s field names
+            (<code>Caller Name</code>, <code>Ticket Number</code>).
+          </li>
+          <li>
+            You can mix plain text and several fields in one Message.
+          </li>
+          <li>
+            Try a shortcut in the <strong>Test box</strong> on the options page
+            (it fills demo values so you can see the shape of the result).
+          </li>
+          <li>
+            Questions?
+            <a href="mailto:Henry.guan@pvhmc.org">Henry.guan@pvhmc.org</a>
+          </li>
+        </ul>
+      </section>
+    </article>
+  </body>
+</html>
