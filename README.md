@@ -2,6 +2,12 @@
 
 Chrome MV3 extension that brings **TextZen-like slash commands and form fields** to BMC Remedyforce / Salesforce ticket workflows for the PVHMC internal team.
 
+| | |
+|---|---|
+| **Name** | PVHMC Slash Commands |
+| **Author** | Henry Guan |
+| **Version** | 0.1.0 (see `extension/manifest.json`) |
+
 ## Quick start (load unpacked)
 
 1. Open `chrome://extensions`

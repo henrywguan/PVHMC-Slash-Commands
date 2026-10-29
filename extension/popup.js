@@ -48,4 +48,9 @@ document.getElementById("open-options").addEventListener("click", () => {
   chrome.runtime.openOptionsPage();
 });
 
+const versionEl = document.getElementById("ext-version");
+if (versionEl) {
+  versionEl.textContent = chrome.runtime.getManifest().version;
+}
+
 refresh();

@@ -72,6 +72,15 @@ nav {
   background: rgba(255, 255, 255, 0.14);
 }
 
+.aside-meta {
+  margin-top: 28px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
+  font-size: 12px;
+  line-height: 1.6;
+  opacity: 0.85;
+}
+
 main {
   padding: 28px 32px 48px;
 }

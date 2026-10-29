@@ -8,7 +8,10 @@
   </head>
   <body>
     <header>
-      <div class="brand">PVHMC Slash</div>
+      <div class="brand-block">
+        <div class="brand">PVHMC Slash Commands</div>
+        <div class="author">Henry Guan</div>
+      </div>
       <label class="switch">
         <input type="checkbox" id="enabled" checked />
         <span>Enabled</span>
@@ -35,6 +38,7 @@
 
     <footer>
       <button type="button" id="open-options">Manage commands</button>
+      <p class="credit">v<span id="ext-version">0.1.0</span> · Henry Guan</p>
     </footer>
 
     <script type="module" src="popup.js"></script>
