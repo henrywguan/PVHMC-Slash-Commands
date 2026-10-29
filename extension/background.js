@@ -1,10 +1,8 @@
 /**
- * MV3 service worker — seed sample Remedyforce commands on install.
- * Toolbar uses a popup; options remain available via
- * chrome.runtime.openOptionsPage from the popup.
+ * MV3 service worker — seed sample commands on install; tab capture for /ocr.
  */
 
-import { seedIfEmpty, getCommands, getSettings } from "./lib/storage.js";
+import { seedIfEmpty } from "./lib/storage.js";
 
 async function loadSampleCommands() {
   const url = chrome.runtime.getURL("data/sample-commands.json");
@@ -23,26 +21,19 @@ chrome.runtime.onInstalled.addListener(async () => {
 });
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-  if (msg?.type === "pvh-get-state") {
-    Promise.all([getCommands(), getSettings()]).then(([commands, settings]) => {
-      sendResponse({ commands, settings });
-    });
-    return true;
-  }
+  if (msg?.type !== "pvh-capture-visible-tab") return false;
 
-  if (msg?.type === "pvh-capture-visible-tab") {
-    const windowId = sender?.tab?.windowId;
-    const opts = { format: "png" };
-    const capture = windowId == null
+  const windowId = sender?.tab?.windowId;
+  const opts = { format: "png" };
+  const capture =
+    windowId == null
       ? chrome.tabs.captureVisibleTab(opts)
       : chrome.tabs.captureVisibleTab(windowId, opts);
-    capture
-      .then((dataUrl) => sendResponse({ ok: true, dataUrl }))
-      .catch((err) =>
-        sendResponse({ ok: false, error: err?.message || String(err) })
-      );
-    return true;
-  }
 
-  return false;
+  capture
+    .then((dataUrl) => sendResponse({ ok: true, dataUrl }))
+    .catch((err) =>
+      sendResponse({ ok: false, error: err?.message || String(err) })
+    );
+  return true;
 });

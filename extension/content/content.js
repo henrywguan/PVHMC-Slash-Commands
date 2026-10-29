@@ -1,11 +1,18 @@
 /**
  * Slash-command content script for Remedyforce / Salesforce text fields.
  * Type "/" (or configured trigger) then keep typing to filter shortcuts.
+ * OCR stack loads on demand when /ocr runs.
  */
 (() => {
   const FF = globalThis.PvhSlashFormFields;
   const Expand = globalThis.PvhSlashExpand;
   const Modal = globalThis.PvhSlashFormModal;
+
+  const OCR_SCRIPTS = [
+    "lib/ocr-template.js",
+    "lib/ocr-engine.js",
+    "content/ocr-panel.js"
+  ];
 
   const BUILTIN_COMMANDS = [
     {
@@ -22,9 +29,9 @@
   let activeEditable = null;
   let query = "";
   let selectedIndex = 0;
+  let ocrLoadPromise = null;
 
   function allCommands() {
-    // Built-ins first so /ocr is easy to find; user shortcuts follow.
     const shortcuts = new Set(
       BUILTIN_COMMANDS.map((c) => c.shortcut.toLowerCase())
     );
@@ -51,6 +58,33 @@
   });
 
   loadState();
+
+  /** Fetch + eval into the content-script world (not the page world). */
+  async function loadExtensionScript(path) {
+    const url = chrome.runtime.getURL(path);
+    const code = await fetch(url).then((r) => {
+      if (!r.ok) throw new Error(`Failed to load ${path}`);
+      return r.text();
+    });
+    (0, eval)(code);
+  }
+
+  function ensureOcrLoaded() {
+    if (globalThis.PvhOcrPanel) return Promise.resolve();
+    if (ocrLoadPromise) return ocrLoadPromise;
+    ocrLoadPromise = (async () => {
+      for (const path of OCR_SCRIPTS) {
+        await loadExtensionScript(path);
+      }
+      if (!globalThis.PvhOcrPanel) {
+        throw new Error("OCR panel failed to load");
+      }
+    })().catch((err) => {
+      ocrLoadPromise = null;
+      throw err;
+    });
+    return ocrLoadPromise;
+  }
 
   function ensureMenu() {
     if (menuEl) return menuEl;
@@ -80,10 +114,6 @@
       .replace(/"/g, "&quot;");
   }
 
-  /**
-   * Search/filter: keep showing matches while the typed query is a prefix of the
-   * shortcut (after "/") or appears in the name. Empty query → full list.
-   */
   function filtered() {
     const q = query.toLowerCase().trim();
     const trigger = (settings.trigger || "/").toLowerCase();
@@ -106,7 +136,9 @@
         return { c, score };
       })
       .filter((row) => row.score > 0)
-      .sort((a, b) => b.score - a.score || a.c.shortcut.localeCompare(b.c.shortcut));
+      .sort(
+        (a, b) => b.score - a.score || a.c.shortcut.localeCompare(b.c.shortcut)
+      );
 
     return scored.map((row) => row.c).slice(0, 12);
   }
@@ -117,7 +149,6 @@
     const trigger = settings.trigger || "/";
 
     if (!items.length) {
-      // Still show an empty state while a query is active so it feels like search.
       if (query) {
         menu.innerHTML = `<div class="pvh-slash-empty">No shortcuts match “${escapeHtml(
           trigger + query
@@ -164,11 +195,6 @@
     menu.style.left = `${Math.max(8, left)}px`;
   }
 
-  /**
-   * Find "/query" (or custom trigger) immediately before the caret.
-   * For contenteditable, walk left across text nodes so Salesforce/Lightning
-   * splits don't drop the match mid-query.
-   */
   function getTriggerMatch(el) {
     if (!Expand.isEditable(el)) return null;
     const trigger = settings.trigger || "/";
@@ -202,19 +228,10 @@
       const range = sel.getRangeAt(0).cloneRange();
       range.selectNodeContents(el);
       range.setEnd(sel.anchorNode, sel.anchorOffset);
-      // Soft limit keeps this cheap in huge editors.
-      const text = range.toString();
-      return text.slice(-200);
+      return range.toString().slice(-200);
     } catch {
       return null;
     }
-  }
-
-  async function openOcrPanel(insertTarget) {
-    if (!globalThis.PvhOcrPanel) {
-      throw new Error("OCR panel failed to load");
-    }
-    await globalThis.PvhOcrPanel.open({ insertTarget });
   }
 
   async function runCommand(cmd) {
@@ -223,7 +240,6 @@
     hideMenu();
     if (!el || !match) return;
 
-    // Clear the typed trigger token before special builtins / expands.
     Expand.insertAtCaret(el, "", match.replaceLength);
 
     if (cmd.builtin === "ocr") {
@@ -234,7 +250,8 @@
         return;
       }
       try {
-        await openOcrPanel(el);
+        await ensureOcrLoaded();
+        await globalThis.PvhOcrPanel.open({ insertTarget: el });
       } catch (err) {
         console.error(err);
         alert(`OCR unavailable: ${err.message || err}`);
@@ -310,36 +327,33 @@
     activeEditable = el;
 
     const menuOpen = menuEl && !menuEl.hidden;
-    if (menuOpen) {
-      const items = filtered();
-      if (e.key === "Escape") {
-        e.preventDefault();
-        hideMenu();
-        return;
+    if (!menuOpen) return;
+
+    const items = filtered();
+    if (e.key === "Escape") {
+      e.preventDefault();
+      hideMenu();
+      return;
+    }
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      if (items.length) {
+        selectedIndex = Math.min(selectedIndex + 1, items.length - 1);
+        renderMenu(caretRect(el));
       }
-      if (e.key === "ArrowDown") {
-        e.preventDefault();
-        if (items.length) {
-          selectedIndex = Math.min(selectedIndex + 1, items.length - 1);
-          renderMenu(caretRect(el));
-        }
-        return;
+      return;
+    }
+    if (e.key === "ArrowUp") {
+      e.preventDefault();
+      if (items.length) {
+        selectedIndex = Math.max(selectedIndex - 1, 0);
+        renderMenu(caretRect(el));
       }
-      if (e.key === "ArrowUp") {
-        e.preventDefault();
-        if (items.length) {
-          selectedIndex = Math.max(selectedIndex - 1, 0);
-          renderMenu(caretRect(el));
-        }
-        return;
-      }
-      if (e.key === "Enter" || e.key === "Tab") {
-        if (items[selectedIndex]) {
-          e.preventDefault();
-          void runCommand(items[selectedIndex]);
-        }
-        return;
-      }
+      return;
+    }
+    if ((e.key === "Enter" || e.key === "Tab") && items[selectedIndex]) {
+      e.preventDefault();
+      void runCommand(items[selectedIndex]);
     }
   }
 
@@ -351,7 +365,6 @@
   }
 
   function onBlur(e) {
-    // Ignore blurs that move into the slash menu itself.
     const next = e.relatedTarget;
     if (next && menuEl && menuEl.contains(next)) return;
     setTimeout(() => {
@@ -370,15 +383,4 @@
   document.addEventListener("keydown", onKeyDown, true);
   document.addEventListener("input", onInput, true);
   document.addEventListener("blur", onBlur, true);
-
-  chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
-    if (msg?.type === "pvh-ping") {
-      sendResponse({ ok: true, commands: allCommands().length });
-      return true;
-    }
-    if (msg?.type === "pvh-list-commands") {
-      sendResponse({ commands: allCommands() });
-      return true;
-    }
-  });
 })();

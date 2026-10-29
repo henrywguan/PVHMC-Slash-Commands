@@ -1,0 +1,95 @@
+.pvh-slash-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483646;
+  background: rgba(15, 23, 42, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+
+.pvh-slash-modal {
+  background: #fff;
+  color: #0f172a;
+  width: min(420px, calc(100vw - 32px));
+  max-height: min(80vh, 640px);
+  overflow: auto;
+  border-radius: 12px;
+  box-shadow: 0 18px 50px rgba(15, 23, 42, 0.28);
+  padding: 20px 20px 16px;
+}
+
+.pvh-slash-modal h2 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.pvh-slash-modal .sub {
+  margin: 0 0 16px;
+  font-size: 12px;
+  color: #64748b;
+}
+
+.pvh-slash-field {
+  margin-bottom: 12px;
+}
+
+.pvh-slash-field label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 4px;
+  color: #334155;
+}
+
+.pvh-slash-field input[type="text"],
+.pvh-slash-field textarea,
+.pvh-slash-field select {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 13px;
+  background: #f8fafc;
+}
+
+.pvh-slash-field textarea {
+  min-height: 72px;
+  resize: vertical;
+}
+
+.pvh-slash-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.pvh-slash-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.pvh-slash-actions button {
+  border: 0;
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-size: 13px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.pvh-slash-cancel {
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.pvh-slash-insert {
+  background: #0f766e;
+  color: #fff;
+}
