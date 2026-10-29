@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PVHMC Slash Commands — Options</title>
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <aside>
+        <div class="brand">PVHMC Slash</div>
+        <p class="aside-copy">
+          Remedyforce ticket templates with TextZen-like form fields.
+        </p>
+        <nav>
+          <button type="button" class="nav is-active" data-view="library">
+            Library
+          </button>
+          <button type="button" class="nav" data-view="editor">Editor</button>
+          <button type="button" class="nav" data-view="help">Field syntax</button>
+        </nav>
+      </aside>
+
+      <main>
+        <section id="view-library" class="view is-active">
+          <header class="page-head">
+            <h1>Command library</h1>
+            <button type="button" id="new-command" class="primary">
+              New command
+            </button>
+          </header>
+          <div id="library" class="library"></div>
+        </section>
+
+        <section id="view-editor" class="view">
+          <header class="page-head">
+            <h1 id="editor-title">Edit command</h1>
+            <div class="actions">
+              <button type="button" id="cancel-edit">Cancel</button>
+              <button type="button" id="save-command" class="primary">Save</button>
+            </div>
+          </header>
+          <form id="editor-form" class="editor">
+            <input type="hidden" id="cmd-id" />
+            <label>
+              Name
+              <input id="cmd-name" required placeholder="Ticket acknowledgment" />
+            </label>
+            <label>
+              Shortcut
+              <input id="cmd-shortcut" required placeholder="/ack" />
+            </label>
+            <label>
+              Category
+              <input id="cmd-category" placeholder="Remedyforce" />
+            </label>
+            <label class="grow">
+              Body
+              <textarea
+                id="cmd-body"
+                required
+                rows="14"
+                placeholder="Hi {{text:Caller Name}}, ..."
+              ></textarea>
+            </label>
+          </form>
+        </section>
+
+        <section id="view-help" class="view">
+          <header class="page-head">
+            <h1>Form field syntax</h1>
+          </header>
+          <article class="help">
+            <p>
+              Authoring mirrors TextZen’s form-field model (compiled to
+              <code>custom-command</code> spans at expand time).
+            </p>
+            <table>
+              <thead>
+                <tr>
+                  <th>Syntax</th>
+                  <th>TextZen type</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>{{text:Field Name}}</code></td>
+                  <td><code>textFieldCommand</code></td>
+                </tr>
+                <tr>
+                  <td><code>{{paragraph:Notes}}</code></td>
+                  <td><code>paragraphFieldCommand</code></td>
+                </tr>
+                <tr>
+                  <td><code>{{dropdown:Priority|Low,Medium,High}}</code></td>
+                  <td><code>dropdownFieldCommand</code></td>
+                </tr>
+                <tr>
+                  <td>
+                    <code>{{toggle:Urgent}}…{{/toggle:Urgent}}</code>
+                  </td>
+                  <td><code>toggleFieldCommand</code></td>
+                </tr>
+              </tbody>
+            </table>
+            <p>
+              REA notes live in
+              <code>reference/textzen/</code> (TextZen 2.4.4 ZIP + analysis).
+            </p>
+          </article>
+        </section>
+      </main>
+    </div>
+    <script type="module" src="options.js"></script>
+  </body>
+</html>

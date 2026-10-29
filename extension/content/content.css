@@ -1,0 +1,53 @@
+.pvh-slash-menu {
+  position: fixed;
+  z-index: 2147483645;
+  width: 340px;
+  max-height: 280px;
+  overflow: auto;
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  box-shadow: 0 12px 40px rgba(15, 23, 42, 0.18);
+  padding: 6px;
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+
+.pvh-slash-item {
+  display: grid;
+  grid-template-columns: 88px 1fr auto;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 12px;
+  color: inherit;
+}
+
+.pvh-slash-item:hover,
+.pvh-slash-item.is-active {
+  background: #ecfdf5;
+}
+
+.pvh-slash-item .sc {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-weight: 700;
+  color: #0f766e;
+}
+
+.pvh-slash-item .nm {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pvh-slash-item .cat {
+  color: #94a3b8;
+  font-size: 11px;
+}

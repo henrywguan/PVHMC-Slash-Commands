@@ -1,0 +1,55 @@
+{
+  "manifest_version": 3,
+  "name": "PVHMC Slash Commands",
+  "description": "Remedyforce ticket slash commands with TextZen-like form fields.",
+  "version": "0.1.0",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "PVHMC Slash Commands",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "options_page": "options.html",
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.salesforce.com/*",
+        "https://*.force.com/*",
+        "https://*.lightning.force.com/*",
+        "https://*.visual.force.com/*",
+        "http://localhost/*",
+        "https://localhost/*"
+      ],
+      "js": [
+        "lib/form-fields.js",
+        "lib/expand.js",
+        "content/form-modal.js",
+        "content/content.js"
+      ],
+      "css": ["content/content.css"],
+      "all_frames": true,
+      "run_at": "document_idle"
+    }
+  ],
+  "permissions": ["storage", "activeTab"],
+  "host_permissions": [
+    "https://*.salesforce.com/*",
+    "https://*.force.com/*",
+    "https://*.lightning.force.com/*",
+    "https://*.visual.force.com/*"
+  ]
+}

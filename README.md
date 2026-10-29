@@ -1,2 +1,58 @@
-# PVHMC-Slash-Commands
-PVHMC Slash commands -- reverse engineer textzen and replicate for internal team usage
+# PVHMC Slash Commands
+
+Chrome MV3 extension that brings **TextZen-like slash commands and form fields** to BMC Remedyforce / Salesforce ticket workflows for the PVHMC internal team.
+
+## Quick start (load unpacked)
+
+1. Open `chrome://extensions`
+2. Enable **Developer mode**
+3. **Load unpacked** → select the `extension/` folder in this repo
+4. Pin **PVHMC Slash**, open a Remedyforce/Salesforce text field, type `/`
+
+## What’s included
+
+| Path | Purpose |
+|------|---------|
+| `extension/` | MV3 extension (popup, options, content script, sample commands) |
+| `reference/textzen/` | TextZen **2.4.4** ZIP + reverse-engineering analysis (REA) |
+
+### Extension surfaces
+
+- **Toolbar popup** — enable/disable, trigger character, command list, link to options
+- **Options page** — create/edit/delete commands; field-syntax help
+- **Content script** — `/` menu in editable fields on Salesforce / Force.com hosts; form-field modal before insert
+
+### Form field authoring (TextZen-compatible compile target)
+
+```
+{{text:Caller Name}}
+{{paragraph:Impact}}
+{{dropdown:Priority|Low,Medium,High,Critical}}
+{{toggle:Needs Escalation}}
+Escalated to: {{text:Escalation Target}}
+{{/toggle:Needs Escalation}}
+```
+
+Compiled at expand-time to TextZen-style `span.custom-command` blots (`textFieldCommand`, `paragraphFieldCommand`, `dropdownFieldCommand`, `toggleFieldCommand`).
+
+## TextZen REA
+
+See [`reference/textzen/README.md`](reference/textzen/README.md).
+
+```bash
+cd reference/textzen
+unzip Text-Zen-2.4.4.zip -d unpacked   # unpacked/ is gitignored
+```
+
+## Sample commands
+
+Seeded on first install from `extension/data/sample-commands.json`:
+
+- `/ack` — ticket acknowledgment  
+- `/triage` — triage note with dropdowns + toggle  
+- `/resolve` — resolution summary  
+- `/sig` — signature  
+
+## Status
+
+Scaffold / v0.1 — core expand + form-field modal wired; deepen Remedyforce field targeting and import/export in follow-ups.
