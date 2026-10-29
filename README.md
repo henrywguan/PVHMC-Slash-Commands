@@ -7,6 +7,7 @@ Chrome MV3 extension that brings **TextZen-like slash commands and form fields**
 | **Name** | PVHMC Slash Commands |
 | **Author** | Henry Guan |
 | **Version** | 0.1.1 (see `extension/manifest.json`) |
+| **Distribution** | Internal only — **Load unpacked** (Developer mode). Not published to the Chrome Web Store. |
 
 ## Quick start (load unpacked)
 
