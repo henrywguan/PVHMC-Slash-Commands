@@ -217,14 +217,14 @@ document.getElementById("import-file").addEventListener("change", async (e) => {
       alert("No valid shortcuts found in that file.");
       return;
     }
-    const replace = confirm(
-      `Import ${normalized.length} shortcut(s)?\n\nOK = replace the entire library\nCancel = abort import`
+    const proceed = confirm(
+      `Import ${normalized.length} shortcut(s)?\n\nOK = continue\nCancel = abort`
     );
-    if (!replace) return;
-    const mergeInstead = confirm(
-      "Replace library?\n\nOK = replace all\nCancel = merge (update matching shortcuts, keep the rest)"
+    if (!proceed) return;
+    const replaceAll = confirm(
+      "How should import apply?\n\nOK = replace the entire library\nCancel = merge (update matching shortcuts, keep the rest)"
     );
-    if (mergeInstead) {
+    if (replaceAll) {
       await saveCommands(normalized);
     } else {
       const byShortcut = new Map(commands.map((c) => [c.shortcut, c]));

@@ -10,5 +10,5 @@ node_modules/
 dist/
 *.log
 
-# REA: keep ZIP + notes; ignore unpacked binaries
+# Internal REA unpack directory (keep ZIP + notes tracked)
 reference/textzen/unpacked/

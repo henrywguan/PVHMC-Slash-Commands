@@ -145,9 +145,6 @@
 .pvh-ocr-check-item.ok .mark {
   color: #15803d;
 }
-.pvh-ocr-check-item.empty .mark {
-  color: #9ca3af;
-}
 
 .pvh-ocr-check-item .meta {
   color: #6b7280;
@@ -187,14 +184,6 @@
   overflow: auto;
 }
 
-.pvh-ocr-select {
-  width: 100%;
-  border: 1px solid #e8e4d8;
-  border-radius: 8px;
-  padding: 8px 10px;
-  background: #fff;
-  font: inherit;
-}
 
 .pvh-ocr-overlay {
   position: fixed;

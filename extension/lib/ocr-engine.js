@@ -1,11 +1,7 @@
 /**
  * Local Tesseract.js OCR (fully offline; vendor files under ocr/vendor).
  */
-(function (root, factory) {
-  const api = factory();
-  if (typeof module !== "undefined" && module.exports) module.exports = api;
-  root.PvhOcrEngine = api;
-})(typeof globalThis !== "undefined" ? globalThis : self, function () {
+(function (root) {
   let workerPromise = null;
   const DEFAULT_THRESHOLD = 70;
 
@@ -31,7 +27,7 @@
     if (workerPromise) return workerPromise;
     workerPromise = (async () => {
       const Tesseract = await loadTesseractScript();
-      const worker = await Tesseract.createWorker("eng", 1, {
+      return Tesseract.createWorker("eng", 1, {
         workerPath: extensionUrl("ocr/vendor/worker.min.js"),
         corePath: extensionUrl("ocr/vendor/"),
         langPath: extensionUrl("ocr/vendor/lang"),
@@ -39,7 +35,6 @@
           if (typeof onProgress === "function") onProgress(m);
         }
       });
-      return worker;
     })();
     try {
       return await workerPromise;
@@ -49,9 +44,7 @@
     }
   }
 
-  /**
-   * Downscale large images for speed while keeping form text readable.
-   */
+  /** Downscale large images for speed while keeping form text readable. */
   async function prepareImage(sourceCanvasOrUrl, maxSide = 1600) {
     const img = await loadImage(sourceCanvasOrUrl);
     const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
@@ -77,32 +70,37 @@
     });
   }
 
+  function escapeHtml(s) {
+    return String(s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
   function wordsFromResult(result, threshold) {
     const words = [];
-    const rawWords = result?.data?.words || [];
-    rawWords.forEach((w) => {
+    (result?.data?.words || []).forEach((w) => {
       const text = (w.text || "").trim();
       if (!text) return;
+      const confidence = Number(w.confidence) || 0;
       words.push({
         text,
-        confidence: Number(w.confidence) || 0,
-        low: (Number(w.confidence) || 0) < threshold,
+        confidence,
+        low: confidence < threshold,
         bbox: w.bbox || null
       });
     });
     return words;
   }
 
-  /**
-   * Build HTML transcript with low-confidence words wrapped for highlighting.
-   */
+  /** Build HTML transcript with low-confidence words highlighted. */
   function buildHighlightedHtml(result, threshold = DEFAULT_THRESHOLD) {
     const words = result?.data?.words || [];
     if (!words.length) {
       return escapeHtml(result?.data?.text || "").replace(/\n/g, "<br>");
     }
 
-    // Reconstruct roughly in reading order with spaces/newlines from bbox gaps.
     let html = "";
     let prev = null;
     words.forEach((w) => {
@@ -117,24 +115,15 @@
       }
       const conf = Number(w.confidence) || 0;
       const safe = escapeHtml(text);
-      if (conf < threshold) {
-        html += `<mark class="ocr-low" title="Confidence ${Math.round(
-          conf
-        )}%">${safe}</mark>`;
-      } else {
-        html += safe;
-      }
+      html +=
+        conf < threshold
+          ? `<mark class="ocr-low" title="Confidence ${Math.round(
+              conf
+            )}%">${safe}</mark>`
+          : safe;
       prev = w;
     });
     return html;
-  }
-
-  function escapeHtml(s) {
-    return String(s)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
   }
 
   async function recognize(imageSource, options = {}) {
@@ -151,22 +140,5 @@
     };
   }
 
-  async function terminate() {
-    if (!workerPromise) return;
-    try {
-      const worker = await workerPromise;
-      await worker.terminate();
-    } catch {
-      /* ignore */
-    }
-    workerPromise = null;
-  }
-
-  return {
-    DEFAULT_THRESHOLD,
-    recognize,
-    terminate,
-    buildHighlightedHtml,
-    prepareImage
-  };
-});
+  root.PvhOcrEngine = { DEFAULT_THRESHOLD, recognize };
+})(typeof globalThis !== "undefined" ? globalThis : self);
