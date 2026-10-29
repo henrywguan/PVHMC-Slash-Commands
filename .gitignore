@@ -1,0 +1,14 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
+
+# Node (if added later)
+node_modules/
+dist/
+*.log
+
+# TextZen REA: keep ZIP + notes; ignore unpacked binaries
+reference/textzen/unpacked/

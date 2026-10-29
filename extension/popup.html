@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PVHMC Slash Commands</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand-block">
+        <div class="brand">PVHMC Slash Commands</div>
+        <div class="author">Henry Guan</div>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="enabled" checked />
+        <span>Enabled</span>
+      </label>
+    </header>
+
+    <p class="hint">
+      Type <kbd id="trigger-label">/</kbd> in any text field on any site, then
+      pick a command.
+    </p>
+
+    <label class="field">
+      <span>Trigger</span>
+      <input id="trigger" type="text" maxlength="3" value="/" />
+    </label>
+
+    <section>
+      <div class="row">
+        <h2>Commands</h2>
+        <span id="count" class="muted"></span>
+      </div>
+      <ul id="list"></ul>
+    </section>
+
+    <footer>
+      <button type="button" id="open-options">Manage commands</button>
+      <p class="credit">
+        v<span id="ext-version">0.1.0</span> · Henry Guan<br />
+        <a href="mailto:Henry.guan@pvhmc.org">Henry.guan@pvhmc.org</a>
+      </p>
+    </footer>
+
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>
