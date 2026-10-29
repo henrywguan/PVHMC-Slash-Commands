@@ -1,11 +1,11 @@
 /**
- * In-page OCR panel — Copilot-like intake workflow (no API, no compare mode):
+ * In-page OCR panel — intake workflow (no API, no compare mode):
  * transcript + confidence highlights, structured fields, discrepancies,
  * normalized one-liner, confidence summary.
  */
 (function (root) {
   const Engine = () => root.PvhOcrEngine;
-  const Tpl = () => root.PvhSarTemplate || root.PvhOcrTemplate;
+  const Tpl = () => root.PvhOcrTemplate;
 
   let rootEl = null;
   let lastResult = null;
@@ -20,16 +20,6 @@
       );
     }
     return Promise.resolve();
-  }
-
-  function loadCssOnce() {
-    const id = "pvh-ocr-panel-css";
-    if (document.getElementById(id)) return;
-    const link = document.createElement("link");
-    link.id = id;
-    link.rel = "stylesheet";
-    link.href = chrome.runtime.getURL("content/ocr-panel.css");
-    document.documentElement.appendChild(link);
   }
 
   async function loadTemplate() {
@@ -97,7 +87,6 @@
   }
 
   function ensurePanel() {
-    loadCssOnce();
     if (rootEl) return rootEl;
     rootEl = document.createElement("div");
     rootEl.className = "pvh-ocr-root";

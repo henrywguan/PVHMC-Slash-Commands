@@ -1,13 +1,8 @@
 /**
  * OCR intake template: extract visible fields only, never invent values,
- * flag Missing / Review Required from OCR confidence (Copilot-like checklist).
+ * flag Missing / Review Required from OCR confidence.
  */
-(function (root, factory) {
-  const api = factory();
-  if (typeof module !== "undefined" && module.exports) module.exports = api;
-  root.PvhSarTemplate = api;
-  root.PvhOcrTemplate = api;
-})(typeof globalThis !== "undefined" ? globalThis : self, function () {
+(function (root) {
   function normalizeText(text) {
     return String(text || "")
       .replace(/\r\n/g, "\n")
@@ -42,6 +37,71 @@
     return left.length > 0 && left.length < 40;
   }
 
+  function matchSameLine(line, match) {
+    const value = valueAfterLabel(line, match.index + match[0].length);
+    if (!value) return null;
+    return {
+      value,
+      source: "same-line",
+      matchedLabel: match[0],
+      lineText: line
+    };
+  }
+
+  function matchFollowingLines(lines, startIndex, field, matchedLabel) {
+    const maxLook = Math.min(
+      startIndex + (field.multiline ? 6 : 3),
+      lines.length
+    );
+    for (let j = startIndex + 1; j < maxLook; j++) {
+      const candidate = lines[j];
+      if (!candidate) continue;
+      if (
+        isLikelyNewLabel(candidate) &&
+        candidate.length < 48 &&
+        !field.multiline
+      ) {
+        break;
+      }
+      if (field.multiline) {
+        const block = [];
+        for (let k = j; k < lines.length; k++) {
+          const L = lines[k];
+          if (k > j && isLikelyNewLabel(L)) break;
+          block.push(L);
+        }
+        if (block.length) {
+          return {
+            value: block.join("\n"),
+            source: "block",
+            matchedLabel,
+            lineText: block.join(" ")
+          };
+        }
+      }
+      return {
+        value: candidate,
+        source: "next-line",
+        matchedLabel,
+        lineText: candidate
+      };
+    }
+    return null;
+  }
+
+  function matchInlineJoined(joined, pattern) {
+    const inline = new RegExp(`(?:${pattern})\\s*[:：]\\s*(.+)`, "i");
+    const im = joined.match(inline);
+    if (!im?.[1]) return null;
+    const value = im[1].split("\n")[0].trim();
+    return {
+      value,
+      source: "inline",
+      matchedLabel: pattern,
+      lineText: value
+    };
+  }
+
   function extractField(text, field) {
     const lines = lineList(text);
     const joined = lines.join("\n");
@@ -53,74 +113,20 @@
         const m = line.match(labelRe);
         if (!m) continue;
 
-        // Prefer "Label: value" on the same line.
-        const sameLine = valueAfterLabel(line, m.index + m[0].length);
-        if (sameLine) {
-          return {
-            value: sameLine,
-            source: "same-line",
-            matchedLabel: m[0],
-            lineText: line
-          };
-        }
+        const sameLine = matchSameLine(line, m);
+        if (sameLine) return sameLine;
 
-        for (
-          let j = i + 1;
-          j < Math.min(i + (field.multiline ? 6 : 3), lines.length);
-          j++
-        ) {
-          const candidate = lines[j];
-          if (!candidate) continue;
-          if (
-            isLikelyNewLabel(candidate) &&
-            candidate.length < 48 &&
-            !field.multiline
-          ) {
-            break;
-          }
-          if (field.multiline) {
-            const block = [];
-            for (let k = j; k < lines.length; k++) {
-              const L = lines[k];
-              if (k > j && isLikelyNewLabel(L)) break;
-              block.push(L);
-            }
-            if (block.length) {
-              return {
-                value: block.join("\n"),
-                source: "block",
-                matchedLabel: m[0],
-                lineText: block.join(" ")
-              };
-            }
-          }
-          return {
-            value: candidate,
-            source: "next-line",
-            matchedLabel: m[0],
-            lineText: candidate
-          };
-        }
+        const following = matchFollowingLines(lines, i, field, m[0]);
+        if (following) return following;
       }
 
-      const inline = new RegExp(`(?:${pattern})\\s*[:：]\\s*(.+)`, "i");
-      const im = joined.match(inline);
-      if (im && im[1]) {
-        const value = im[1].split("\n")[0].trim();
-        return {
-          value,
-          source: "inline",
-          matchedLabel: pattern,
-          lineText: value
-        };
-      }
+      const inline = matchInlineJoined(joined, pattern);
+      if (inline) return inline;
     }
     return { value: "", source: null, matchedLabel: null, lineText: "" };
   }
 
-  /**
-   * Map OCR word confidences onto an extracted value (exact text only — no guessing).
-   */
+  /** Map OCR word confidences onto an extracted value (exact text only). */
   function confidenceForValue(value, words, thresholds) {
     const highAt = thresholds.high ?? 85;
     const midAt = thresholds.mid ?? 70;
@@ -162,53 +168,60 @@
   }
 
   function evaluateField(field, extracted, words, thresholds) {
-    const value = (extracted.value || "").trim(); // never invent
+    const value = (extracted.value || "").trim();
     const issues = [];
     const discrepancy = [];
     let status = "ok";
     let flag = null;
-
     const conf = confidenceForValue(value, words, thresholds);
 
+    function mark(nextStatus, nextFlag, discMsg, issueMsg) {
+      if (nextStatus === "missing" || status !== "missing") status = nextStatus;
+      flag = flag || nextFlag;
+      if (discMsg) discrepancy.push(discMsg);
+      if (issueMsg) issues.push(issueMsg);
+    }
+
     if (!value) {
-      status = "missing";
-      flag = "Missing";
-      discrepancy.push(`${field.label}: Missing from image`);
-      issues.push("Not Found");
+      mark(
+        "missing",
+        "Missing",
+        `${field.label}: Missing from image`,
+        "Not Found"
+      );
     } else {
       if (field.validate === "email" && !looksLikeEmail(value)) {
-        status = "warn";
-        flag = "Review Required";
-        discrepancy.push(
-          `${field.label}: Review Required (value does not look like an email)`
+        mark(
+          "warn",
+          "Review Required",
+          `${field.label}: Review Required (value does not look like an email)`,
+          "Does not look like an email address."
         );
-        issues.push("Does not look like an email address.");
       } else if (field.validate === "phone" && !looksLikePhone(value)) {
-        status = "warn";
-        flag = "Review Required";
-        discrepancy.push(
-          `${field.label}: Review Required (value does not look like a phone number)`
+        mark(
+          "warn",
+          "Review Required",
+          `${field.label}: Review Required (value does not look like a phone number)`,
+          "Does not look like a phone number."
         );
-        issues.push("Does not look like a phone number.");
       }
 
       if (conf.level === "Low") {
-        status = status === "missing" ? status : "warn";
-        flag = flag || "Review Required";
-        discrepancy.push(
+        mark(
+          "warn",
+          "Review Required",
           `${field.label}: Review Required (low OCR confidence${
             conf.score != null ? ` ~${Math.round(conf.score)}%` : ""
-          })`
+          })`,
+          "Low-confidence OCR result — verify against the image."
         );
-        issues.push("Low-confidence OCR result — verify against the image.");
       } else if (conf.level === "Medium" && !flag) {
-        // Soft uncertainty without inventing alternate readings.
-        flag = "Uncertain";
-        if (status === "ok") status = "warn";
-        discrepancy.push(
-          `${field.label}: Uncertain (medium OCR confidence — spot-check recommended)`
+        mark(
+          "warn",
+          "Uncertain",
+          `${field.label}: Uncertain (medium OCR confidence — spot-check recommended)`,
+          "Medium OCR confidence — spot-check recommended."
         );
-        issues.push("Medium OCR confidence — spot-check recommended.");
       }
     }
 
@@ -249,12 +262,7 @@
       templateName: template.name,
       rules: template.rules || [],
       fields,
-      summary: {
-        filled,
-        total: fields.length,
-        missing,
-        warnings
-      }
+      summary: { filled, total: fields.length, missing, warnings }
     };
     result.reports = {
       structured: formatStructured(result),
@@ -302,12 +310,7 @@
     ].join("\n");
   }
 
-  /** @deprecated use formatFullReport / reports.full */
-  function formatChecklistText(result) {
-    return result.reports?.full || formatFullReport(result);
-  }
-
-  return {
+  root.PvhOcrTemplate = {
     normalizeText,
     extractField,
     runTemplate,
@@ -316,8 +319,7 @@
     formatDiscrepancies,
     formatConfidence,
     formatFullReport,
-    formatChecklistText,
     looksLikeEmail,
     looksLikePhone
   };
-});
+})(typeof globalThis !== "undefined" ? globalThis : self);

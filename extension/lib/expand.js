@@ -1,11 +1,7 @@
 /**
  * Insert expanded text into the active editable element.
  */
-(function (root, factory) {
-  const api = factory();
-  if (typeof module !== "undefined" && module.exports) module.exports = api;
-  root.PvhSlashExpand = api;
-})(typeof globalThis !== "undefined" ? globalThis : self, function () {
+(function (root) {
   function isEditable(el) {
     if (!el || el.nodeType !== 1) return false;
     if (el.isContentEditable) return true;
@@ -38,7 +34,7 @@
 
   /**
    * Replace `replaceLength` characters before the caret with `text`.
-   * For contenteditable, uses a simple text-node / selection approach.
+   * For contenteditable, prefers expanding within the same text node.
    */
   function insertAtCaret(el, text, replaceLength = 0) {
     if (!el) return false;
@@ -48,7 +44,6 @@
       if (!sel || !sel.rangeCount) return false;
       const range = sel.getRangeAt(0);
       if (replaceLength > 0) {
-        // Expand range backward by replaceLength within the same text node when possible.
         const { startContainer, startOffset } = range;
         if (startContainer.nodeType === Node.TEXT_NODE) {
           const from = Math.max(0, startOffset - replaceLength);
@@ -82,5 +77,5 @@
     return false;
   }
 
-  return { isEditable, deepestEditable, insertAtCaret };
-});
+  root.PvhSlashExpand = { isEditable, deepestEditable, insertAtCaret };
+})(typeof globalThis !== "undefined" ? globalThis : self);

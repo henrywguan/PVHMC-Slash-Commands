@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  verify:
+    name: Verify extension
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Manifest + syntax checks
+        run: |
+          set -euo pipefail
+          python3 -m json.tool extension/manifest.json >/dev/null
+          python3 -m json.tool extension/data/sample-commands.json >/dev/null
+          python3 -m json.tool extension/data/templates/intake.json >/dev/null
+          test -f extension/background.js
+          test -f extension/content/content.js
+          if command -v node >/dev/null; then
+            find extension -name '*.js' ! -path '*/ocr/vendor/*' -print0 \
+              | xargs -0 -n1 node --check
+          fi
