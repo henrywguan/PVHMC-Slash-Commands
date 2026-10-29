@@ -1,19 +1,20 @@
 /**
- * In-page OCR panel: region capture / upload, confidence highlights, SAR checklist.
+ * In-page OCR panel — Copilot-like intake workflow (no API, no compare mode):
+ * transcript + confidence highlights, structured fields, discrepancies,
+ * normalized one-liner, confidence summary.
  */
 (function (root) {
   const Engine = () => root.PvhOcrEngine;
-  const Sar = () => root.PvhSarTemplate;
+  const Tpl = () => root.PvhSarTemplate || root.PvhOcrTemplate;
 
   let rootEl = null;
   let lastResult = null;
   let lastChecklist = null;
-  let sarTemplate = null;
+  let template = null;
   let insertTarget = null;
 
   function ensureLibsLoaded() {
-    // ocr-engine + sar-template are injected as content_scripts (isolated world).
-    if (!Engine() || !Sar()) {
+    if (!Engine() || !Tpl()) {
       return Promise.reject(
         new Error("OCR libraries missing from content script world")
       );
@@ -31,51 +32,17 @@
     document.documentElement.appendChild(link);
   }
 
-  async function loadSarTemplate() {
-    if (sarTemplate) return sarTemplate;
-    const url = chrome.runtime.getURL("data/templates/sar.json");
+  async function loadTemplate() {
+    if (template) return template;
+    const url = chrome.runtime.getURL("data/templates/intake.json");
     const res = await fetch(url);
-    sarTemplate = await res.json();
-    return sarTemplate;
+    template = await res.json();
+    return template;
   }
 
   function setStatus(msg) {
     const el = rootEl?.querySelector("[data-ocr-status]");
     if (el) el.textContent = msg || "";
-  }
-
-  function renderChecklist(result) {
-    const box = rootEl.querySelector("[data-ocr-checklist]");
-    if (!box) return;
-    if (!result) {
-      box.innerHTML =
-        `<div class="pvh-ocr-check-item empty"><span class="mark">·</span><div>Run OCR to populate the checklist.</div></div>`;
-      return;
-    }
-    box.innerHTML = result.fields
-      .map((f) => {
-        const mark =
-          f.status === "missing"
-            ? "!"
-            : f.status === "warn"
-              ? "!"
-              : f.status === "empty"
-                ? "·"
-                : "✓";
-        const issues = (f.issues || [])
-          .map((i) => `<div class="meta">${escapeHtml(i)}</div>`)
-          .join("");
-        return `<div class="pvh-ocr-check-item ${escapeHtml(f.status)}">
-          <span class="mark">${mark}</span>
-          <div>
-            <div><strong>${escapeHtml(f.label)}</strong>: ${escapeHtml(
-          f.value || "—"
-        )}</div>
-            ${issues}
-          </div>
-        </div>`;
-      })
-      .join("");
   }
 
   function escapeHtml(s) {
@@ -86,6 +53,49 @@
       .replace(/"/g, "&quot;");
   }
 
+  function renderReports(result) {
+    const fieldsBox = rootEl.querySelector("[data-ocr-fields]");
+    const discBox = rootEl.querySelector("[data-ocr-discrepancies]");
+    const normBox = rootEl.querySelector("[data-ocr-normalized]");
+    const confBox = rootEl.querySelector("[data-ocr-confidence]");
+
+    if (!result) {
+      fieldsBox.textContent = "Run OCR to extract fields.";
+      discBox.textContent = "—";
+      normBox.textContent = "—";
+      confBox.textContent = "—";
+      return;
+    }
+
+    fieldsBox.innerHTML = result.fields
+      .map((f) => {
+        const cls =
+          f.status === "missing"
+            ? "missing"
+            : f.status === "warn"
+              ? "warn"
+              : "ok";
+        return `<div class="pvh-ocr-check-item ${cls}">
+          <span class="mark">${
+            f.status === "ok" ? "✓" : f.status === "warn" ? "!" : "×"
+          }</span>
+          <div>
+            <div><strong>${escapeHtml(f.label)}</strong>: ${escapeHtml(
+          f.value
+        )}</div>
+            <div class="meta">${escapeHtml(f.flag)} · Confidence: ${escapeHtml(
+          f.confidence
+        )}</div>
+          </div>
+        </div>`;
+      })
+      .join("");
+
+    discBox.textContent = result.reports.discrepancies;
+    normBox.textContent = result.reports.normalized;
+    confBox.textContent = result.reports.confidence;
+  }
+
   function ensurePanel() {
     loadCssOnce();
     if (rootEl) return rootEl;
@@ -94,7 +104,7 @@
     rootEl.setAttribute("data-pvh-slash", "ocr-panel");
     rootEl.innerHTML = `
       <div class="pvh-ocr-head">
-        <strong>OCR · System Access Request</strong>
+        <strong>OCR · Intake checklist</strong>
         <button type="button" data-ocr-close title="Close">×</button>
       </div>
       <div class="pvh-ocr-body">
@@ -103,30 +113,37 @@
           <button type="button" class="secondary" data-ocr-upload>Upload image</button>
         </div>
         <input type="file" accept="image/*" data-ocr-file hidden />
+        <div class="pvh-ocr-status" data-ocr-status>Capture a region or upload a screenshot. One image at a time.</div>
         <div>
-          <div class="pvh-ocr-label">Template</div>
-          <select class="pvh-ocr-select" data-ocr-template>
-            <option value="sar">System Access Request</option>
-          </select>
-        </div>
-        <div class="pvh-ocr-status" data-ocr-status>Capture a region or upload a screenshot.</div>
-        <div>
-          <div class="pvh-ocr-label">Transcript <span style="font-weight:500;text-transform:none">(yellow = low OCR confidence)</span></div>
+          <div class="pvh-ocr-label">Transcript <span class="pvh-ocr-sub">(yellow = low OCR confidence — do not invent fixes)</span></div>
           <div class="pvh-ocr-transcript" data-ocr-transcript contenteditable="true"></div>
         </div>
         <div>
-          <div class="pvh-ocr-label">Checklist</div>
-          <div class="pvh-ocr-checklist" data-ocr-checklist></div>
+          <div class="pvh-ocr-label">Structured fields</div>
+          <div class="pvh-ocr-checklist" data-ocr-fields></div>
         </div>
-        <div class="pvh-ocr-footer">
-          <button type="button" class="secondary" data-ocr-insert-checklist>Insert checklist</button>
-          <button type="button" class="primary" data-ocr-insert-text>Insert transcript</button>
+        <div>
+          <div class="pvh-ocr-label">Discrepancies</div>
+          <pre class="pvh-ocr-pre" data-ocr-discrepancies>—</pre>
+        </div>
+        <div>
+          <div class="pvh-ocr-label">Normalized (one line)</div>
+          <pre class="pvh-ocr-pre" data-ocr-normalized>—</pre>
+        </div>
+        <div>
+          <div class="pvh-ocr-label">Confidence summary</div>
+          <pre class="pvh-ocr-pre" data-ocr-confidence>—</pre>
+        </div>
+        <div class="pvh-ocr-footer pvh-ocr-footer-3">
+          <button type="button" class="secondary" data-ocr-insert-transcript>Insert transcript</button>
+          <button type="button" class="secondary" data-ocr-insert-structured>Insert fields</button>
+          <button type="button" class="primary" data-ocr-insert-full>Insert full report</button>
         </div>
       </div>
     `;
     document.documentElement.appendChild(rootEl);
     wirePanel();
-    renderChecklist(null);
+    renderReports(null);
     return rootEl;
   }
 
@@ -142,23 +159,31 @@
       .querySelector("[data-ocr-file]")
       .addEventListener("change", onFileSelected);
     rootEl
-      .querySelector("[data-ocr-insert-text]")
+      .querySelector("[data-ocr-insert-transcript]")
       .addEventListener("click", () => insertText(getTranscriptPlain()));
     rootEl
-      .querySelector("[data-ocr-insert-checklist]")
+      .querySelector("[data-ocr-insert-structured]")
       .addEventListener("click", () => {
-        if (!lastChecklist) {
-          setStatus("Run OCR first to build a checklist.");
-          return;
-        }
-        insertText(Sar().formatChecklistText(lastChecklist));
+        if (!lastChecklist) return setStatus("Run OCR first.");
+        insertText(
+          [
+            lastChecklist.reports.structured,
+            "",
+            lastChecklist.reports.discrepancies,
+            "",
+            lastChecklist.reports.confidence
+          ].join("\n")
+        );
+      });
+    rootEl
+      .querySelector("[data-ocr-insert-full]")
+      .addEventListener("click", () => {
+        if (!lastChecklist) return setStatus("Run OCR first.");
+        insertText(lastChecklist.reports.full);
       });
     rootEl
       .querySelector("[data-ocr-transcript]")
-      .addEventListener("input", () => {
-        // Re-run checklist on edited transcript (plain text).
-        void refreshChecklistFromTranscript();
-      });
+      .addEventListener("input", () => void refreshFromTranscript());
   }
 
   function getTranscriptPlain() {
@@ -166,10 +191,12 @@
     return (el?.innerText || "").replace(/\u00A0/g, " ").trim();
   }
 
-  async function refreshChecklistFromTranscript() {
-    const template = await loadSarTemplate();
-    lastChecklist = Sar().runTemplate(template, getTranscriptPlain());
-    renderChecklist(lastChecklist);
+  async function refreshFromTranscript() {
+    const tpl = await loadTemplate();
+    lastChecklist = Tpl().runTemplate(tpl, getTranscriptPlain(), {
+      words: lastResult?.words || []
+    });
+    renderReports(lastChecklist);
   }
 
   async function onFileSelected(e) {
@@ -190,11 +217,11 @@
       return;
     }
     const Expand = root.PvhSlashExpand;
-    const el = insertTarget && Expand?.isEditable(insertTarget)
-      ? insertTarget
-      : Expand?.deepestEditable(document.activeElement);
+    const el =
+      insertTarget && Expand?.isEditable(insertTarget)
+        ? insertTarget
+        : Expand?.deepestEditable(document.activeElement);
     if (!el || !Expand) {
-      // Fallback: copy
       navigator.clipboard?.writeText(text);
       setStatus("No editable field focused — copied to clipboard.");
       return;
@@ -205,11 +232,11 @@
 
   async function runOcr(imageSource) {
     await ensureLibsLoaded();
-    await loadSarTemplate();
+    await loadTemplate();
     setStatus("Recognizing text (on-device)…");
     try {
       lastResult = await Engine().recognize(imageSource, {
-        threshold: sarTemplate?.confidenceThreshold || 70,
+        threshold: template?.confidenceThreshold || 70,
         onProgress: (m) => {
           if (m?.status === "recognizing text" && m.progress != null) {
             setStatus(`Recognizing… ${Math.round(m.progress * 100)}%`);
@@ -220,11 +247,16 @@
       transcript.innerHTML =
         lastResult.highlightedHtml ||
         escapeHtml(lastResult.text).replace(/\n/g, "<br>");
-      lastChecklist = Sar().runTemplate(sarTemplate, lastResult.text);
-      renderChecklist(lastChecklist);
+
+      // Extract only from OCR text — never invent fields.
+      lastChecklist = Tpl().runTemplate(template, lastResult.text, {
+        words: lastResult.words
+      });
+      renderReports(lastChecklist);
+
       const low = lastResult.words.filter((w) => w.low).length;
       setStatus(
-        `Done · ${lastResult.words.length} words · ${low} low-confidence · checklist ${lastChecklist.summary.filled}/${lastChecklist.summary.total}`
+        `Done · ${lastResult.words.length} words · ${low} low-confidence · ${lastChecklist.summary.missing} missing · ${lastChecklist.summary.warnings} review`
       );
     } catch (err) {
       console.error(err);
@@ -238,7 +270,7 @@
 
     const hint = document.createElement("div");
     hint.className = "pvh-ocr-overlay-hint";
-    hint.textContent = "Drag to select · Esc to cancel";
+    hint.textContent = "Drag to select · Esc to cancel · Crop to relevant section";
     const overlay = document.createElement("div");
     overlay.className = "pvh-ocr-overlay";
     const rectEl = document.createElement("div");
@@ -246,7 +278,6 @@
     rectEl.style.display = "none";
 
     let start = null;
-    let current = null;
 
     function cleanup() {
       overlay.remove();
@@ -280,21 +311,18 @@
     overlay.addEventListener("mousedown", (e) => {
       e.preventDefault();
       start = { x: e.clientX, y: e.clientY };
-      current = start;
-      updateRect(start, current);
+      updateRect(start, start);
     });
     overlay.addEventListener("mousemove", (e) => {
       if (!start) return;
-      current = { x: e.clientX, y: e.clientY };
-      updateRect(start, current);
+      updateRect(start, { x: e.clientX, y: e.clientY });
     });
     overlay.addEventListener("mouseup", async (e) => {
       if (!start) return;
-      current = { x: e.clientX, y: e.clientY };
-      const r = updateRect(start, current);
+      const r = updateRect(start, { x: e.clientX, y: e.clientY });
       cleanup();
       if (r.w < 4 || r.h < 4) {
-        setStatus("Selection too small.");
+        setStatus("Selection too small — crop the relevant section and retry.");
         return;
       }
       setStatus("Capturing tab…");
@@ -348,10 +376,10 @@
   async function open(options = {}) {
     insertTarget = options.insertTarget || null;
     await ensureLibsLoaded();
-    await loadSarTemplate();
+    await loadTemplate();
     ensurePanel();
     rootEl.style.display = "";
-    setStatus("Capture a region or upload a screenshot.");
+    setStatus("Capture a region or upload a screenshot. One image at a time.");
   }
 
   function close() {

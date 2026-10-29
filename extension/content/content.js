@@ -10,7 +10,7 @@
   const BUILTIN_COMMANDS = [
     {
       id: "builtin-ocr",
-      name: "OCR capture (SAR checklist)",
+      name: "OCR intake checklist",
       shortcut: "/ocr",
       builtin: "ocr"
     }

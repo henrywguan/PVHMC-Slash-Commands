@@ -161,6 +161,32 @@
   gap: 8px;
 }
 
+.pvh-ocr-footer-3 {
+  grid-template-columns: 1fr 1fr 1fr;
+}
+
+.pvh-ocr-sub {
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+  color: #9ca3af;
+}
+
+.pvh-ocr-pre {
+  margin: 0;
+  padding: 10px;
+  border: 1px solid #e8e4d8;
+  border-radius: 10px;
+  background: #fff;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  line-height: 1.45;
+  max-height: 110px;
+  overflow: auto;
+}
+
 .pvh-ocr-select {
   width: 100%;
   border: 1px solid #e8e4d8;

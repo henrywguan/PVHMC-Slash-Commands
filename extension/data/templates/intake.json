@@ -1,0 +1,107 @@
+{
+  "id": "intake",
+  "name": "Contact / Sponsor Intake",
+  "description": "Extract visible intake fields exactly as shown. Never invent missing values. Flag uncertainty from OCR confidence.",
+  "confidenceThreshold": 70,
+  "highConfidenceThreshold": 85,
+  "rules": [
+    "Extract only visible text.",
+    "Never invent missing information.",
+    "Flag all uncertainty, even if minor.",
+    "Preserve original spelling and capitalization.",
+    "If a required field is absent, mark Not Found.",
+    "Prioritize transparency over completeness."
+  ],
+  "fields": [
+    {
+      "id": "date",
+      "label": "Date",
+      "patterns": ["^date\\b", "form\\s*date", "request\\s*date", "today'?s?\\s*date"],
+      "required": true
+    },
+    {
+      "id": "name",
+      "label": "Name",
+      "patterns": [
+        "^name\\b",
+        "provider\\s*name",
+        "physician\\s*name",
+        "contact\\s*name",
+        "full\\s*name"
+      ],
+      "required": true
+    },
+    {
+      "id": "organization",
+      "label": "Name of Organization",
+      "patterns": [
+        "name\\s*of\\s*organization",
+        "organization\\s*name",
+        "organisation\\s*name",
+        "practice\\s*name",
+        "clinic\\s*name",
+        "facility\\s*name",
+        "^organization\\b",
+        "^organisation\\b"
+      ],
+      "required": true
+    },
+    {
+      "id": "officePhone",
+      "label": "Office Phone",
+      "patterns": [
+        "office\\s*phone",
+        "work\\s*phone",
+        "business\\s*phone",
+        "main\\s*phone",
+        "phone\\s*number",
+        "^phone\\b"
+      ],
+      "required": true,
+      "validate": "phone"
+    },
+    {
+      "id": "cell",
+      "label": "Cell",
+      "patterns": ["^cell\\b", "cell\\s*phone", "mobile", "cellphone"],
+      "required": false,
+      "validate": "phone"
+    },
+    {
+      "id": "email",
+      "label": "Email",
+      "patterns": ["e-?mail", "email\\s*address"],
+      "required": true,
+      "validate": "email"
+    },
+    {
+      "id": "officeManager",
+      "label": "Office Manager",
+      "patterns": [
+        "office\\s*manager",
+        "practice\\s*manager",
+        "office\\s*contact",
+        "manager\\s*name"
+      ],
+      "required": false
+    },
+    {
+      "id": "pvhmcSponsor",
+      "label": "PVHMC Sponsor",
+      "patterns": [
+        "pvhmc\\s*sponsor",
+        "sponsor\\s*name",
+        "^sponsor\\b",
+        "hospital\\s*sponsor",
+        "internal\\s*sponsor"
+      ],
+      "required": true
+    },
+    {
+      "id": "specialty",
+      "label": "Specialty",
+      "patterns": ["specialty", "speciality", "department", "service\\s*line"],
+      "required": false
+    }
+  ]
+}
