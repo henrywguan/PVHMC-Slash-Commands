@@ -1,5 +1,5 @@
 /**
- * Lightweight FormFields modal (TextZen-inspired field types).
+ * Lightweight FormFields modal (text / paragraph / dropdown / toggle).
  */
 (function (root) {
   const FF = root.PvhSlashFormFields;

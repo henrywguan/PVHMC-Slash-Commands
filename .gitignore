@@ -10,5 +10,5 @@ node_modules/
 dist/
 *.log
 
-# TextZen REA: keep ZIP + notes; ignore unpacked binaries
+# REA: keep ZIP + notes; ignore unpacked binaries
 reference/textzen/unpacked/

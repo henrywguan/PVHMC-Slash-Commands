@@ -1,28 +1,51 @@
 /**
  * Slash-command content script for Remedyforce / Salesforce text fields.
+ * Type "/" (or configured trigger) then keep typing to filter shortcuts.
  */
 (() => {
   const FF = globalThis.PvhSlashFormFields;
   const Expand = globalThis.PvhSlashExpand;
   const Modal = globalThis.PvhSlashFormModal;
 
-  let commands = [];
+  const BUILTIN_COMMANDS = [
+    {
+      id: "builtin-ocr",
+      name: "OCR intake checklist",
+      shortcut: "/ocr",
+      builtin: "ocr"
+    }
+  ];
+
+  let userCommands = [];
   let settings = { trigger: "/", enabled: true };
   let menuEl = null;
   let activeEditable = null;
   let query = "";
   let selectedIndex = 0;
 
+  function allCommands() {
+    // Built-ins first so /ocr is easy to find; user shortcuts follow.
+    const shortcuts = new Set(
+      BUILTIN_COMMANDS.map((c) => c.shortcut.toLowerCase())
+    );
+    return [
+      ...BUILTIN_COMMANDS,
+      ...userCommands.filter(
+        (c) => !shortcuts.has(String(c.shortcut || "").toLowerCase())
+      )
+    ];
+  }
+
   function loadState() {
     chrome.storage.local.get(["commands", "settings"], (data) => {
-      commands = Array.isArray(data.commands) ? data.commands : [];
+      userCommands = Array.isArray(data.commands) ? data.commands : [];
       settings = { trigger: "/", enabled: true, ...(data.settings || {}) };
     });
   }
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== "local") return;
-    if (changes.commands) commands = changes.commands.newValue || [];
+    if (changes.commands) userCommands = changes.commands.newValue || [];
     if (changes.settings)
       settings = { trigger: "/", enabled: true, ...changes.settings.newValue };
   });
@@ -45,56 +68,8 @@
     selectedIndex = 0;
   }
 
-  function filtered() {
-    const q = query.toLowerCase();
-    return commands
-      .filter((c) => {
-        if (!q) return true;
-        return (
-          c.shortcut.toLowerCase().includes(q) ||
-          c.name.toLowerCase().includes(q) ||
-          (c.category || "").toLowerCase().includes(q)
-        );
-      })
-      .slice(0, 8);
-  }
-
-  function renderMenu(anchorRect) {
-    const menu = ensureMenu();
-    const items = filtered();
-    if (!items.length) {
-      menu.hidden = true;
-      return;
-    }
-    selectedIndex = Math.min(selectedIndex, items.length - 1);
-    menu.innerHTML = items
-      .map(
-        (c, i) => `<button type="button" class="pvh-slash-item${
-          i === selectedIndex ? " is-active" : ""
-        }" data-id="${c.id}">
-        <span class="sc">${escapeHtml(c.shortcut)}</span>
-        <span class="nm">${escapeHtml(c.name)}</span>
-        <span class="cat">${escapeHtml(c.category || "")}</span>
-      </button>`
-      )
-      .join("");
-
-    menu.querySelectorAll(".pvh-slash-item").forEach((btn) => {
-      btn.addEventListener("mousedown", (e) => {
-        e.preventDefault();
-        const cmd = commands.find((c) => c.id === btn.dataset.id);
-        if (cmd) void runCommand(cmd);
-      });
-    });
-
-    const top = Math.min(
-      (anchorRect?.bottom || 80) + 6,
-      window.innerHeight - 280
-    );
-    const left = Math.min(anchorRect?.left || 24, window.innerWidth - 360);
-    menu.style.top = `${Math.max(8, top)}px`;
-    menu.style.left = `${Math.max(8, left)}px`;
-    menu.hidden = false;
+  function escapeReg(s) {
+    return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   }
 
   function escapeHtml(s) {
@@ -105,6 +80,95 @@
       .replace(/"/g, "&quot;");
   }
 
+  /**
+   * Search/filter: keep showing matches while the typed query is a prefix of the
+   * shortcut (after "/") or appears in the name. Empty query → full list.
+   */
+  function filtered() {
+    const q = query.toLowerCase().trim();
+    const trigger = (settings.trigger || "/").toLowerCase();
+
+    const scored = allCommands()
+      .map((c) => {
+        const shortcut = String(c.shortcut || "").toLowerCase();
+        const name = String(c.name || "").toLowerCase();
+        const body = shortcut.startsWith(trigger)
+          ? shortcut.slice(trigger.length)
+          : shortcut.replace(/^\//, "");
+
+        if (!q) return { c, score: 1 };
+
+        let score = 0;
+        if (body.startsWith(q)) score = 3;
+        else if (shortcut.startsWith(trigger + q)) score = 3;
+        else if (body.includes(q)) score = 2;
+        else if (name.includes(q)) score = 1;
+        return { c, score };
+      })
+      .filter((row) => row.score > 0)
+      .sort((a, b) => b.score - a.score || a.c.shortcut.localeCompare(b.c.shortcut));
+
+    return scored.map((row) => row.c).slice(0, 12);
+  }
+
+  function renderMenu(anchorRect) {
+    const menu = ensureMenu();
+    const items = filtered();
+    const trigger = settings.trigger || "/";
+
+    if (!items.length) {
+      // Still show an empty state while a query is active so it feels like search.
+      if (query) {
+        menu.innerHTML = `<div class="pvh-slash-empty">No shortcuts match “${escapeHtml(
+          trigger + query
+        )}”</div>`;
+        positionMenu(menu, anchorRect);
+        menu.hidden = false;
+        return;
+      }
+      menu.hidden = true;
+      return;
+    }
+
+    selectedIndex = Math.min(Math.max(selectedIndex, 0), items.length - 1);
+    menu.innerHTML = items
+      .map(
+        (c, i) => `<button type="button" class="pvh-slash-item${
+          i === selectedIndex ? " is-active" : ""
+        }" data-id="${escapeHtml(c.id)}">
+        <span class="sc">${escapeHtml(c.shortcut)}</span>
+        <span class="nm">${escapeHtml(c.name)}</span>
+      </button>`
+      )
+      .join("");
+
+    menu.querySelectorAll(".pvh-slash-item").forEach((btn) => {
+      btn.addEventListener("mousedown", (e) => {
+        e.preventDefault();
+        const cmd = allCommands().find((c) => c.id === btn.dataset.id);
+        if (cmd) void runCommand(cmd);
+      });
+    });
+
+    positionMenu(menu, anchorRect);
+    menu.hidden = false;
+  }
+
+  function positionMenu(menu, anchorRect) {
+    const top = Math.min(
+      (anchorRect?.bottom || 80) + 6,
+      window.innerHeight - 280
+    );
+    const left = Math.min(anchorRect?.left || 24, window.innerWidth - 360);
+    menu.style.top = `${Math.max(8, top)}px`;
+    menu.style.left = `${Math.max(8, left)}px`;
+  }
+
+  /**
+   * Find "/query" (or custom trigger) immediately before the caret.
+   * For contenteditable, walk left across text nodes so Salesforce/Lightning
+   * splits don't drop the match mid-query.
+   */
   function getTriggerMatch(el) {
     if (!Expand.isEditable(el)) return null;
     const trigger = settings.trigger || "/";
@@ -112,28 +176,45 @@
     if ("value" in el && typeof el.selectionStart === "number") {
       const pos = el.selectionStart;
       const before = el.value.slice(0, pos);
-      const m = before.match(new RegExp(`(?:^|\\s)(${escapeReg(trigger)}[^\\s]*)$`));
-      if (!m) return null;
-      return { token: m[1], replaceLength: m[1].length };
+      return matchTriggerToken(before, trigger);
     }
 
     if (el.isContentEditable) {
-      const sel = el.ownerDocument.getSelection();
-      if (!sel || !sel.rangeCount) return null;
-      const range = sel.getRangeAt(0);
-      if (!range.collapsed || range.startContainer.nodeType !== Node.TEXT_NODE)
-        return null;
-      const text = range.startContainer.textContent || "";
-      const before = text.slice(0, range.startOffset);
-      const m = before.match(new RegExp(`(?:^|\\s)(${escapeReg(trigger)}[^\\s]*)$`));
-      if (!m) return null;
-      return { token: m[1], replaceLength: m[1].length };
+      const before = textBeforeCaret(el);
+      if (before == null) return null;
+      return matchTriggerToken(before, trigger);
     }
     return null;
   }
 
-  function escapeReg(s) {
-    return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  function matchTriggerToken(before, trigger) {
+    const m = before.match(
+      new RegExp(`(?:^|[\\s\\u00A0])(${escapeReg(trigger)}[^\\s\\u00A0]*)$`)
+    );
+    if (!m) return null;
+    return { token: m[1], replaceLength: m[1].length };
+  }
+
+  function textBeforeCaret(el) {
+    const sel = el.ownerDocument.getSelection();
+    if (!sel || !sel.rangeCount || !sel.isCollapsed) return null;
+    try {
+      const range = sel.getRangeAt(0).cloneRange();
+      range.selectNodeContents(el);
+      range.setEnd(sel.anchorNode, sel.anchorOffset);
+      // Soft limit keeps this cheap in huge editors.
+      const text = range.toString();
+      return text.slice(-200);
+    } catch {
+      return null;
+    }
+  }
+
+  async function openOcrPanel(insertTarget) {
+    if (!globalThis.PvhOcrPanel) {
+      throw new Error("OCR panel failed to load");
+    }
+    await globalThis.PvhOcrPanel.open({ insertTarget });
   }
 
   async function runCommand(cmd) {
@@ -141,6 +222,25 @@
     const match = el ? getTriggerMatch(el) : null;
     hideMenu();
     if (!el || !match) return;
+
+    // Clear the typed trigger token before special builtins / expands.
+    Expand.insertAtCaret(el, "", match.replaceLength);
+
+    if (cmd.builtin === "ocr") {
+      if (window !== window.top) {
+        alert(
+          "OCR region capture works on the top-level page. Click into the main page and run /ocr again."
+        );
+        return;
+      }
+      try {
+        await openOcrPanel(el);
+      } catch (err) {
+        console.error(err);
+        alert(`OCR unavailable: ${err.message || err}`);
+      }
+      return;
+    }
 
     const compiled = FF.compileBody(cmd.body || "");
     let values = {};
@@ -154,17 +254,53 @@
       values = collected;
     }
 
-    const text = FF.applyValues(compiled, values);
-    Expand.insertAtCaret(el, text, match.replaceLength);
+    const text = await FF.applyValuesAsync(compiled, values);
+    Expand.insertAtCaret(el, text, 0);
   }
 
   function caretRect(el) {
     if (!el) return null;
+    try {
+      if (el.isContentEditable) {
+        const sel = el.ownerDocument.getSelection();
+        if (sel && sel.rangeCount) {
+          const rect = sel.getRangeAt(0).getBoundingClientRect();
+          if (rect && (rect.width || rect.height || rect.top)) {
+            return {
+              left: rect.left,
+              bottom: rect.bottom,
+              top: rect.top
+            };
+          }
+        }
+      }
+    } catch {
+      /* fall through */
+    }
     if (el.getBoundingClientRect) {
       const r = el.getBoundingClientRect();
-      return { left: r.left, bottom: Math.min(r.top + 28, r.bottom), top: r.top };
+      return {
+        left: r.left,
+        bottom: Math.min(r.top + 28, r.bottom),
+        top: r.top
+      };
     }
     return null;
+  }
+
+  function updateMenuFromEditable(el) {
+    if (!el || !settings.enabled) return;
+    activeEditable = el;
+    const match = getTriggerMatch(el);
+    if (!match) {
+      hideMenu();
+      return;
+    }
+    const trigger = settings.trigger || "/";
+    const nextQuery = match.token.slice(trigger.length);
+    if (nextQuery !== query) selectedIndex = 0;
+    query = nextQuery;
+    renderMenu(caretRect(el));
   }
 
   function onKeyDown(e) {
@@ -183,14 +319,18 @@
       }
       if (e.key === "ArrowDown") {
         e.preventDefault();
-        selectedIndex = Math.min(selectedIndex + 1, items.length - 1);
-        renderMenu(caretRect(el));
+        if (items.length) {
+          selectedIndex = Math.min(selectedIndex + 1, items.length - 1);
+          renderMenu(caretRect(el));
+        }
         return;
       }
       if (e.key === "ArrowUp") {
         e.preventDefault();
-        selectedIndex = Math.max(selectedIndex - 1, 0);
-        renderMenu(caretRect(el));
+        if (items.length) {
+          selectedIndex = Math.max(selectedIndex - 1, 0);
+          renderMenu(caretRect(el));
+        }
         return;
       }
       if (e.key === "Enter" || e.key === "Tab") {
@@ -201,34 +341,43 @@
         return;
       }
     }
-
-    // Defer until the character is in the field.
-    requestAnimationFrame(() => {
-      const match = getTriggerMatch(el);
-      if (!match) {
-        hideMenu();
-        return;
-      }
-      query = match.token.slice((settings.trigger || "/").length);
-      renderMenu(caretRect(el));
-    });
   }
 
-  function onBlur() {
-    // Delay so menu mousedown can fire first.
-    setTimeout(hideMenu, 150);
+  function onInput(e) {
+    if (!settings.enabled) return;
+    const el = Expand.deepestEditable(e.target);
+    if (!el) return;
+    updateMenuFromEditable(el);
+  }
+
+  function onBlur(e) {
+    // Ignore blurs that move into the slash menu itself.
+    const next = e.relatedTarget;
+    if (next && menuEl && menuEl.contains(next)) return;
+    setTimeout(() => {
+      if (menuEl && !menuEl.hidden) {
+        const active = document.activeElement;
+        if (active && menuEl.contains(active)) return;
+        if (active && Expand.deepestEditable(active) === activeEditable) {
+          updateMenuFromEditable(activeEditable);
+          return;
+        }
+      }
+      hideMenu();
+    }, 150);
   }
 
   document.addEventListener("keydown", onKeyDown, true);
+  document.addEventListener("input", onInput, true);
   document.addEventListener("blur", onBlur, true);
 
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     if (msg?.type === "pvh-ping") {
-      sendResponse({ ok: true, commands: commands.length });
+      sendResponse({ ok: true, commands: allCommands().length });
       return true;
     }
     if (msg?.type === "pvh-list-commands") {
-      sendResponse({ commands });
+      sendResponse({ commands: allCommands() });
       return true;
     }
   });

@@ -19,11 +19,14 @@ const searchEl = document.getElementById("search");
 const emptyState = document.getElementById("empty-state");
 const editorPanel = document.getElementById("editor-panel");
 const settingsDialog = document.getElementById("settings-dialog");
+const datetimeDialog = document.getElementById("datetime-dialog");
 const testInput = document.getElementById("test-input");
+const bodyEl = () => document.getElementById("cmd-body");
 
 let commands = [];
 let selectedId = null;
 let settings = { trigger: "/", enabled: true };
+let selectedDateFormat = "MM/dd/yyyy";
 
 function uuid() {
   return crypto.randomUUID
@@ -57,7 +60,6 @@ function filteredCommands() {
     (c) =>
       c.shortcut.toLowerCase().includes(q) ||
       c.name.toLowerCase().includes(q) ||
-      (c.category || "").toLowerCase().includes(q) ||
       (c.body || "").toLowerCase().includes(q)
   );
 }
@@ -107,7 +109,6 @@ function openEditor(cmd, { keepSelection = false } = {}) {
   document.getElementById("cmd-id").value = cmd.id || "";
   document.getElementById("cmd-name").value = cmd.name || "";
   document.getElementById("cmd-shortcut").value = cmd.shortcut || "/";
-  document.getElementById("cmd-category").value = cmd.category || "Remedyforce";
   document.getElementById("cmd-body").value = cmd.body || "";
   document.getElementById("delete-command").hidden = !cmd.id;
   if (!keepSelection) renderList();
@@ -118,7 +119,6 @@ function blankCommand() {
     id: "",
     name: "",
     shortcut: "/",
-    category: "Remedyforce",
     body: ""
   };
 }
@@ -137,7 +137,7 @@ document.getElementById("save-command").addEventListener("click", async () => {
   const name = document.getElementById("cmd-name").value.trim();
   const body = document.getElementById("cmd-body").value;
   if (!shortcut || !name || !body) {
-    alert("Name, shortcut, and body are required.");
+    alert("Name, shortcut, and message are required.");
     return;
   }
   const command = {
@@ -146,7 +146,6 @@ document.getElementById("save-command").addEventListener("click", async () => {
     shortcut: shortcut.startsWith("/") || shortcut.startsWith(settings.trigger || "/")
       ? shortcut
       : `/${shortcut.replace(/^\/*/, "")}`,
-    category: document.getElementById("cmd-category").value.trim() || "General",
     body
   };
   await upsertCommand(command);
@@ -212,7 +211,6 @@ document.getElementById("import-file").addEventListener("change", async (e) => {
         id: c.id || uuid(),
         name: String(c.name),
         shortcut: String(c.shortcut),
-        category: String(c.category || "General"),
         body: String(c.body)
       }));
     if (!normalized.length) {
@@ -260,8 +258,189 @@ document.getElementById("settings-form").addEventListener("submit", async (e) =>
   settingsDialog.close();
 });
 
+function insertAtCursor(textarea, text) {
+  const start = textarea.selectionStart ?? textarea.value.length;
+  const end = textarea.selectionEnd ?? start;
+  const before = textarea.value.slice(0, start);
+  const after = textarea.value.slice(end);
+  textarea.value = before + text + after;
+  const caret = start + text.length;
+  textarea.focus();
+  textarea.selectionStart = textarea.selectionEnd = caret;
+}
+
+function currentDateFormat() {
+  if (document.getElementById("dt-custom-toggle").checked) {
+    return document.getElementById("dt-custom-format").value.trim() || "MM/dd/yyyy";
+  }
+  return selectedDateFormat;
+}
+
+function refreshDatePreview() {
+  const format = currentDateFormat();
+  const offset = document.getElementById("dt-offset").value;
+  const preview = FF.resolveDateConfig({ format, offset });
+  document.getElementById("datetime-preview-value").textContent = preview;
+}
+
+function renderDateFormatList() {
+  const list = document.getElementById("dt-format-list");
+  const now = new Date();
+  list.innerHTML = FF.DATE_PRESETS.map((preset) => {
+    const sample = FF.formatDateTime(now, preset.value);
+    const active = preset.value === selectedDateFormat ? " is-active" : "";
+    return `<button type="button" class="dt-format-option${active}" data-format="${escape(
+      preset.value
+    )}">
+      <input type="radio" name="dt-format" ${
+        preset.value === selectedDateFormat ? "checked" : ""
+      } tabindex="-1" />
+      <span class="name">${escape(preset.label)}</span>
+      <span class="sample">${escape(sample)}</span>
+    </button>`;
+  }).join("");
+
+  list.querySelectorAll(".dt-format-option").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      selectedDateFormat = btn.dataset.format;
+      renderDateFormatList();
+      refreshDatePreview();
+    });
+  });
+}
+
+const formfieldDialog = document.getElementById("formfield-dialog");
+
+const FORM_FIELD_META = {
+  text: {
+    title: "Text Field",
+    intro:
+      "Adds a single-line blank. When the shortcut expands, the user will be asked to fill in this field."
+  },
+  paragraph: {
+    title: "Paragraph Field",
+    intro:
+      "Adds a multi-line blank for longer notes. When the shortcut expands, the user will be asked to fill it in."
+  },
+  dropdown: {
+    title: "Dropdown Field",
+    intro:
+      "Adds a multiple-choice blank. When the shortcut expands, the user picks one of the choices you list."
+  },
+  toggle: {
+    title: "Toggle Section",
+    intro:
+      "Wraps an optional block. When the shortcut expands, the user can turn this section on or off."
+  }
+};
+
+function openFormFieldDialog(kind) {
+  const meta = FORM_FIELD_META[kind];
+  document.getElementById("ff-kind").value = kind;
+  document.getElementById("formfield-title").textContent = meta.title;
+  document.getElementById("formfield-intro").textContent = meta.intro;
+  document.getElementById("ff-name").value = "";
+  document.getElementById("ff-options").value = "";
+  document.getElementById("ff-options-wrap").hidden = kind !== "dropdown";
+  formfieldDialog.showModal();
+  document.getElementById("ff-name").focus();
+}
+
+document.getElementById("insert-text-field").addEventListener("click", () => {
+  openFormFieldDialog("text");
+});
+document
+  .getElementById("insert-paragraph-field")
+  .addEventListener("click", () => openFormFieldDialog("paragraph"));
+document
+  .getElementById("insert-dropdown-field")
+  .addEventListener("click", () => openFormFieldDialog("dropdown"));
+document
+  .getElementById("insert-toggle-field")
+  .addEventListener("click", () => openFormFieldDialog("toggle"));
+
+document.getElementById("formfield-form").addEventListener("submit", (e) => {
+  const submitter = e.submitter;
+  if (submitter?.value === "cancel") return;
+  e.preventDefault();
+  const kind = document.getElementById("ff-kind").value;
+  const name = document.getElementById("ff-name").value.trim();
+  if (!name) {
+    alert("Field name is required.");
+    return;
+  }
+  let token = "";
+  if (kind === "text") token = `{{text:${name}}}`;
+  else if (kind === "paragraph") token = `{{paragraph:${name}}}`;
+  else if (kind === "dropdown") {
+    const opts = document
+      .getElementById("ff-options")
+      .value.split(",")
+      .map((o) => o.trim())
+      .filter(Boolean);
+    if (opts.length < 2) {
+      alert("Enter at least two dropdown choices, separated by commas.");
+      return;
+    }
+    token = `{{dropdown:${name}|${opts.join(",")}}}`;
+  } else if (kind === "toggle") {
+    token = `{{toggle:${name}}}\n\n{{/toggle:${name}}}`;
+  }
+  const ta = bodyEl();
+  insertAtCursor(ta, token);
+  if (kind === "toggle") {
+    // Place caret between the toggle markers for easy editing.
+    const startMarker = `{{toggle:${name}}}\n`;
+    const pos = ta.value.lastIndexOf(startMarker) + startMarker.length;
+    ta.selectionStart = ta.selectionEnd = pos;
+  }
+  formfieldDialog.close();
+});
+
+document.getElementById("insert-datetime").addEventListener("click", () => {
+  selectedDateFormat = "MM/dd/yyyy";
+  document.getElementById("dt-custom-toggle").checked = false;
+  document.getElementById("dt-custom-format").value = "";
+  document.getElementById("dt-offset").value = "";
+  document.getElementById("dt-predefined-wrap").hidden = false;
+  document.getElementById("dt-custom-wrap").hidden = true;
+  renderDateFormatList();
+  refreshDatePreview();
+  datetimeDialog.showModal();
+});
+
+document.getElementById("dt-custom-toggle").addEventListener("change", (e) => {
+  const custom = e.target.checked;
+  document.getElementById("dt-predefined-wrap").hidden = custom;
+  document.getElementById("dt-custom-wrap").hidden = !custom;
+  refreshDatePreview();
+});
+
+document.getElementById("dt-custom-format").addEventListener("input", refreshDatePreview);
+document.getElementById("dt-offset").addEventListener("input", refreshDatePreview);
+
+document.getElementById("datetime-form").addEventListener("submit", (e) => {
+  const submitter = e.submitter;
+  if (submitter?.value === "cancel") return;
+  e.preventDefault();
+  const format = currentDateFormat();
+  const offset = document.getElementById("dt-offset").value.trim();
+  const check = FF.validateOffset(offset);
+  if (!check.valid) {
+    alert(`Invalid time offset near: ${check.invalidPart}`);
+    return;
+  }
+  insertAtCursor(bodyEl(), FF.dateToken(format, offset));
+  datetimeDialog.close();
+});
+
+document.getElementById("insert-clipboard").addEventListener("click", () => {
+  insertAtCursor(bodyEl(), FF.clipboardToken());
+  bodyEl().focus();
+});
+
 /** Lightweight expand in the options test box (no modal for form fields). */
-testInput.addEventListener("keydown", (e) => {
+testInput.addEventListener("keydown", async (e) => {
   if (!settings.enabled) return;
   if (e.key !== " " && e.key !== "Enter" && e.key !== "Tab") return;
   const trigger = settings.trigger || "/";
@@ -279,7 +458,6 @@ testInput.addEventListener("keydown", (e) => {
   if (!cmd) return;
   e.preventDefault();
   const compiled = FF.compileBody(cmd.body || "");
-  // Test box uses blank defaults for form fields for a quick smoke check.
   const { fields } = FF.extractFields(compiled);
   const defaults = {};
   fields.forEach((f) => {
@@ -288,7 +466,7 @@ testInput.addEventListener("keydown", (e) => {
       defaults[f.fieldName] = f.options?.[0]?.content || f.options?.[0]?.name || "";
     else defaults[f.fieldName] = f.defaultValue || `[${f.fieldName}]`;
   });
-  const text = FF.applyValues(compiled, defaults);
+  const text = await FF.applyValuesAsync(compiled, defaults);
   Expand.insertAtCaret(testInput, text, token.length);
 });
 

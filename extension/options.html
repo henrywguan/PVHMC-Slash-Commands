@@ -43,6 +43,9 @@
 
         <div class="sidebar-footer">
           <div class="help-label">Need help?</div>
+          <a class="btn-support btn-support-secondary" href="form-fields.html">
+            Form fields guide
+          </a>
           <a
             class="btn-support"
             href="mailto:Henry.guan@pvhmc.org?subject=PVHMC%20Slash%20Commands%20support"
@@ -89,26 +92,44 @@
               Shortcut
               <input id="cmd-shortcut" required placeholder="/ack" />
             </label>
-            <label>
-              Category / tag
-              <input id="cmd-category" placeholder="Remedyforce" />
-            </label>
-            <label class="grow">
-              Snippet body
-              <textarea
-                id="cmd-body"
-                required
-                rows="14"
-                placeholder="Hi {{text:Caller Name}}, ..."
-              ></textarea>
-            </label>
-            <p class="field-hint">
-              Form fields:
-              <code>{{text:Name}}</code>
-              <code>{{paragraph:Notes}}</code>
-              <code>{{dropdown:Priority|Low,High}}</code>
-              <code>{{toggle:X}}…{{/toggle:X}}</code>
-            </p>
+            <div class="grow message-field">
+              <div class="message-label-row">
+                <span>Message</span>
+              </div>
+              <div class="message-editor">
+                <div class="msg-toolbar msg-toolbar-commands" role="toolbar" aria-label="Insert commands">
+                  <button type="button" id="insert-text-field" class="tb-btn" title="Insert text field">
+                    📝
+                  </button>
+                  <button type="button" id="insert-paragraph-field" class="tb-btn" title="Insert paragraph field">
+                    📄
+                  </button>
+                  <button type="button" id="insert-dropdown-field" class="tb-btn" title="Insert dropdown field">
+                    ▾
+                  </button>
+                  <button type="button" id="insert-toggle-field" class="tb-btn" title="Insert toggle section">
+                    🔘
+                  </button>
+                  <span class="tb-sep" aria-hidden="true"></span>
+                  <button type="button" id="insert-datetime" class="tb-btn" title="Insert date & time">
+                    📅
+                  </button>
+                  <button type="button" id="insert-clipboard" class="tb-btn" title="Insert clipboard data">
+                    📋
+                  </button>
+                </div>
+                <textarea
+                  id="cmd-body"
+                  required
+                  rows="14"
+                  placeholder="Hi {{text:Caller Name}}, ..."
+                ></textarea>
+              </div>
+              <p class="field-hint">
+                Use the toolbar to insert form fields, date/time, or clipboard —
+                <a href="form-fields.html">how form fields work</a>.
+              </p>
+            </div>
           </form>
         </section>
 
@@ -135,6 +156,75 @@
       <span aria-hidden="true">💬</span>
       For errors
     </a>
+
+    <dialog id="formfield-dialog" class="settings-dialog">
+      <form method="dialog" id="formfield-form" class="settings-form">
+        <header>
+          <h2 id="formfield-title">Insert form field</h2>
+          <button type="submit" value="cancel" class="icon-btn" aria-label="Close">
+            ✕
+          </button>
+        </header>
+        <p id="formfield-intro" class="datetime-intro"></p>
+        <input type="hidden" id="ff-kind" value="text" />
+        <label>
+          Field name
+          <input id="ff-name" type="text" required placeholder="e.g. Caller Name" />
+        </label>
+        <label id="ff-options-wrap" hidden>
+          Dropdown choices
+          <input
+            id="ff-options"
+            type="text"
+            placeholder="Low, Medium, High, Critical"
+          />
+          <span class="field-subhint">Separate choices with commas.</span>
+        </label>
+        <div class="settings-actions">
+          <button type="submit" value="cancel" class="btn-cancel">Cancel</button>
+          <button type="submit" value="add" class="btn-primary">Add</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="datetime-dialog" class="settings-dialog datetime-dialog">
+      <form method="dialog" id="datetime-form" class="settings-form datetime-form">
+        <header>
+          <h2>Date &amp; Time Command</h2>
+          <button type="submit" value="cancel" class="icon-btn" aria-label="Close">
+            ✕
+          </button>
+        </header>
+        <p class="datetime-intro">
+          This command inserts the current date and time when a shortcut expands.
+          The date and time at the moment of expansion will be inserted.
+        </p>
+        <p class="datetime-preview">
+          When the shortcut expands, the following text will be inserted:
+          <span id="datetime-preview-value" class="preview-pill">—</span>
+        </p>
+        <label class="switch-row">
+          <span>Use a custom format</span>
+          <input type="checkbox" id="dt-custom-toggle" />
+        </label>
+        <div id="dt-predefined-wrap">
+          <div class="dt-section-label">Select a Predefined Format</div>
+          <div id="dt-format-list" class="dt-format-list" role="radiogroup"></div>
+        </div>
+        <label id="dt-custom-wrap" hidden>
+          Custom format
+          <input id="dt-custom-format" type="text" placeholder="e.g. MM/dd/yyyy HH:mm" />
+        </label>
+        <label>
+          <span class="dt-offset-label">Time Offset <span class="info-dot" title="Add or subtract time from now. Format: [+/-]number + unit (ms, s, m, h, d, w, M, Q, y). Multiple tokens apply left to right.">i</span></span>
+          <input id="dt-offset" type="text" placeholder="e.g. +1d, -2w, +1M +1d" />
+        </label>
+        <div class="settings-actions">
+          <button type="submit" value="cancel" class="btn-cancel">Cancel</button>
+          <button type="submit" value="add" class="btn-primary">Add</button>
+        </div>
+      </form>
+    </dialog>
 
     <dialog id="settings-dialog" class="settings-dialog">
       <form method="dialog" id="settings-form" class="settings-form">
