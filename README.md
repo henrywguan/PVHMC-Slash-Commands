@@ -99,6 +99,18 @@ reference/          Internal engineering notes (not part of the UI)
 
 ---
 
+## Merging PRs (squash onto `main`)
+
+Default merge style is **squash into `main`**. When you ask the agent to merge/squash, it should land every open PR onto `main` (see `AGENTS.md`).
+
+| How | What |
+|-----|------|
+| Agent / local | `./scripts/merge-open-prs.sh` |
+| GitHub UI | Actions → **Merge open PRs (squash → main)** → Run workflow |
+| Per-PR | Auto-squash workflow queues merge when CI is green (enable **Allow auto-merge** in repo settings) |
+
+Optional but recommended: protect `main` and require the **Verify extension** check so auto-merge waits for green CI.
+
 ## Support
 
 Questions, bugs, or new shortcut ideas:
