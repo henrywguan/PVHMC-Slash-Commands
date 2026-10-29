@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">PVHMC Slash Commands concept A small-size cut</title>
+  <!-- Extra-heavy P and slash for 16px toolbar legibility -->
+  <rect width="256" height="256" fill="#6D213F"/>
+  <path fill="#F5E6C8" fill-rule="evenodd" d="M28 28 H148 C208 28 236 68 236 120 C236 172 208 212 148 212 H100 V236 H28 Z M100 76 H144 C172 76 188 94 188 120 C188 146 172 164 144 164 H100 Z"/>
+  <path fill="#C5B38A" d="M156 28 L236 188 L180 216 L100 56 Z"/>
+</svg>

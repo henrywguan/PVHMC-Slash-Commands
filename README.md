@@ -7,7 +7,7 @@ Chrome MV3 extension with slash commands, form-field templates, and on-device OC
 | **Name** | PVHMC Slash Commands |
 | **Author** | Henry Guan |
 | **Contact** | [Henry.guan@pvhmc.org](mailto:Henry.guan@pvhmc.org) |
-| **Version** | 0.3.1 (see `extension/manifest.json`) |
+| **Version** | 0.3.2 (see `extension/manifest.json`) |
 | **Distribution** | Internal only — **Load unpacked** (Developer mode). Not published to the Chrome Web Store. |
 
 ## Quick start (load unpacked)
@@ -23,6 +23,8 @@ Chrome MV3 extension with slash commands, form-field templates, and on-device OC
 | Path | Purpose |
 |------|---------|
 | `extension/` | MV3 extension (popup, options, content script, sample commands, OCR) |
+| `design/logo/` | Extension logo brief, concepts, and Chrome icon kit (PVHMC brand) |
+| `.cursor/skills/logo-design/` | Integrated [logo-design skill](https://github.com/kaankiziltug/logo-design-skill) (lite) |
 | `reference/` | Internal reverse-engineering notes (not part of the end-user UI) |
 
 ### Extension surfaces
@@ -61,4 +63,4 @@ Built-in:
 
 ## Status
 
-Internal scaffold / v0.3.1 — load-unpacked distribution only. Includes `/ocr` with local Tesseract and intake checklist/discrepancy reports (no compare mode).
+Internal scaffold / v0.3.2 — load-unpacked distribution only. Includes `/ocr` with local Tesseract and intake checklist/discrepancy reports (no compare mode). Toolbar icons use the Slash-P mark from `design/logo/` (maroon / cream / gold from pvhmc.org).

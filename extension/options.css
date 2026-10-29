@@ -41,9 +41,18 @@ textarea {
 }
 
 .topbar-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   font-size: 18px;
   font-weight: 700;
   letter-spacing: -0.02em;
+}
+
+.topbar-mark {
+  border-radius: 6px;
+  display: block;
+  background: #fff;
 }
 
 .settings-btn {

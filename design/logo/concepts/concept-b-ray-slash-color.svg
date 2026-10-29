@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">PVHMC Slash Commands concept B Ray Slash (color app icon)</title>
+  <rect width="256" height="256" fill="#6D213F"/>
+  <g id="symbol" fill="#C5B38A" transform="translate(0 -6)">
+    <rect x="40" y="176" width="176" height="18" rx="3"/>
+    <path d="M72 176 A56 56 0 0 1 184 176 H164 A36 36 0 0 0 92 176 Z"/>
+    <g transform="rotate(-60 128 176)"><rect x="122" y="68" width="8" height="48" rx="2"/></g>
+    <g transform="rotate(-30 128 176)"><rect x="122" y="60" width="8" height="56" rx="2"/></g>
+    <rect x="122" y="56" width="8" height="60" rx="2"/>
+    <g transform="rotate(30 128 176)"><rect x="122" y="60" width="8" height="56" rx="2"/></g>
+    <g transform="rotate(45 128 176)"><rect x="116" y="40" width="20" height="84" rx="3" fill="#F5E6C8"/></g>
+  </g>
+</svg>
