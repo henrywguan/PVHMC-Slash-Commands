@@ -7,7 +7,7 @@ Chrome MV3 extension with slash commands, form-field templates, and on-device OC
 | **Name** | PVHMC Slash Commands |
 | **Author** | Henry Guan |
 | **Contact** | [Henry.guan@pvhmc.org](mailto:Henry.guan@pvhmc.org) |
-| **Version** | 0.3.2 (see `extension/manifest.json`) |
+| **Version** | 0.3.3 (see `extension/manifest.json`) |
 | **Distribution** | Internal only — **Load unpacked** (Developer mode). Not published to the Chrome Web Store. |
 
 ## Quick start (load unpacked)
@@ -63,4 +63,4 @@ Built-in:
 
 ## Status
 
-Internal scaffold / v0.3.2 — load-unpacked distribution only. Includes `/ocr` with local Tesseract and intake checklist/discrepancy reports (no compare mode). Toolbar icons use the Slash-P mark from `design/logo/` (maroon / cream / gold from pvhmc.org).
+Internal scaffold / v0.3.3 — load-unpacked distribution only. Includes `/ocr` with local Tesseract and intake checklist/discrepancy reports (no compare mode). Toolbar icons use the Ray Slash mark from `design/logo/` (maroon / gold sunburst from pvhmc.org, smoky-red border).
