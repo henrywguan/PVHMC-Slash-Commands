@@ -1,5 +1,5 @@
 /**
- * TextZen-like form fields + date/time + clipboard commands.
+ * Form fields + date/time + clipboard commands.
  *
  * Authoring syntax (options Message):
  *   {{text:Field Name}}
@@ -9,7 +9,8 @@
  *   {{date:FORMAT}} or {{date:FORMAT|OFFSET}}   e.g. {{date:MM/dd/yyyy}} {{date:DDDD|+1d}}
  *   {{clipboard}}
  *
- * Compiled HTML uses TextZen-compatible blot attributes on span.custom-command.
+ * Compiled HTML uses span.custom-command blot attributes
+ * (data-id, data-type, data-config).
  */
 
 (function (root, factory) {
@@ -26,7 +27,7 @@
     clipboard: "insertClipboardDataCommand"
   };
 
-  /** Luxon-style tokens used by TextZen’s predefined list (+ numeric US date). */
+  /** Date format presets (Luxon-style tokens + numeric US date). */
   const DATE_PRESETS = [
     { label: "Numeric date (MM/dd/yyyy)", value: "MM/dd/yyyy" },
     { label: "Long full date", value: "DDDD" },
@@ -105,8 +106,8 @@
   }
 
   /**
-   * Format a Date with TextZen/Luxon-like tokens used in DATE_PRESETS.
-   * Special cases: DDDD / DDD match TextZen long/short full date.
+   * Format a Date with the Luxon-style tokens used in DATE_PRESETS.
+   * Special cases: DDDD / DDD = long/short full date.
    */
   function formatDateTime(date, format) {
     const d = date instanceof Date ? date : new Date(date);

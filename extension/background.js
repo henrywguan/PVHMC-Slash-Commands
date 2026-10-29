@@ -1,7 +1,7 @@
 /**
  * MV3 service worker — seed sample Remedyforce commands on install.
- * TextZen opens options on icon click; we use a popup instead and keep
- * options available via chrome.runtime.openOptionsPage from the popup.
+ * Toolbar uses a popup; options remain available via
+ * chrome.runtime.openOptionsPage from the popup.
  */
 
 import { seedIfEmpty, getCommands, getSettings } from "./lib/storage.js";
