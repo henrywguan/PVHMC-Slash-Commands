@@ -240,8 +240,7 @@
     hideMenu();
     if (!el || !match) return;
 
-    Expand.insertAtCaret(el, "", match.replaceLength);
-
+    // OCR only works in the top frame — keep the typed trigger if we bail out.
     if (cmd.builtin === "ocr") {
       if (window !== window.top) {
         alert(
@@ -249,6 +248,7 @@
         );
         return;
       }
+      Expand.insertAtCaret(el, "", match.replaceLength);
       try {
         await ensureOcrLoaded();
         await globalThis.PvhOcrPanel.open({ insertTarget: el });
@@ -258,6 +258,8 @@
       }
       return;
     }
+
+    Expand.insertAtCaret(el, "", match.replaceLength);
 
     const compiled = FF.compileBody(cmd.body || "");
     let values = {};
