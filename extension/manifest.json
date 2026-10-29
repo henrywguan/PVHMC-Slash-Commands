@@ -3,7 +3,7 @@
   "name": "PVHMC Slash Commands",
   "short_name": "PVHMC Slash",
   "description": "Slash commands, form fields, and on-device OCR for Remedyforce / Chrome text fields. Author: Henry Guan. Contact: Henry.guan@pvhmc.org",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "homepage_url": "https://github.com/henrywguan/PVHMC-Slash-Commands",
   "minimum_chrome_version": "114",
   "icons": {
@@ -49,7 +49,11 @@
   "host_permissions": ["<all_urls>"],
   "web_accessible_resources": [
     {
-      "resources": ["ocr/vendor/*", "data/templates/*"],
+      "resources": [
+        "ocr/vendor/*",
+        "ocr/vendor/lang/*",
+        "data/templates/*"
+      ],
       "matches": ["<all_urls>"]
     }
   ]
