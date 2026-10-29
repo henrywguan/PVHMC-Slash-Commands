@@ -7,7 +7,7 @@ Chrome MV3 extension that brings **TextZen-like slash commands and form fields**
 | **Name** | PVHMC Slash Commands |
 | **Author** | Henry Guan |
 | **Contact** | [Henry.guan@pvhmc.org](mailto:Henry.guan@pvhmc.org) |
-| **Version** | 0.2.2 (see `extension/manifest.json`) |
+| **Version** | 0.2.3 (see `extension/manifest.json`) |
 | **Distribution** | Internal only — **Load unpacked** (Developer mode). Not published to the Chrome Web Store. |
 
 ## Quick start (load unpacked)
@@ -65,4 +65,4 @@ Seeded on first install from `extension/data/sample-commands.json`:
 
 ## Status
 
-Internal scaffold / v0.2.2 — load-unpacked distribution only. Message toolbar includes TextZen-style date/time + clipboard commands.
+Internal scaffold / v0.2.3 — load-unpacked distribution only. Message toolbar inserts form fields, date/time, and clipboard without hand-typing tokens.

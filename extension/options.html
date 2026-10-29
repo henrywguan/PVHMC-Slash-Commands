@@ -98,6 +98,19 @@
               </div>
               <div class="message-editor">
                 <div class="msg-toolbar msg-toolbar-commands" role="toolbar" aria-label="Insert commands">
+                  <button type="button" id="insert-text-field" class="tb-btn" title="Insert text field">
+                    📝
+                  </button>
+                  <button type="button" id="insert-paragraph-field" class="tb-btn" title="Insert paragraph field">
+                    📄
+                  </button>
+                  <button type="button" id="insert-dropdown-field" class="tb-btn" title="Insert dropdown field">
+                    ▾
+                  </button>
+                  <button type="button" id="insert-toggle-field" class="tb-btn" title="Insert toggle section">
+                    🔘
+                  </button>
+                  <span class="tb-sep" aria-hidden="true"></span>
                   <button type="button" id="insert-datetime" class="tb-btn" title="Insert date & time">
                     📅
                   </button>
@@ -113,9 +126,8 @@
                 ></textarea>
               </div>
               <p class="field-hint">
-                Need fill-in blanks?
-                <a href="form-fields.html">Learn how form fields work</a>
-                · Date/time and clipboard buttons insert dynamic commands.
+                Use the toolbar to insert form fields, date/time, or clipboard —
+                <a href="form-fields.html">how form fields work</a>.
               </p>
             </div>
           </form>
@@ -144,6 +156,36 @@
       <span aria-hidden="true">💬</span>
       For errors
     </a>
+
+    <dialog id="formfield-dialog" class="settings-dialog">
+      <form method="dialog" id="formfield-form" class="settings-form">
+        <header>
+          <h2 id="formfield-title">Insert form field</h2>
+          <button type="submit" value="cancel" class="icon-btn" aria-label="Close">
+            ✕
+          </button>
+        </header>
+        <p id="formfield-intro" class="datetime-intro"></p>
+        <input type="hidden" id="ff-kind" value="text" />
+        <label>
+          Field name
+          <input id="ff-name" type="text" required placeholder="e.g. Caller Name" />
+        </label>
+        <label id="ff-options-wrap" hidden>
+          Dropdown choices
+          <input
+            id="ff-options"
+            type="text"
+            placeholder="Low, Medium, High, Critical"
+          />
+          <span class="field-subhint">Separate choices with commas.</span>
+        </label>
+        <div class="settings-actions">
+          <button type="submit" value="cancel" class="btn-cancel">Cancel</button>
+          <button type="submit" value="add" class="btn-primary">Add</button>
+        </div>
+      </form>
+    </dialog>
 
     <dialog id="datetime-dialog" class="settings-dialog datetime-dialog">
       <form method="dialog" id="datetime-form" class="settings-form datetime-form">

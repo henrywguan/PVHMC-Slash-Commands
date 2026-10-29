@@ -309,6 +309,94 @@ function renderDateFormatList() {
   });
 }
 
+const formfieldDialog = document.getElementById("formfield-dialog");
+
+const FORM_FIELD_META = {
+  text: {
+    title: "Text Field",
+    intro:
+      "Adds a single-line blank. When the shortcut expands, the user will be asked to fill in this field."
+  },
+  paragraph: {
+    title: "Paragraph Field",
+    intro:
+      "Adds a multi-line blank for longer notes. When the shortcut expands, the user will be asked to fill it in."
+  },
+  dropdown: {
+    title: "Dropdown Field",
+    intro:
+      "Adds a multiple-choice blank. When the shortcut expands, the user picks one of the choices you list."
+  },
+  toggle: {
+    title: "Toggle Section",
+    intro:
+      "Wraps an optional block. When the shortcut expands, the user can turn this section on or off."
+  }
+};
+
+function openFormFieldDialog(kind) {
+  const meta = FORM_FIELD_META[kind];
+  document.getElementById("ff-kind").value = kind;
+  document.getElementById("formfield-title").textContent = meta.title;
+  document.getElementById("formfield-intro").textContent = meta.intro;
+  document.getElementById("ff-name").value = "";
+  document.getElementById("ff-options").value = "";
+  document.getElementById("ff-options-wrap").hidden = kind !== "dropdown";
+  formfieldDialog.showModal();
+  document.getElementById("ff-name").focus();
+}
+
+document.getElementById("insert-text-field").addEventListener("click", () => {
+  openFormFieldDialog("text");
+});
+document
+  .getElementById("insert-paragraph-field")
+  .addEventListener("click", () => openFormFieldDialog("paragraph"));
+document
+  .getElementById("insert-dropdown-field")
+  .addEventListener("click", () => openFormFieldDialog("dropdown"));
+document
+  .getElementById("insert-toggle-field")
+  .addEventListener("click", () => openFormFieldDialog("toggle"));
+
+document.getElementById("formfield-form").addEventListener("submit", (e) => {
+  const submitter = e.submitter;
+  if (submitter?.value === "cancel") return;
+  e.preventDefault();
+  const kind = document.getElementById("ff-kind").value;
+  const name = document.getElementById("ff-name").value.trim();
+  if (!name) {
+    alert("Field name is required.");
+    return;
+  }
+  let token = "";
+  if (kind === "text") token = `{{text:${name}}}`;
+  else if (kind === "paragraph") token = `{{paragraph:${name}}}`;
+  else if (kind === "dropdown") {
+    const opts = document
+      .getElementById("ff-options")
+      .value.split(",")
+      .map((o) => o.trim())
+      .filter(Boolean);
+    if (opts.length < 2) {
+      alert("Enter at least two dropdown choices, separated by commas.");
+      return;
+    }
+    token = `{{dropdown:${name}|${opts.join(",")}}}`;
+  } else if (kind === "toggle") {
+    token = `{{toggle:${name}}}\n\n{{/toggle:${name}}}`;
+  }
+  const ta = bodyEl();
+  insertAtCursor(ta, token);
+  if (kind === "toggle") {
+    // Place caret between the toggle markers for easy editing.
+    const startMarker = `{{toggle:${name}}}\n`;
+    const pos = ta.value.lastIndexOf(startMarker) + startMarker.length;
+    ta.selectionStart = ta.selectionEnd = pos;
+  }
+  formfieldDialog.close();
+});
+
 document.getElementById("insert-datetime").addEventListener("click", () => {
   selectedDateFormat = "MM/dd/yyyy";
   document.getElementById("dt-custom-toggle").checked = false;
