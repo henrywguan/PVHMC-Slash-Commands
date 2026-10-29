@@ -6,14 +6,15 @@ Chrome MV3 extension that brings **TextZen-like slash commands and form fields**
 |---|---|
 | **Name** | PVHMC Slash Commands |
 | **Author** | Henry Guan |
-| **Version** | 0.1.0 (see `extension/manifest.json`) |
+| **Version** | 0.1.1 (see `extension/manifest.json`) |
 
 ## Quick start (load unpacked)
 
 1. Open `chrome://extensions`
 2. Enable **Developer mode**
 3. **Load unpacked** → select the `extension/` folder in this repo
-4. Pin **PVHMC Slash**, open a Remedyforce/Salesforce text field, type `/`
+4. Pin **PVHMC Slash Commands**, open any site’s text field, type `/`  
+   (works on all websites; still tuned for Remedyforce ticket wording)
 
 ## What’s included
 
@@ -26,7 +27,7 @@ Chrome MV3 extension that brings **TextZen-like slash commands and form fields**
 
 - **Toolbar popup** — enable/disable, trigger character, command list, link to options
 - **Options page** — create/edit/delete commands; field-syntax help
-- **Content script** — `/` menu in editable fields on Salesforce / Force.com hosts; form-field modal before insert
+- **Content script** — `/` menu in editable fields on **all websites** (`<all_urls>`); form-field modal before insert
 
 ### Form field authoring (TextZen-compatible compile target)
 

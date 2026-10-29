@@ -2,9 +2,9 @@
   "manifest_version": 3,
   "name": "PVHMC Slash Commands",
   "short_name": "PVHMC Slash",
-  "description": "Slash commands and form-field templates for BMC Remedyforce / Salesforce ticket work. Author: Henry Guan.",
-  "version": "0.1.0",
-  "version_name": "0.1.0",
+  "description": "Slash commands and form-field templates for Remedyforce and any Chrome text field. Author: Henry Guan.",
+  "version": "0.1.1",
+  "version_name": "0.1.1",
   "homepage_url": "https://github.com/henrywguan/PVHMC-Slash-Commands",
   "minimum_chrome_version": "114",
   "icons": {
@@ -30,14 +30,7 @@
   },
   "content_scripts": [
     {
-      "matches": [
-        "https://*.salesforce.com/*",
-        "https://*.force.com/*",
-        "https://*.lightning.force.com/*",
-        "https://*.visual.force.com/*",
-        "http://localhost/*",
-        "https://localhost/*"
-      ],
+      "matches": ["<all_urls>"],
       "js": [
         "lib/form-fields.js",
         "lib/expand.js",
@@ -50,10 +43,5 @@
     }
   ],
   "permissions": ["storage", "activeTab"],
-  "host_permissions": [
-    "https://*.salesforce.com/*",
-    "https://*.force.com/*",
-    "https://*.lightning.force.com/*",
-    "https://*.visual.force.com/*"
-  ]
+  "host_permissions": ["<all_urls>"]
 }

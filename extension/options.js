@@ -117,4 +117,9 @@ document.getElementById("save-command").addEventListener("click", async () => {
   showView("library");
 });
 
+const versionEl = document.getElementById("ext-version");
+if (versionEl) {
+  versionEl.textContent = chrome.runtime.getManifest().version;
+}
+
 renderLibrary();
