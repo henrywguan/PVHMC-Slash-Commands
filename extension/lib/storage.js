@@ -58,23 +58,21 @@ export async function deleteCommand(id) {
 export async function seedIfEmpty(sampleCommands) {
   const data = await chrome.storage.local.get([
     STORAGE_KEY,
-    SEED_VERSION_KEY
+    SEED_VERSION_KEY,
+    SETTINGS_KEY
   ]);
   const existing = Array.isArray(data[STORAGE_KEY]) ? data[STORAGE_KEY] : [];
   const seedVersion = Number(data[SEED_VERSION_KEY] || 0);
 
-  const needsSeed =
-    existing.length === 0 || seedVersion < COMMANDS_SEED_VERSION;
+  if (existing.length > 0 && seedVersion >= COMMANDS_SEED_VERSION) {
+    return existing;
+  }
 
-  if (!needsSeed) return existing;
-
+  const settings = { ...DEFAULT_SETTINGS, ...(data[SETTINGS_KEY] || {}) };
   await chrome.storage.local.set({
     [STORAGE_KEY]: sampleCommands,
     [SEED_VERSION_KEY]: COMMANDS_SEED_VERSION,
-    [SETTINGS_KEY]: {
-      ...DEFAULT_SETTINGS,
-      ...((await getSettings()) || {})
-    }
+    [SETTINGS_KEY]: settings
   });
   return sampleCommands;
 }
