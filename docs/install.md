@@ -31,20 +31,9 @@ If the menu does not appear:
 
 ## Updating
 
-### From the Options page (recommended)
-
-1. Open **Manage commands** → Options.
-2. If a newer GitHub build exists, an **Update available** banner appears (or click **Check for updates** / **Update now**).
-3. Download the zip, overwrite your existing load-unpacked `extension/` folder **in place** (same path).
-4. On `chrome://extensions`, click **Reload**.
+Update the shared/server `extension/` folder (or pull the latest files into your load-unpacked path), then restart Chrome or click **Reload** on `chrome://extensions`.
 
 Your shortcut list lives in Chrome storage and is **not** replaced by an update.
-
-### Manual
-
-1. Pull or download the latest repo files.
-2. Replace the contents of your load-unpacked `extension/` folder.
-3. Reload the extension on `chrome://extensions`.
 
 ## Uninstall
 
