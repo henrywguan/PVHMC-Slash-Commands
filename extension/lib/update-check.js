@@ -1,9 +1,6 @@
 /**
  * Compare the installed extension version to GitHub main and download updates.
  * Shortcuts live in chrome.storage.local and are not touched by this flow.
- *
- * Private repos need a read-only GitHub token (Settings → GitHub updates).
- * Public repos work without a token.
  */
 
 export const UPDATE_REPO = {
@@ -12,8 +9,8 @@ export const UPDATE_REPO = {
   branch: "main"
 };
 
-const TOKEN_KEY = "githubUpdateToken";
 const RESULT_KEY = "updateCheck";
+const LEGACY_TOKEN_KEY = "githubUpdateToken";
 
 export function compareVersions(a, b) {
   const pa = String(a || "0")
@@ -31,18 +28,6 @@ export function compareVersions(a, b) {
   return 0;
 }
 
-export async function getGithubUpdateToken() {
-  const data = await chrome.storage.local.get(TOKEN_KEY);
-  return String(data[TOKEN_KEY] || "").trim();
-}
-
-export async function setGithubUpdateToken(token) {
-  const value = String(token || "").trim();
-  if (!value) await chrome.storage.local.remove(TOKEN_KEY);
-  else await chrome.storage.local.set({ [TOKEN_KEY]: value });
-  return value;
-}
-
 export async function getUpdateCheckResult() {
   const data = await chrome.storage.local.get(RESULT_KEY);
   return data[RESULT_KEY] || null;
@@ -53,13 +38,16 @@ async function saveUpdateCheckResult(result) {
   return result;
 }
 
-function apiHeaders(token) {
-  const headers = {
+/** Drop any previously saved Settings token (feature removed). */
+export async function clearLegacyGithubToken() {
+  await chrome.storage.local.remove(LEGACY_TOKEN_KEY);
+}
+
+function apiHeaders() {
+  return {
     Accept: "application/vnd.github.raw+json",
     "X-GitHub-Api-Version": "2022-11-28"
   };
-  if (token) headers.Authorization = `Bearer ${token}`;
-  return headers;
 }
 
 /**
@@ -72,23 +60,21 @@ function apiHeaders(token) {
  * }>}
  */
 export async function checkForUpdate() {
+  await clearLegacyGithubToken();
   const localVersion = chrome.runtime.getManifest().version;
-  const token = await getGithubUpdateToken();
   const checkedAt = new Date().toISOString();
 
   try {
     const url = `https://api.github.com/repos/${UPDATE_REPO.owner}/${UPDATE_REPO.name}/contents/extension/manifest.json?ref=${UPDATE_REPO.branch}`;
-    const res = await fetch(url, { headers: apiHeaders(token) });
+    const res = await fetch(url, { headers: apiHeaders() });
     if (res.status === 404 || res.status === 401 || res.status === 403) {
-      const hint = token
-        ? "GitHub denied access. Check that the token can read this repository."
-        : "Could not read GitHub (repo may be private). Add a read-only GitHub token in Settings.";
       return saveUpdateCheckResult({
         localVersion,
         remoteVersion: null,
         newer: false,
         checkedAt,
-        error: hint
+        error:
+          "Could not read GitHub (repo may be private). Use a manual download from the repo, or ask Henry for the latest zip."
       });
     }
     if (!res.ok) {
@@ -121,19 +107,18 @@ export async function checkForUpdate() {
  * replace the existing load-unpacked `extension/` folder in place.
  */
 export async function downloadUpdatePackage() {
-  const token = await getGithubUpdateToken();
+  await clearLegacyGithubToken();
   const url = `https://api.github.com/repos/${UPDATE_REPO.owner}/${UPDATE_REPO.name}/zipball/${UPDATE_REPO.branch}`;
-  const headers = {
-    Accept: "application/vnd.github+json",
-    "X-GitHub-Api-Version": "2022-11-28"
-  };
-  if (token) headers.Authorization = `Bearer ${token}`;
-
-  const res = await fetch(url, { headers });
+  const res = await fetch(url, {
+    headers: {
+      Accept: "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28"
+    }
+  });
   if (!res.ok) {
     throw new Error(
       res.status === 404 || res.status === 401 || res.status === 403
-        ? "Download failed — private repo needs a valid read token in Settings."
+        ? "Download failed — GitHub may require sign-in for this private repo. Ask Henry for the latest zip or download while signed into GitHub."
         : `Download failed (${res.status})`
     );
   }
@@ -151,7 +136,6 @@ export async function downloadUpdatePackage() {
     });
     return { downloadId, filename };
   } finally {
-    // Revoke after Chrome has a chance to start the download.
     setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
   }
 }

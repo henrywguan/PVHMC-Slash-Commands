@@ -40,8 +40,6 @@ If the menu does not appear:
 
 Your shortcut list lives in Chrome storage and is **not** replaced by an update.
 
-If the GitHub repo is **private**, add a read-only personal access token under Options → Settings → GitHub updates.
-
 ### Manual
 
 1. Pull or download the latest repo files.
