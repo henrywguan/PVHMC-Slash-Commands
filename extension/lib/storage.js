@@ -4,6 +4,10 @@
 
 const STORAGE_KEY = "commands";
 const SETTINGS_KEY = "settings";
+const SEED_VERSION_KEY = "commandsSeedVersion";
+
+/** Bump when replacing the bundled sample library so updates re-seed once. */
+export const COMMANDS_SEED_VERSION = 2;
 
 const DEFAULT_SETTINGS = {
   trigger: "/",
@@ -46,10 +50,31 @@ export async function deleteCommand(id) {
   return commands;
 }
 
+/**
+ * Seed the shortcut library from bundled samples.
+ * - Empty library → always seed
+ * - Seed version behind COMMANDS_SEED_VERSION → replace with the new template set
+ */
 export async function seedIfEmpty(sampleCommands) {
-  const existing = await getCommands();
-  if (existing.length > 0) return existing;
-  await saveCommands(sampleCommands);
-  await saveSettings(DEFAULT_SETTINGS);
+  const data = await chrome.storage.local.get([
+    STORAGE_KEY,
+    SEED_VERSION_KEY
+  ]);
+  const existing = Array.isArray(data[STORAGE_KEY]) ? data[STORAGE_KEY] : [];
+  const seedVersion = Number(data[SEED_VERSION_KEY] || 0);
+
+  const needsSeed =
+    existing.length === 0 || seedVersion < COMMANDS_SEED_VERSION;
+
+  if (!needsSeed) return existing;
+
+  await chrome.storage.local.set({
+    [STORAGE_KEY]: sampleCommands,
+    [SEED_VERSION_KEY]: COMMANDS_SEED_VERSION,
+    [SETTINGS_KEY]: {
+      ...DEFAULT_SETTINGS,
+      ...((await getSettings()) || {})
+    }
+  });
   return sampleCommands;
 }

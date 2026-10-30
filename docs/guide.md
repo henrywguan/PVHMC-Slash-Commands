@@ -7,7 +7,7 @@ A short tour of shortcuts, form fields, and on-device OCR.
 Shortcuts are reusable messages. Each one has:
 
 - **Name** — what you see in the menu  
-- **Shortcut** — what you type after `/` (for example `/ack`)  
+- **Shortcut** — what you type after `/` (for example `/hg`)  
 - **Message** — the text that gets inserted (plain text + optional fields)
 
 ### Run a shortcut
