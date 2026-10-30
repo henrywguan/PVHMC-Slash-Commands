@@ -26,6 +26,11 @@ body {
   background: var(--bg);
 }
 
+body {
+  display: flex;
+  flex-direction: column;
+}
+
 button,
 input,
 textarea {
@@ -129,7 +134,7 @@ textarea {
 .layout {
   display: grid;
   grid-template-columns: var(--sidebar-w) 1fr;
-  height: calc(100vh - var(--topbar-h));
+  flex: 1 1 auto;
   min-height: 0;
   overflow: hidden;
 }
