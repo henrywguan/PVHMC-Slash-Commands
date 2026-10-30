@@ -1,7 +1,6 @@
 /**
- * In-page OCR panel — intake workflow (no API, no compare mode):
- * transcript + confidence highlights, structured fields, discrepancies,
- * normalized one-liner, confidence summary.
+ * In-page OCR — capture/upload, then a results modal with transcript,
+ * discrepancies, and copy/insert actions for the full report or sections.
  */
 (function (root) {
   const Engine = () => root.PvhOcrEngine;
@@ -12,6 +11,7 @@
   let lastChecklist = null;
   let template = null;
   let insertTarget = null;
+  let copyResetTimer = null;
 
   function ensureLibsLoaded() {
     if (!Engine() || !Tpl()) {
@@ -43,13 +43,62 @@
       .replace(/"/g, "&quot;");
   }
 
+  function sectionText(key) {
+    if (!lastChecklist && key !== "transcript") return "";
+    switch (key) {
+      case "transcript":
+        return getTranscriptPlain();
+      case "fields":
+        return lastChecklist?.reports?.structured || "";
+      case "discrepancies":
+        return lastChecklist?.reports?.discrepancies || "";
+      case "normalized":
+        return lastChecklist?.reports?.normalized || "";
+      case "confidence":
+        return lastChecklist?.reports?.confidence || "";
+      case "full":
+        return lastChecklist?.reports?.full || "";
+      default:
+        return "";
+    }
+  }
+
+  async function copyText(text, button) {
+    const value = String(text || "").trim();
+    if (!value) {
+      setStatus("Nothing to copy yet — run OCR first.");
+      return false;
+    }
+    try {
+      await navigator.clipboard.writeText(value);
+      if (button) {
+        const prev = button.textContent;
+        button.textContent = "Copied";
+        button.classList.add("is-copied");
+        clearTimeout(copyResetTimer);
+        copyResetTimer = setTimeout(() => {
+          button.textContent = prev;
+          button.classList.remove("is-copied");
+        }, 1400);
+      }
+      setStatus("Copied to clipboard.");
+      return true;
+    } catch (err) {
+      console.error(err);
+      setStatus("Copy failed — check clipboard permissions.");
+      return false;
+    }
+  }
+
   function renderReports(result) {
     const fieldsBox = rootEl.querySelector("[data-ocr-fields]");
     const discBox = rootEl.querySelector("[data-ocr-discrepancies]");
     const normBox = rootEl.querySelector("[data-ocr-normalized]");
     const confBox = rootEl.querySelector("[data-ocr-confidence]");
+    const results = rootEl.querySelector("[data-ocr-results]");
 
     if (!result) {
+      results.hidden = true;
       fieldsBox.textContent = "Run OCR to extract fields.";
       discBox.textContent = "—";
       normBox.textContent = "—";
@@ -57,6 +106,7 @@
       return;
     }
 
+    results.hidden = false;
     fieldsBox.innerHTML = result.fields
       .map((f) => {
         const cls =
@@ -89,44 +139,72 @@
   function ensurePanel() {
     if (rootEl) return rootEl;
     rootEl = document.createElement("div");
-    rootEl.className = "pvh-ocr-root";
+    rootEl.className = "pvh-ocr-modal-root";
     rootEl.setAttribute("data-pvh-slash", "ocr-panel");
+    rootEl.hidden = true;
     rootEl.innerHTML = `
-      <div class="pvh-ocr-head">
-        <strong>OCR · Intake checklist</strong>
-        <button type="button" data-ocr-close title="Close">×</button>
-      </div>
-      <div class="pvh-ocr-body">
-        <div class="pvh-ocr-actions">
-          <button type="button" class="primary" data-ocr-region>Select region</button>
-          <button type="button" class="secondary" data-ocr-upload>Upload image</button>
+      <div class="pvh-ocr-backdrop" data-ocr-backdrop></div>
+      <div class="pvh-ocr-dialog" role="dialog" aria-modal="true" aria-labelledby="pvh-ocr-title">
+        <div class="pvh-ocr-head">
+          <strong id="pvh-ocr-title">OCR results</strong>
+          <button type="button" data-ocr-close title="Close">×</button>
         </div>
-        <input type="file" accept="image/*" data-ocr-file hidden />
-        <div class="pvh-ocr-status" data-ocr-status>Capture a region or upload a screenshot. One image at a time.</div>
-        <div>
-          <div class="pvh-ocr-label">Transcript <span class="pvh-ocr-sub">(yellow = low OCR confidence — do not invent fixes)</span></div>
-          <div class="pvh-ocr-transcript" data-ocr-transcript contenteditable="true"></div>
-        </div>
-        <div>
-          <div class="pvh-ocr-label">Structured fields</div>
-          <div class="pvh-ocr-checklist" data-ocr-fields></div>
-        </div>
-        <div>
-          <div class="pvh-ocr-label">Discrepancies</div>
-          <pre class="pvh-ocr-pre" data-ocr-discrepancies>—</pre>
-        </div>
-        <div>
-          <div class="pvh-ocr-label">Normalized (one line)</div>
-          <pre class="pvh-ocr-pre" data-ocr-normalized>—</pre>
-        </div>
-        <div>
-          <div class="pvh-ocr-label">Confidence summary</div>
-          <pre class="pvh-ocr-pre" data-ocr-confidence>—</pre>
-        </div>
-        <div class="pvh-ocr-footer pvh-ocr-footer-3">
-          <button type="button" class="secondary" data-ocr-insert-transcript>Insert transcript</button>
-          <button type="button" class="secondary" data-ocr-insert-structured>Insert fields</button>
-          <button type="button" class="primary" data-ocr-insert-full>Insert full report</button>
+        <div class="pvh-ocr-body">
+          <div class="pvh-ocr-actions">
+            <button type="button" class="primary" data-ocr-region>Select region</button>
+            <button type="button" class="secondary" data-ocr-upload>Upload image</button>
+          </div>
+          <input type="file" accept="image/*" data-ocr-file hidden />
+          <div class="pvh-ocr-status" data-ocr-status>Capture a region or upload a screenshot.</div>
+
+          <div class="pvh-ocr-results" data-ocr-results hidden>
+            <section class="pvh-ocr-section">
+              <div class="pvh-ocr-section-head">
+                <div class="pvh-ocr-label">Transcript <span class="pvh-ocr-sub">(yellow = low confidence)</span></div>
+                <button type="button" class="pvh-ocr-copy" data-ocr-copy="transcript">Copy</button>
+              </div>
+              <div class="pvh-ocr-transcript" data-ocr-transcript contenteditable="true"></div>
+            </section>
+
+            <section class="pvh-ocr-section">
+              <div class="pvh-ocr-section-head">
+                <div class="pvh-ocr-label">Structured fields</div>
+                <button type="button" class="pvh-ocr-copy" data-ocr-copy="fields">Copy</button>
+              </div>
+              <div class="pvh-ocr-checklist" data-ocr-fields></div>
+            </section>
+
+            <section class="pvh-ocr-section">
+              <div class="pvh-ocr-section-head">
+                <div class="pvh-ocr-label">Discrepancies</div>
+                <button type="button" class="pvh-ocr-copy" data-ocr-copy="discrepancies">Copy</button>
+              </div>
+              <pre class="pvh-ocr-pre" data-ocr-discrepancies>—</pre>
+            </section>
+
+            <section class="pvh-ocr-section">
+              <div class="pvh-ocr-section-head">
+                <div class="pvh-ocr-label">Normalized (one line)</div>
+                <button type="button" class="pvh-ocr-copy" data-ocr-copy="normalized">Copy</button>
+              </div>
+              <pre class="pvh-ocr-pre" data-ocr-normalized>—</pre>
+            </section>
+
+            <section class="pvh-ocr-section">
+              <div class="pvh-ocr-section-head">
+                <div class="pvh-ocr-label">Confidence summary</div>
+                <button type="button" class="pvh-ocr-copy" data-ocr-copy="confidence">Copy</button>
+              </div>
+              <pre class="pvh-ocr-pre" data-ocr-confidence>—</pre>
+            </section>
+
+            <div class="pvh-ocr-footer">
+              <button type="button" class="secondary" data-ocr-copy="full">Copy full report</button>
+              <button type="button" class="secondary" data-ocr-insert-transcript>Insert transcript</button>
+              <button type="button" class="secondary" data-ocr-insert-structured>Insert fields</button>
+              <button type="button" class="primary" data-ocr-insert-full>Insert full report</button>
+            </div>
+          </div>
         </div>
       </div>
     `;
@@ -136,8 +214,19 @@
     return rootEl;
   }
 
+  function onModalKey(e) {
+    if (rootEl?.hidden) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      close();
+    }
+  }
+
   function wirePanel() {
     rootEl.querySelector("[data-ocr-close]").addEventListener("click", close);
+    rootEl.querySelector("[data-ocr-backdrop]").addEventListener("click", close);
+    document.addEventListener("keydown", onModalKey, true);
     rootEl
       .querySelector("[data-ocr-region]")
       .addEventListener("click", () => void startRegionCapture());
@@ -147,6 +236,13 @@
     rootEl
       .querySelector("[data-ocr-file]")
       .addEventListener("change", onFileSelected);
+
+    rootEl.querySelectorAll("[data-ocr-copy]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        void copyText(sectionText(btn.getAttribute("data-ocr-copy")), btn);
+      });
+    });
+
     rootEl
       .querySelector("[data-ocr-insert-transcript]")
       .addEventListener("click", () => insertText(getTranscriptPlain()));
@@ -211,17 +307,19 @@
         ? insertTarget
         : Expand?.deepestEditable(document.activeElement);
     if (!el || !Expand) {
-      navigator.clipboard?.writeText(text);
+      void copyText(text);
       setStatus("No editable field focused — copied to clipboard.");
       return;
     }
     Expand.insertAtCaret(el, text, 0);
-    setStatus("Inserted.");
+    setStatus("Inserted into the page.");
   }
 
   async function runOcr(imageSource) {
     await ensureLibsLoaded();
     await loadTemplate();
+    ensurePanel();
+    rootEl.hidden = false;
     setStatus("Recognizing text (on-device)…");
     try {
       lastResult = await Engine().recognize(imageSource, {
@@ -237,7 +335,6 @@
         lastResult.highlightedHtml ||
         escapeHtml(lastResult.text).replace(/\n/g, "<br>");
 
-      // Extract only from OCR text — never invent fields.
       lastChecklist = Tpl().runTemplate(template, lastResult.text, {
         words: lastResult.words
       });
@@ -247,6 +344,12 @@
       setStatus(
         `Done · ${lastResult.words.length} words · ${low} low-confidence · ${lastChecklist.summary.missing} missing · ${lastChecklist.summary.warnings} review`
       );
+
+      // Focus the results modal so users can copy sections immediately.
+      rootEl.querySelector(".pvh-ocr-dialog")?.focus?.();
+      rootEl
+        .querySelector("[data-ocr-results]")
+        ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
     } catch (err) {
       console.error(err);
       setStatus(`OCR failed: ${err.message || err}`);
@@ -254,8 +357,9 @@
   }
 
   function startRegionCapture() {
+    ensurePanel();
     setStatus("Drag to select a region. Esc to cancel.");
-    rootEl.style.display = "none";
+    rootEl.hidden = true;
 
     const hint = document.createElement("div");
     hint.className = "pvh-ocr-overlay-hint";
@@ -273,7 +377,7 @@
       hint.remove();
       rectEl.remove();
       document.removeEventListener("keydown", onKey, true);
-      rootEl.style.display = "";
+      rootEl.hidden = false;
     }
 
     function onKey(e) {
@@ -367,8 +471,8 @@
     await ensureLibsLoaded();
     await loadTemplate();
     ensurePanel();
-    rootEl.style.display = "";
-    setStatus("Capture a region or upload a screenshot. One image at a time.");
+    rootEl.hidden = false;
+    setStatus("Capture a region or upload a screenshot.");
 
     if (options.imageSource) {
       await runOcr(options.imageSource);
@@ -380,7 +484,7 @@
   }
 
   function close() {
-    if (rootEl) rootEl.style.display = "none";
+    if (rootEl) rootEl.hidden = true;
   }
 
   root.PvhOcrPanel = { open, close };
