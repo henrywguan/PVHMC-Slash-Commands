@@ -12,6 +12,8 @@ async function loadSampleCommands() {
 
 chrome.runtime.onInstalled.addListener(async () => {
   try {
+    // Drop keys left by the removed GitHub update-check feature.
+    await chrome.storage.local.remove(["updateCheck", "githubUpdateToken"]);
     const samples = await loadSampleCommands();
     await seedIfEmpty(samples);
     console.info("[PVHMC Slash] seeded sample commands");

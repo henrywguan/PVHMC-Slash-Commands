@@ -7,9 +7,6 @@ import {
   saveSettings
 } from "./lib/storage.js";
 
-const SUPPORT =
-  "mailto:Henry.guan@pvhmc.org?subject=PVHMC%20Slash%20Commands%20support";
-
 const FF = globalThis.PvhSlashFormFields;
 const Expand = globalThis.PvhSlashExpand;
 
@@ -259,14 +256,17 @@ document.getElementById("settings-form").addEventListener("submit", async (e) =>
 });
 
 function insertAtCursor(textarea, text) {
-  const start = textarea.selectionStart ?? textarea.value.length;
-  const end = textarea.selectionEnd ?? start;
-  const before = textarea.value.slice(0, start);
-  const after = textarea.value.slice(end);
-  textarea.value = before + text + after;
-  const caret = start + text.length;
+  Expand.insertAtCaret(textarea, text, 0);
   textarea.focus();
-  textarea.selectionStart = textarea.selectionEnd = caret;
+}
+
+function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
 }
 
 function currentDateFormat() {
@@ -474,12 +474,8 @@ function escapeReg(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-const versionEl = document.getElementById("ext-version");
-if (versionEl) versionEl.textContent = chrome.runtime.getManifest().version;
-
-// Keep Support Center on mailto; never overwrite Form fields guide.
-const supportCenter = document.getElementById("support-center");
-if (supportCenter) supportCenter.setAttribute("href", SUPPORT);
+document.getElementById("ext-version").textContent =
+  chrome.runtime.getManifest().version;
 
 /** OCR an uploaded image and insert plain text into the Message field. */
 async function ensureOptionsOcrEngine() {
@@ -509,12 +505,7 @@ document.getElementById("ocr-file").addEventListener("change", async (e) => {
   }
   try {
     const Engine = await ensureOptionsOcrEngine();
-    const dataUrl = await new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result);
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
-    });
+    const dataUrl = await readFileAsDataUrl(file);
     const result = await Engine.recognize(dataUrl);
     const text = (result?.text || "").trim();
     if (!text) {

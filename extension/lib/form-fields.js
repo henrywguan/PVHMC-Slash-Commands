@@ -398,11 +398,9 @@
   }
 
   root.PvhSlashFormFields = {
-    FIELD_TYPES,
     DATE_PRESETS,
     compileBody,
     extractFields,
-    applyValues,
     applyValuesAsync,
     hasFormFields,
     formatDateTime,
