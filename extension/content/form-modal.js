@@ -85,7 +85,8 @@
        * Salesforce forms. Textareas keep newlines; Escape cancels.
        */
       function onDocKey(e) {
-        if (!document.documentElement.contains(overlay)) return;
+        // Only intercept keys aimed at the modal — never steal host-page Enter.
+        if (!overlay.isConnected || !overlay.contains(e.target)) return;
         if (e.key === "Escape") {
           e.preventDefault();
           e.stopImmediatePropagation();
