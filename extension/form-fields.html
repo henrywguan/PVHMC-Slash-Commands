@@ -20,19 +20,39 @@
         <p class="eyebrow">Help</p>
         <h1>Form fields</h1>
         <p class="lede">
-          Make one shortcut ask for the details it needs — then insert finished
-          text. Add placeholders in the <strong>Message</strong> (toolbar or
-          typed syntax). When you run the shortcut, a small form appears; your
-          answers replace those placeholders.
+          Form fields turn one shortcut Message into a small form. You add
+          placeholders while you build the shortcut. When someone runs it, a
+          dialog asks for those details, then the finished text is inserted into
+          the ticket.
         </p>
       </header>
 
-      <section class="help-section">
+      <nav class="help-toc" aria-label="On this page">
+        <h2 class="toc-heading">On this page</h2>
+        <ol>
+          <li><a href="#how-it-works">How it works</a></li>
+          <li><a href="#text">Single-line text</a></li>
+          <li><a href="#paragraph">Paragraph</a></li>
+          <li><a href="#dropdown">Dropdown</a></li>
+          <li><a href="#toggle">Toggle</a></li>
+          <li><a href="#date">Date &amp; time</a></li>
+          <li><a href="#clipboard">Clipboard</a></li>
+          <li><a href="#walkthrough">Full example</a></li>
+          <li><a href="#quick-reference">Quick reference</a></li>
+          <li><a href="#tips">Tips</a></li>
+        </ol>
+      </nav>
+
+      <section class="help-section" id="how-it-works">
         <h2>How it works</h2>
         <ol class="steps">
           <li>
-            In a shortcut’s <strong>Message</strong>, use the toolbar buttons
-            (text, paragraph, dropdown, toggle) — or type a placeholder such as
+            Open a shortcut in Options and go to the
+            <strong>Message</strong> box.
+          </li>
+          <li>
+            Use the toolbar above the Message (text, paragraph, dropdown,
+            toggle, calendar, clipboard) — or type a placeholder such as
             <code>{{text:Caller Name}}</code>.
           </li>
           <li>
@@ -40,149 +60,303 @@
             <code>/prapi</code>) and choose it from the menu.
           </li>
           <li>
-            If the message has form fields, a dialog asks for each value.
+            If the Message has form fields, a dialog asks for each value.
           </li>
           <li>
-            After you click <strong>Insert</strong>, those answers replace the
-            placeholders in the final text.
+            Click <strong>Insert</strong>. Your answers replace the placeholders
+            in the final text.
           </li>
         </ol>
+        <p class="help-note">
+          Date and clipboard placeholders are filled automatically when the
+          shortcut expands — they do not appear in the form dialog.
+        </p>
       </section>
 
-      <section class="help-section">
-        <h2>Field types</h2>
+      <section class="help-section field-section" id="text">
+        <h2>Single-line text</h2>
+        <p class="field-intro">
+          Use for short answers on one line: names, ticket numbers, phone
+          extensions, and similar.
+        </p>
+        <p class="toolbar-hint">
+          Toolbar: <strong>📝 Text Field</strong>
+        </p>
+        <p class="label">Write this in Message</p>
+        <pre><code>{{text:Caller Name}}</code></pre>
 
-        <div class="field-card">
-          <h3>Single-line text</h3>
-          <p>One short answer on a single line (names, ticket numbers, etc.).</p>
-          <p class="label">Write this in Message</p>
-          <pre><code>{{text:Caller Name}}</code></pre>
-          <p class="label">Example message</p>
-          <pre><code>Hi {{text:Caller Name}},
+        <div class="example-pair">
+          <div class="example-block">
+            <p class="label">Example message</p>
+            <pre><code>Hi {{text:Caller Name}},
 
 Thanks for contacting IT.</code></pre>
-          <p class="label">What you type in the form</p>
-          <p class="example-value">Caller Name → <em>Jordan Lee</em></p>
-          <p class="label">What gets inserted</p>
-          <pre><code>Hi Jordan Lee,
+          </div>
+          <div class="example-block">
+            <p class="label">What gets inserted</p>
+            <p class="example-value">
+              Caller Name → <em>Jordan Lee</em>
+            </p>
+            <pre><code>Hi Jordan Lee,
 
 Thanks for contacting IT.</code></pre>
+          </div>
         </div>
+      </section>
 
-        <div class="field-card">
-          <h3>Paragraph (multi-line)</h3>
-          <p>Longer notes that may span several lines.</p>
-          <p class="label">Write this in Message</p>
-          <pre><code>{{paragraph:Impact}}</code></pre>
-          <p class="label">Example</p>
-          <pre><code>Impact:
+      <section class="help-section field-section" id="paragraph">
+        <h2>Paragraph (multi-line)</h2>
+        <p class="field-intro">
+          Use for longer notes that may span several lines: impact, steps taken,
+          or a free-form description.
+        </p>
+        <p class="toolbar-hint">
+          Toolbar: <strong>📄 Paragraph Field</strong>
+        </p>
+        <p class="label">Write this in Message</p>
+        <pre><code>{{paragraph:Impact}}</code></pre>
+
+        <div class="example-pair">
+          <div class="example-block">
+            <p class="label">Example message</p>
+            <pre><code>Impact:
 {{paragraph:Impact}}</code></pre>
+          </div>
+          <div class="example-block">
+            <p class="label">What gets inserted</p>
+            <p class="example-value">
+              Impact → <em>Unable to print from 3rd floor</em>
+            </p>
+            <pre><code>Impact:
+Unable to print from 3rd floor</code></pre>
+          </div>
         </div>
+      </section>
 
-        <div class="field-card">
-          <h3>Dropdown</h3>
-          <p>
-            Pick from a fixed list. Put the field name, then a
-            <code>|</code>, then choices separated by commas.
-          </p>
-          <p class="label">Write this in Message</p>
-          <pre><code>{{dropdown:Priority|Low,Medium,High,Critical}}</code></pre>
-          <p class="label">Example message</p>
-          <pre><code>Priority: {{dropdown:Priority|Low,Medium,High,Critical}}</code></pre>
-          <p class="label">What gets inserted (if you pick High)</p>
-          <pre><code>Priority: High</code></pre>
+      <section class="help-section field-section" id="dropdown">
+        <h2>Dropdown</h2>
+        <p class="field-intro">
+          Use when the answer must be one of a fixed list. Put the field name,
+          then a <code>|</code>, then choices separated by commas. The toolbar
+          asks for at least two choices.
+        </p>
+        <p class="toolbar-hint">
+          Toolbar: <strong>▾ Dropdown Field</strong>
+        </p>
+        <p class="label">Write this in Message</p>
+        <pre><code>{{dropdown:Priority|Low,Medium,High,Critical}}</code></pre>
+
+        <div class="example-pair">
+          <div class="example-block">
+            <p class="label">Example message</p>
+            <pre><code>Priority: {{dropdown:Priority|Low,Medium,High,Critical}}</code></pre>
+          </div>
+          <div class="example-block">
+            <p class="label">What gets inserted</p>
+            <p class="example-value">If you pick <em>High</em>:</p>
+            <pre><code>Priority: High</code></pre>
+          </div>
         </div>
+      </section>
 
-        <div class="field-card">
-          <h3>Toggle (optional block)</h3>
-          <p>
-            Include or skip a whole section. Wrap the optional text between a
-            start and end marker with the <strong>same</strong> name.
-          </p>
-          <p class="label">Write this in Message</p>
-          <pre><code>{{toggle:Needs Escalation}}
+      <section class="help-section field-section" id="toggle">
+        <h2>Toggle (optional block)</h2>
+        <p class="field-intro">
+          Use to include or skip a whole section. Wrap the optional text between
+          a start and end marker that use the <strong>same</strong> name. Fields
+          inside the block only appear in the form when the toggle is on.
+        </p>
+        <p class="toolbar-hint">
+          Toolbar: <strong>🔘 Toggle Section</strong> — inserts matching start
+          and end markers and places the cursor between them.
+        </p>
+        <p class="label">Write this in Message</p>
+        <pre><code>{{toggle:Needs Escalation}}
 Escalated to: {{text:Escalation Target}}
 {{/toggle:Needs Escalation}}</code></pre>
-          <ul>
-            <li>
-              If the toggle is <strong>on</strong>, that section (and any fields
-              inside it) is included.
-            </li>
-            <li>
-              If the toggle is <strong>off</strong>, that section is removed
-              entirely.
-            </li>
-          </ul>
-        </div>
 
-        <div class="field-card">
-          <h3>Date &amp; time</h3>
-          <p>
-            Use the <strong>calendar</strong> button in the Message toolbar.
-            This inserts the date/time <em>when the shortcut expands</em>, not
-            when you build it. Optional time offset examples:
-            <code>+1d</code>, <code>-2w</code>, <code>+1M +1d</code>.
-          </p>
-          <p class="label">Examples inserted into Message</p>
-          <pre><code>{{date:MM/dd/yyyy}}
+        <div class="example-pair">
+          <div class="example-block">
+            <p class="label">Toggle on</p>
+            <p class="example-value">
+              Escalation Target → <em>Network Ops</em>
+            </p>
+            <pre><code>Escalated to: Network Ops</code></pre>
+          </div>
+          <div class="example-block">
+            <p class="label">Toggle off</p>
+            <p class="example-value">
+              The whole section is removed — including nested fields.
+            </p>
+            <pre><code></code></pre>
+            <p class="empty-result">(nothing inserted for that block)</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="help-section field-section" id="date">
+        <h2>Date &amp; time</h2>
+        <p class="field-intro">
+          Inserts the date or time <em>when the shortcut expands</em>, not when
+          you build it. Prefer the calendar button so you can preview the format
+          and optional offset.
+        </p>
+        <p class="toolbar-hint">
+          Toolbar: <strong>📅 Date &amp; time</strong>
+        </p>
+        <p class="label">Examples in Message</p>
+        <pre><code>{{date:MM/dd/yyyy}}
 {{date:DDDD|+1d}}</code></pre>
+
+        <div class="example-pair">
+          <div class="example-block">
+            <p class="label">Example message</p>
+            <pre><code>Follow up by: {{date:MM/dd/yyyy|+1d}}</code></pre>
+          </div>
+          <div class="example-block">
+            <p class="label">What gets inserted</p>
+            <p class="example-value">
+              If today is 10/30/2026 and offset is <em>+1d</em>:
+            </p>
+            <pre><code>Follow up by: 10/31/2026</code></pre>
+          </div>
         </div>
 
-        <div class="field-card">
-          <h3>Clipboard</h3>
-          <p>
-            Use the <strong>clipboard</strong> button in the Message toolbar.
-            When the shortcut expands, that spot is replaced with whatever text
-            is currently on your clipboard.
-          </p>
-          <p class="label">Inserted into Message</p>
-          <pre><code>{{clipboard}}</code></pre>
+        <h3 class="subhead">Common formats</h3>
+        <ul class="plain-list">
+          <li><code>MM/dd/yyyy</code> — numeric date</li>
+          <li><code>DDDD</code> — long full date (weekday, month, day, year)</li>
+          <li><code>DDD</code> — short full date (month, day, year)</li>
+          <li><code>HH:mm</code> — 24-hour time</li>
+          <li><code>hh:mm a</code> — 12-hour time with AM/PM</li>
+        </ul>
+
+        <h3 class="subhead">Optional time offsets</h3>
+        <p>
+          Add an offset after the format with a <code>|</code>. You can combine
+          several pieces separated by spaces.
+        </p>
+        <ul class="plain-list">
+          <li><code>+1d</code> — one day ahead</li>
+          <li><code>-2w</code> — two weeks ago</li>
+          <li><code>+1M +1d</code> — one month and one day ahead</li>
+        </ul>
+        <p class="help-note">
+          Units: <code>ms</code>, <code>s</code>, <code>m</code>,
+          <code>h</code>, <code>d</code>, <code>w</code>, <code>M</code>,
+          <code>Q</code>, <code>y</code>.
+        </p>
+      </section>
+
+      <section class="help-section field-section" id="clipboard">
+        <h2>Clipboard</h2>
+        <p class="field-intro">
+          When the shortcut expands, that spot is replaced with whatever text is
+          currently on your clipboard. Nothing is asked in the form dialog.
+        </p>
+        <p class="toolbar-hint">
+          Toolbar: <strong>📋 Clipboard</strong>
+        </p>
+        <p class="label">Write this in Message</p>
+        <pre><code>{{clipboard}}</code></pre>
+
+        <div class="example-pair">
+          <div class="example-block">
+            <p class="label">Example message</p>
+            <pre><code>Copied reference:
+{{clipboard}}</code></pre>
+          </div>
+          <div class="example-block">
+            <p class="label">What gets inserted</p>
+            <p class="example-value">
+              Clipboard → <em>INC0012345</em>
+            </p>
+            <pre><code>Copied reference:
+INC0012345</code></pre>
+          </div>
         </div>
       </section>
 
-      <section class="help-section">
+      <section class="help-section" id="walkthrough">
+        <h2>Full example</h2>
+        <p class="field-intro">
+          One Message that mixes text, a dropdown, and a toggle. Run it with
+          <code>/triage</code>-style fields to see how the pieces fit together.
+        </p>
+
+        <p class="label">Message</p>
+        <pre><code>Caller: {{text:Caller Name}}
+Priority: {{dropdown:Priority|Low,Medium,High,Critical}}
+{{toggle:Needs Escalation}}
+Escalated to: {{text:Escalation Target}}
+{{/toggle:Needs Escalation}}
+Notes: {{paragraph:Notes}}</code></pre>
+
+        <div class="example-pair">
+          <div class="example-block">
+            <p class="label">Toggle on — what gets inserted</p>
+            <pre><code>Caller: Jordan Lee
+Priority: High
+Escalated to: Network Ops
+Notes: Printer offline on 3rd floor</code></pre>
+          </div>
+          <div class="example-block">
+            <p class="label">Toggle off — what gets inserted</p>
+            <pre><code>Caller: Jordan Lee
+Priority: High
+Notes: Printer offline on 3rd floor</code></pre>
+          </div>
+        </div>
+      </section>
+
+      <section class="help-section" id="quick-reference">
         <h2>Quick reference</h2>
-        <table>
-          <thead>
-            <tr>
-              <th>What you want</th>
-              <th>Syntax</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>Short text</td>
-              <td><code>{{text:Label}}</code></td>
-            </tr>
-            <tr>
-              <td>Long text</td>
-              <td><code>{{paragraph:Label}}</code></td>
-            </tr>
-            <tr>
-              <td>Choose from a list</td>
-              <td><code>{{dropdown:Label|Option A,Option B}}</code></td>
-            </tr>
-            <tr>
-              <td>Optional section</td>
-              <td>
-                <code>{{toggle:Label}}…{{/toggle:Label}}</code>
-              </td>
-            </tr>
-            <tr>
-              <td>Date / time</td>
-              <td><code>{{date:MM/dd/yyyy}}</code> or toolbar calendar</td>
-            </tr>
-            <tr>
-              <td>Clipboard</td>
-              <td><code>{{clipboard}}</code> or toolbar clipboard</td>
-            </tr>
-          </tbody>
-        </table>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>What you want</th>
+                <th>Syntax</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Short text</td>
+                <td><code>{{text:Label}}</code></td>
+              </tr>
+              <tr>
+                <td>Long text</td>
+                <td><code>{{paragraph:Label}}</code></td>
+              </tr>
+              <tr>
+                <td>Choose from a list</td>
+                <td><code>{{dropdown:Label|Option A,Option B}}</code></td>
+              </tr>
+              <tr>
+                <td>Optional section</td>
+                <td>
+                  <code>{{toggle:Label}}…{{/toggle:Label}}</code>
+                </td>
+              </tr>
+              <tr>
+                <td>Date / time</td>
+                <td>
+                  <code>{{date:MM/dd/yyyy}}</code> or
+                  <code>{{date:DDDD|+1d}}</code>
+                </td>
+              </tr>
+              <tr>
+                <td>Clipboard</td>
+                <td><code>{{clipboard}}</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </section>
 
-      <section class="help-section tip">
+      <section class="help-section tip" id="tips">
         <h2>Tips</h2>
-        <ul>
+        <ul class="tips-list">
           <li>
             Use clear labels — they appear as the form’s field names
             (<code>Caller Name</code>, <code>Ticket Number</code>).
@@ -191,8 +365,16 @@ Escalated to: {{text:Escalation Target}}
             You can mix plain text and several fields in one Message.
           </li>
           <li>
-            Try a shortcut in the <strong>Test box</strong> on the options page
-            (it fills demo values so you can see the shape of the result).
+            Toggle start and end markers must use the
+            <strong>exact same</strong> label.
+          </li>
+          <li>
+            Prefer the Message toolbar — it inserts the correct syntax for you.
+          </li>
+          <li>
+            Try a shortcut in the <strong>Test box</strong> on the options page.
+            It fills demo values so you can see the shape of the result (no form
+            dialog).
           </li>
           <li>
             Questions?
