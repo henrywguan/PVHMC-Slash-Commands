@@ -9,9 +9,8 @@ import {
 import {
   checkForUpdate,
   getUpdateCheckResult,
-  getGithubUpdateToken,
-  setGithubUpdateToken,
-  downloadUpdatePackage
+  downloadUpdatePackage,
+  clearLegacyGithubToken
 } from "./lib/update-check.js";
 
 const SUPPORT =
@@ -255,19 +254,6 @@ document.getElementById("open-settings").addEventListener("click", async () => {
   const s = await getSettings();
   document.getElementById("set-enabled").checked = s.enabled !== false;
   document.getElementById("set-trigger").value = s.trigger || "/";
-  document.getElementById("set-github-token").value =
-    (await getGithubUpdateToken()) || "";
-  const last = await getUpdateCheckResult();
-  const statusEl = document.getElementById("update-settings-status");
-  if (last?.error) {
-    statusEl.textContent = `Last check: ${last.error}`;
-  } else if (last?.remoteVersion) {
-    statusEl.textContent = last.newer
-      ? `Update available: ${last.remoteVersion} (you have ${last.localVersion})`
-      : `Up to date with GitHub (${last.localVersion})`;
-  } else {
-    statusEl.textContent = "Not checked yet.";
-  }
   settingsDialog.showModal();
 });
 
@@ -280,9 +266,7 @@ document.getElementById("settings-form").addEventListener("submit", async (e) =>
     enabled: document.getElementById("set-enabled").checked,
     trigger
   });
-  await setGithubUpdateToken(document.getElementById("set-github-token").value);
   settingsDialog.close();
-  void refreshUpdateUi({ forceCheck: true });
 });
 
 function applyUpdateUi(result) {
@@ -643,4 +627,5 @@ document.getElementById("ocr-file").addEventListener("change", async (e) => {
 });
 
 refresh();
+void clearLegacyGithubToken();
 void refreshUpdateUi({ forceCheck: false });
