@@ -6,6 +6,13 @@ import {
   getSettings,
   saveSettings
 } from "./lib/storage.js";
+import {
+  checkForUpdate,
+  getUpdateCheckResult,
+  getGithubUpdateToken,
+  setGithubUpdateToken,
+  downloadUpdatePackage
+} from "./lib/update-check.js";
 
 const SUPPORT =
   "mailto:Henry.guan@pvhmc.org?subject=PVHMC%20Slash%20Commands%20support";
@@ -20,6 +27,11 @@ const emptyState = document.getElementById("empty-state");
 const editorPanel = document.getElementById("editor-panel");
 const settingsDialog = document.getElementById("settings-dialog");
 const datetimeDialog = document.getElementById("datetime-dialog");
+const updateDialog = document.getElementById("update-dialog");
+const updateBanner = document.getElementById("update-banner");
+const updateBannerDetail = document.getElementById("update-banner-detail");
+const updateNowBtn = document.getElementById("update-now-btn");
+const updateDialogStatus = document.getElementById("update-dialog-status");
 const testInput = document.getElementById("test-input");
 const bodyEl = () => document.getElementById("cmd-body");
 
@@ -243,6 +255,19 @@ document.getElementById("open-settings").addEventListener("click", async () => {
   const s = await getSettings();
   document.getElementById("set-enabled").checked = s.enabled !== false;
   document.getElementById("set-trigger").value = s.trigger || "/";
+  document.getElementById("set-github-token").value =
+    (await getGithubUpdateToken()) || "";
+  const last = await getUpdateCheckResult();
+  const statusEl = document.getElementById("update-settings-status");
+  if (last?.error) {
+    statusEl.textContent = `Last check: ${last.error}`;
+  } else if (last?.remoteVersion) {
+    statusEl.textContent = last.newer
+      ? `Update available: ${last.remoteVersion} (you have ${last.localVersion})`
+      : `Up to date with GitHub (${last.localVersion})`;
+  } else {
+    statusEl.textContent = "Not checked yet.";
+  }
   settingsDialog.showModal();
 });
 
@@ -255,8 +280,97 @@ document.getElementById("settings-form").addEventListener("submit", async (e) =>
     enabled: document.getElementById("set-enabled").checked,
     trigger
   });
+  await setGithubUpdateToken(document.getElementById("set-github-token").value);
   settingsDialog.close();
+  void refreshUpdateUi({ forceCheck: true });
 });
+
+function applyUpdateUi(result) {
+  const local = result?.localVersion || chrome.runtime.getManifest().version;
+  if (result?.newer && result.remoteVersion) {
+    updateBanner.hidden = false;
+    updateBannerDetail.textContent = `GitHub has ${result.remoteVersion} · you have ${local}`;
+    updateNowBtn.textContent = "Update now";
+    updateNowBtn.classList.add("is-available");
+    return;
+  }
+  updateBanner.hidden = true;
+  updateNowBtn.classList.remove("is-available");
+  if (result?.error) {
+    updateNowBtn.textContent = "Check for updates";
+    updateNowBtn.title = result.error;
+  } else {
+    updateNowBtn.textContent = "Check for updates";
+    updateNowBtn.title = "Check GitHub for a newer extension build";
+  }
+}
+
+async function refreshUpdateUi({ forceCheck = false } = {}) {
+  updateNowBtn.disabled = true;
+  try {
+    const result = forceCheck
+      ? await checkForUpdate()
+      : (await getUpdateCheckResult()) || (await checkForUpdate());
+    applyUpdateUi(result);
+    return result;
+  } finally {
+    updateNowBtn.disabled = false;
+  }
+}
+
+function openUpdateDialog(result) {
+  const local = result?.localVersion || chrome.runtime.getManifest().version;
+  if (result?.error && !result?.newer) {
+    updateDialogStatus.textContent = result.error;
+  } else if (result?.newer) {
+    updateDialogStatus.textContent = `Version ${result.remoteVersion} is on GitHub (you have ${local}). Download the zip, replace your extension folder in place, then Reload. Shortcuts stay in Chrome storage.`;
+  } else {
+    updateDialogStatus.textContent = `You’re on ${local}, which matches GitHub${
+      result?.remoteVersion ? ` (${result.remoteVersion})` : ""
+    }. You can still download a fresh copy if you want.`;
+  }
+  updateDialog.showModal();
+}
+
+async function handleUpdateNow() {
+  updateNowBtn.disabled = true;
+  updateNowBtn.textContent = "Checking…";
+  try {
+    const result = await checkForUpdate();
+    applyUpdateUi(result);
+    openUpdateDialog(result);
+  } catch (err) {
+    alert(`Update check failed: ${err.message || err}`);
+  } finally {
+    updateNowBtn.disabled = false;
+    const latest = await getUpdateCheckResult();
+    applyUpdateUi(latest);
+  }
+}
+
+updateNowBtn.addEventListener("click", () => void handleUpdateNow());
+document
+  .getElementById("update-banner-btn")
+  .addEventListener("click", () => void handleUpdateNow());
+
+document
+  .getElementById("update-download-btn")
+  .addEventListener("click", async () => {
+    const btn = document.getElementById("update-download-btn");
+    btn.disabled = true;
+    const prev = btn.textContent;
+    btn.textContent = "Downloading…";
+    try {
+      await downloadUpdatePackage();
+      updateDialogStatus.textContent =
+        "Download started. Unzip, overwrite your existing extension/ folder, then Reload on chrome://extensions. Your shortcuts will remain.";
+    } catch (err) {
+      updateDialogStatus.textContent = err?.message || String(err);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = prev;
+    }
+  });
 
 function insertAtCursor(textarea, text) {
   const start = textarea.selectionStart ?? textarea.value.length;
@@ -529,3 +643,4 @@ document.getElementById("ocr-file").addEventListener("change", async (e) => {
 });
 
 refresh();
+void refreshUpdateUi({ forceCheck: false });

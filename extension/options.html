@@ -7,6 +7,16 @@
     <link rel="stylesheet" href="options.css" />
   </head>
   <body>
+    <div id="update-banner" class="update-banner" hidden>
+      <div class="update-banner-text">
+        <strong>Update available</strong>
+        <span id="update-banner-detail"></span>
+      </div>
+      <button type="button" id="update-banner-btn" class="update-banner-btn">
+        Update now
+      </button>
+    </div>
+
     <header class="topbar">
       <div class="topbar-brand">
         <img
@@ -18,10 +28,20 @@
         />
         PVHMC Slash Commands
       </div>
-      <button type="button" id="open-settings" class="settings-btn" title="Settings">
-        <span class="gear" aria-hidden="true">⚙</span>
-        Settings
-      </button>
+      <div class="topbar-actions">
+        <button
+          type="button"
+          id="update-now-btn"
+          class="settings-btn update-now-btn"
+          title="Check GitHub for a newer extension build"
+        >
+          Check for updates
+        </button>
+        <button type="button" id="open-settings" class="settings-btn" title="Settings">
+          <span class="gear" aria-hidden="true">⚙</span>
+          Settings
+        </button>
+      </div>
     </header>
 
     <div class="layout">
@@ -263,14 +283,68 @@
         </label>
         <div class="settings-meta">
           <div>Author: Henry Guan</div>
-          <div>Version <span id="ext-version">0.3.6</span></div>
+          <div>Version <span id="ext-version">0.3.7</span></div>
           <div>
             Contact:
             <a href="mailto:Henry.guan@pvhmc.org">Henry.guan@pvhmc.org</a>
           </div>
         </div>
+        <fieldset class="update-settings">
+          <legend>GitHub updates</legend>
+          <p class="datetime-intro">
+            Compares this install to
+            <code>main</code> on GitHub. Private repos need a read-only personal
+            access token. Your shortcut list stays in Chrome storage and is not
+            overwritten by an update.
+          </p>
+          <label>
+            GitHub token (optional)
+            <input
+              id="set-github-token"
+              type="password"
+              autocomplete="off"
+              placeholder="ghp_… or github_pat_…"
+            />
+          </label>
+          <p id="update-settings-status" class="update-settings-status"></p>
+        </fieldset>
         <div class="settings-actions">
           <button type="submit" value="save" class="btn-primary">Save settings</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="update-dialog" class="settings-dialog">
+      <form method="dialog" id="update-form" class="settings-form">
+        <header>
+          <h2>Update extension</h2>
+          <button type="submit" value="cancel" class="icon-btn" aria-label="Close">
+            ✕
+          </button>
+        </header>
+        <p id="update-dialog-status" class="datetime-intro"></p>
+        <ol class="update-steps">
+          <li>Click <strong>Download update</strong> and save the zip.</li>
+          <li>
+            Unzip it, then copy everything inside the inner
+            <code>extension/</code> folder <strong>over</strong> your current
+            load-unpacked <code>extension/</code> folder (same path — do not
+            Load unpacked a new folder).
+          </li>
+          <li>
+            Open <code>chrome://extensions</code> and click
+            <strong>Reload</strong> on PVHMC Slash Commands.
+          </li>
+        </ol>
+        <p class="privacy-note">
+          Shortcuts are stored in this browser profile, not in the zip — they
+          stay put when you reload the same folder.
+        </p>
+        <div class="settings-actions">
+          <button type="submit" value="cancel" class="btn-cancel">Close</button>
+          <button type="button" id="update-download-btn" class="btn-primary">
+            Download update
+          </button>
         </div>
       </form>
     </dialog>

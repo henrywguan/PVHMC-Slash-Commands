@@ -31,12 +31,22 @@ If the menu does not appear:
 
 ## Updating
 
-1. Pull the latest changes from this repo.
-2. Open `chrome://extensions`.
-3. Click the **reload** button on PVHMC Slash Commands.
-4. Refresh open tabs so content scripts pick up the new build.
+### From the Options page (recommended)
 
-Your saved shortcuts live in Chrome storage and survive updates.
+1. Open **Manage commands** → Options.
+2. If a newer GitHub build exists, an **Update available** banner appears (or click **Check for updates** / **Update now**).
+3. Download the zip, overwrite your existing load-unpacked `extension/` folder **in place** (same path).
+4. On `chrome://extensions`, click **Reload**.
+
+Your shortcut list lives in Chrome storage and is **not** replaced by an update.
+
+If the GitHub repo is **private**, add a read-only personal access token under Options → Settings → GitHub updates.
+
+### Manual
+
+1. Pull or download the latest repo files.
+2. Replace the contents of your load-unpacked `extension/` folder.
+3. Reload the extension on `chrome://extensions`.
 
 ## Uninstall
 

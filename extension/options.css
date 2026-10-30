@@ -26,10 +26,56 @@ body {
   background: var(--bg);
 }
 
+body {
+  display: flex;
+  flex-direction: column;
+}
+
 button,
 input,
 textarea {
   font: inherit;
+}
+
+.update-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 18px;
+  background: #f3e8ee;
+  border-bottom: 1px solid #d4b8c3;
+  color: var(--brand);
+}
+
+.update-banner[hidden] {
+  display: none !important;
+}
+
+.update-banner-text {
+  display: grid;
+  gap: 2px;
+  font-size: 13px;
+}
+
+.update-banner-text strong {
+  font-size: 14px;
+}
+
+.update-banner-btn,
+.update-now-btn.is-available {
+  border: 0;
+  border-radius: 8px;
+  padding: 8px 14px;
+  background: var(--brand);
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.update-banner-btn:hover,
+.update-now-btn.is-available:hover {
+  filter: brightness(1.05);
 }
 
 .topbar {
@@ -40,6 +86,12 @@ textarea {
   padding: 12px 18px;
   background: var(--header);
   color: #fff;
+}
+
+.topbar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .topbar-brand {
@@ -82,7 +134,7 @@ textarea {
 .layout {
   display: grid;
   grid-template-columns: var(--sidebar-w) 1fr;
-  height: calc(100vh - var(--topbar-h));
+  flex: 1 1 auto;
   min-height: 0;
   overflow: hidden;
 }
@@ -667,11 +719,52 @@ textarea {
   color: var(--muted);
 }
 
-.settings-form input[type="text"] {
+.settings-form input[type="text"],
+.settings-form input[type="password"] {
   border: 1px solid var(--line);
   border-radius: 8px;
   padding: 9px 11px;
   color: var(--ink);
+}
+
+.update-settings {
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  display: grid;
+  gap: 10px;
+}
+
+.update-settings legend {
+  padding: 0 6px;
+  font-size: 12px;
+  font-weight: 750;
+  color: var(--brand);
+}
+
+.update-settings-status {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.update-steps {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.update-steps code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  background: #f3e8ee;
+  color: var(--brand);
+  padding: 1px 5px;
+  border-radius: 4px;
 }
 
 .switch-row {
