@@ -214,9 +214,19 @@
     return rootEl;
   }
 
+  function onModalKey(e) {
+    if (rootEl?.hidden) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      close();
+    }
+  }
+
   function wirePanel() {
     rootEl.querySelector("[data-ocr-close]").addEventListener("click", close);
     rootEl.querySelector("[data-ocr-backdrop]").addEventListener("click", close);
+    document.addEventListener("keydown", onModalKey, true);
     rootEl
       .querySelector("[data-ocr-region]")
       .addEventListener("click", () => void startRegionCapture());

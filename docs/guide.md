@@ -62,13 +62,13 @@ More examples live in the in-extension guide: `extension/form-fields.html`.
 1. **Select region** — drag over the part of the screen you care about, or  
    **Upload image** — choose a screenshot file.
 2. Wait for on-device recognition (first run may take a moment while the OCR engine loads).
-3. Review:
+3. A **results modal** opens with:
    - **Transcript** — yellow marks mean low confidence; fix typos if needed  
    - **Structured fields** — extracted labels/values only (nothing invented)  
    - **Discrepancies** — Missing / Review Required / Uncertain  
    - **Normalized** — one-line summary  
    - **Confidence summary** — High / Medium / Low per field  
-4. Insert transcript, fields, or the full report into the ticket.
+4. Use **Copy** on any section, **Copy full report**, or insert transcript / fields / full report into the ticket.
 
 ### What OCR will not do
 
