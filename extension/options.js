@@ -477,10 +477,54 @@ function escapeReg(s) {
 const versionEl = document.getElementById("ext-version");
 if (versionEl) versionEl.textContent = chrome.runtime.getManifest().version;
 
-// Ensure Support Center always uses the contact mailto (defense in depth).
-document.querySelectorAll(".btn-support, .fab-errors").forEach((el) => {
-  if (!el.getAttribute("href")?.startsWith("mailto:")) {
-    el.setAttribute("href", SUPPORT);
+// Keep Support Center on mailto; never overwrite Form fields guide.
+const supportCenter = document.getElementById("support-center");
+if (supportCenter) supportCenter.setAttribute("href", SUPPORT);
+
+/** OCR an uploaded image and insert plain text into the Message field. */
+async function ensureOptionsOcrEngine() {
+  if (globalThis.PvhOcrEngine) return globalThis.PvhOcrEngine;
+  const url = chrome.runtime.getURL("lib/ocr-engine.js");
+  const code = await fetch(url).then((r) => {
+    if (!r.ok) throw new Error("Failed to load OCR engine");
+    return r.text();
+  });
+  (0, eval)(code);
+  if (!globalThis.PvhOcrEngine) throw new Error("OCR engine missing");
+  return globalThis.PvhOcrEngine;
+}
+
+document.getElementById("insert-ocr").addEventListener("click", () => {
+  document.getElementById("ocr-file").click();
+});
+
+document.getElementById("ocr-file").addEventListener("change", async (e) => {
+  const file = e.target.files?.[0];
+  e.target.value = "";
+  if (!file) return;
+  const ta = bodyEl();
+  if (!ta) {
+    alert("Select or create a shortcut first.");
+    return;
+  }
+  try {
+    const Engine = await ensureOptionsOcrEngine();
+    const dataUrl = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+    const result = await Engine.recognize(dataUrl);
+    const text = (result?.text || "").trim();
+    if (!text) {
+      alert("No text found in that image.");
+      return;
+    }
+    insertAtCursor(ta, text);
+    ta.focus();
+  } catch (err) {
+    alert(`OCR failed: ${err.message || err}`);
   }
 });
 

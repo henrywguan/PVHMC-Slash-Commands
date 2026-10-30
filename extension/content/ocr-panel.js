@@ -369,6 +369,14 @@
     ensurePanel();
     rootEl.style.display = "";
     setStatus("Capture a region or upload a screenshot. One image at a time.");
+
+    if (options.imageSource) {
+      await runOcr(options.imageSource);
+      return;
+    }
+    if (options.startRegion) {
+      void startRegionCapture();
+    }
   }
 
   function close() {

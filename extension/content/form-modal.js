@@ -1,5 +1,6 @@
 /**
  * Form-field prompt modal (text / paragraph / dropdown / toggle).
+ * Enter / form submit stay inside the modal — never refresh the host page.
  */
 (function (root) {
   /**
@@ -58,15 +59,7 @@
         form.appendChild(wrap);
       });
 
-      function close(result) {
-        overlay.remove();
-        resolve(result);
-      }
-
-      modal.querySelector(".pvh-slash-cancel").addEventListener("click", () =>
-        close(null)
-      );
-      modal.querySelector(".pvh-slash-insert").addEventListener("click", () => {
+      function collectValues() {
         const values = {};
         fields.forEach((field) => {
           const el = form.elements.namedItem(field.fieldName);
@@ -74,12 +67,52 @@
           if (field.fieldType === "toggle") values[field.fieldName] = !!el.checked;
           else values[field.fieldName] = el.value;
         });
-        close(values);
+        return values;
+      }
+
+      function close(result) {
+        overlay.removeEventListener("keydown", onOverlayKey, true);
+        overlay.remove();
+        resolve(result);
+      }
+
+      function submitInsert() {
+        close(collectValues());
+      }
+
+      /**
+       * Keep Enter inside the modal. Textareas keep newlines; everything else
+       * inserts (and never bubbles to Remedyforce / Salesforce).
+       */
+      function onOverlayKey(e) {
+        if (e.key !== "Enter") return;
+        const tag = (e.target?.tagName || "").toLowerCase();
+        if (tag === "textarea") {
+          e.stopPropagation();
+          return;
+        }
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.key === "Enter" && !e.shiftKey) submitInsert();
+      }
+
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        submitInsert();
       });
+
+      modal.querySelector(".pvh-slash-cancel").addEventListener("click", () =>
+        close(null)
+      );
+      modal.querySelector(".pvh-slash-insert").addEventListener("click", () =>
+        submitInsert()
+      );
 
       overlay.addEventListener("click", (e) => {
         if (e.target === overlay) close(null);
       });
+      overlay.addEventListener("keydown", onOverlayKey, true);
 
       overlay.appendChild(modal);
       document.documentElement.appendChild(overlay);

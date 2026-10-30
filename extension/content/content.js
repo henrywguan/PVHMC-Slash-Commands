@@ -307,6 +307,26 @@
     return null;
   }
 
+  /** Exact shortcut body match (e.g. typed /hg → fire /hg immediately). */
+  function findExactShortcutMatch(q) {
+    const needle = String(q || "").toLowerCase().trim();
+    if (!needle) return null;
+    const trigger = (settings.trigger || "/").toLowerCase();
+    return (
+      allCommands().find((c) => {
+        const shortcut = String(c.shortcut || "").toLowerCase();
+        const body = shortcut.startsWith(trigger)
+          ? shortcut.slice(trigger.length)
+          : shortcut.replace(/^\//, "");
+        return (
+          body === needle ||
+          shortcut === trigger + needle ||
+          shortcut === `/${needle}`
+        );
+      }) || null
+    );
+  }
+
   function updateMenuFromEditable(el) {
     if (!el || !settings.enabled) return;
     activeEditable = el;
@@ -319,6 +339,13 @@
     const nextQuery = match.token.slice(trigger.length);
     if (nextQuery !== query) selectedIndex = 0;
     query = nextQuery;
+
+    const exact = findExactShortcutMatch(query);
+    if (exact) {
+      void runCommand(exact);
+      return;
+    }
+
     renderMenu(caretRect(el));
   }
 
@@ -385,4 +412,28 @@
   document.addEventListener("keydown", onKeyDown, true);
   document.addEventListener("input", onInput, true);
   document.addEventListener("blur", onBlur, true);
+
+  /** Popup / toolbar can open OCR (top frame only). */
+  chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+    if (msg?.type !== "pvh-open-ocr") return;
+    (async () => {
+      if (window !== window.top) {
+        sendResponse({ ok: false, error: "OCR opens on the top-level page." });
+        return;
+      }
+      try {
+        await ensureOcrLoaded();
+        const el = Expand.deepestEditable(document.activeElement);
+        await globalThis.PvhOcrPanel.open({
+          insertTarget: el,
+          startRegion: !!msg.startRegion,
+          imageSource: msg.imageSource || null
+        });
+        sendResponse({ ok: true });
+      } catch (err) {
+        sendResponse({ ok: false, error: err?.message || String(err) });
+      }
+    })();
+    return true;
+  });
 })();
