@@ -1,6 +1,6 @@
 /**
  * Form-field prompt modal (text / paragraph / dropdown / toggle).
- * Enter / form submit stay inside the modal — never refresh the host page.
+ * Enter / Escape stay inside the modal — never refresh the host page.
  */
 (function (root) {
   /**
@@ -71,7 +71,7 @@
       }
 
       function close(result) {
-        overlay.removeEventListener("keydown", onOverlayKey, true);
+        document.removeEventListener("keydown", onDocKey, true);
         overlay.remove();
         resolve(result);
       }
@@ -81,10 +81,18 @@
       }
 
       /**
-       * Keep Enter inside the modal. Textareas keep newlines; everything else
-       * inserts (and never bubbles to Remedyforce / Salesforce).
+       * Capture-phase on document so Enter never bubbles to Remedyforce /
+       * Salesforce forms. Textareas keep newlines; Escape cancels.
        */
-      function onOverlayKey(e) {
+      function onDocKey(e) {
+        // Only intercept keys aimed at the modal — never steal host-page Enter.
+        if (!overlay.isConnected || !overlay.contains(e.target)) return;
+        if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          close(null);
+          return;
+        }
         if (e.key !== "Enter") return;
         const tag = (e.target?.tagName || "").toLowerCase();
         if (tag === "textarea") {
@@ -92,8 +100,8 @@
           return;
         }
         e.preventDefault();
-        e.stopPropagation();
-        if (e.key === "Enter" && !e.shiftKey) submitInsert();
+        e.stopImmediatePropagation();
+        if (!e.shiftKey) submitInsert();
       }
 
       form.addEventListener("submit", (e) => {
@@ -112,10 +120,10 @@
       overlay.addEventListener("click", (e) => {
         if (e.target === overlay) close(null);
       });
-      overlay.addEventListener("keydown", onOverlayKey, true);
 
       overlay.appendChild(modal);
       document.documentElement.appendChild(overlay);
+      document.addEventListener("keydown", onDocKey, true);
       const first = form.querySelector("input, textarea, select");
       if (first) first.focus();
     });

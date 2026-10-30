@@ -143,9 +143,7 @@ ocrDrop.addEventListener("drop", async (e) => {
   if (file) await handleImageFile(file);
 });
 
-const versionEl = document.getElementById("ext-version");
-if (versionEl) {
-  versionEl.textContent = chrome.runtime.getManifest().version;
-}
+document.getElementById("ext-version").textContent =
+  chrome.runtime.getManifest().version;
 
 refresh();

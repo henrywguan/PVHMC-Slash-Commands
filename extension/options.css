@@ -9,7 +9,6 @@
   --brand-dark: #561832;
   --danger: #dc2626;
   --sidebar-w: 320px;
-  --topbar-h: 52px;
 }
 
 * {
@@ -581,15 +580,6 @@ textarea {
   font-weight: 500;
 }
 
-.field-hint code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  background: #f3e8ee;
-  color: var(--brand);
-  padding: 1px 5px;
-  border-radius: 4px;
-  margin-right: 4px;
-}
-
 .test-box {
   margin-top: auto;
   padding-top: 8px;
@@ -628,7 +618,7 @@ textarea {
   font-size: 13px;
   padding: 10px 14px;
   border-radius: 999px;
-  box-shadow: 0 10px 24px rgba(22, 163, 74, 0.35);
+  box-shadow: 0 10px 24px rgba(109, 33, 63, 0.35);
 }
 
 .fab-errors:hover {
@@ -672,8 +662,7 @@ textarea {
   color: var(--muted);
 }
 
-.settings-form input[type="text"],
-.settings-form input[type="password"] {
+.settings-form input[type="text"] {
   border: 1px solid var(--line);
   border-radius: 8px;
   padding: 9px 11px;
