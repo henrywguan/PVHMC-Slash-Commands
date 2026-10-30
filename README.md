@@ -12,7 +12,7 @@ Built for PVHMC’s Remedyforce / Salesforce workflows. Runs entirely in Chrome 
 |---|---|
 | **Author** | Henry Guan |
 | **Contact** | [Henry.guan@pvhmc.org](mailto:Henry.guan@pvhmc.org) |
-| **Version** | 0.3.5 |
+| **Version** | 0.3.6 |
 | **Chrome** | Manifest V3 · Chrome 114+ |
 | **Distribution** | Internal — load unpacked only |
 
@@ -67,14 +67,23 @@ Full walkthrough: [docs/guide.md](docs/guide.md).
 
 ## Sample shortcuts
 
-Seeded on first install:
+Seeded from `extension/data/sample-commands.json` (Service Desk library):
 
 | Shortcut | Purpose |
 |----------|---------|
-| `/ack` | Ticket acknowledgment |
-| `/triage` | Triage note with dropdowns + toggle |
-| `/resolve` | Resolution summary |
-| `/sig` | Signature |
+| `/hg` | Henry Guan |
+| `/prapi` | Password Reset - API |
+| `/sd` | Service Desk |
+| `/pvhmc` | Citrix Workspace - Domain |
+| `/apr` | Account Password Reset |
+| `/u` | Account Unlock |
+| `/em` | Emailed Ticket - Service Desk |
+| `/report` | Reporting |
+| `/power` | Powerchart |
+| `/loa` | Inactivate User |
+| `/roa` | Activate User |
+| `/create` | New Office Staff User |
+| `/extend` | Office Staff Extension |
 | `/ocr` | Built-in OCR intake checklist |
 
 Export / import your library anytime from the options page (JSON).

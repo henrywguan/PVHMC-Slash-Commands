@@ -1,26 +1,80 @@
 [
   {
-    "id": "cmd-ack",
-    "name": "Ticket acknowledgment",
-    "shortcut": "/ack",
-    "body": "Hi {{text:Caller Name}},\n\nThanks for contacting IT. I've received ticket {{text:Ticket Number}} regarding {{text:Issue Summary}}.\n\nI'll update you as soon as I have next steps.\n\n— PVHMC IT Support"
+    "id": "671bac71-93de-475c-b4db-afa791ca426f",
+    "name": "Henry Guan",
+    "shortcut": "/hg",
+    "body": "Henry Guan"
   },
   {
-    "id": "cmd-triage",
-    "name": "Triage note",
-    "shortcut": "/triage",
-    "body": "Triage\n- Priority: {{dropdown:Priority|Low,Medium,High,Critical}}\n- Category: {{dropdown:Category|Hardware,Software,Network,Access,Other}}\n- Impact: {{paragraph:Impact}}\n{{toggle:Needs Escalation}}\nEscalated to: {{text:Escalation Target}}\n{{/toggle:Needs Escalation}}"
+    "id": "a58320ab-c2bf-43f0-b085-c6d7380db45c",
+    "name": "Password Reset - API",
+    "shortcut": "/prapi",
+    "body": "Password Reset - API\n\nSet temp password for API. Advised cannot reset password on API, will need to reset back at the hospital. \n\nVerified {{text:Username or Name}} was able to sign in successfully."
   },
   {
-    "id": "cmd-resolve",
-    "name": "Resolution summary",
-    "shortcut": "/resolve",
-    "body": "Resolution for {{text:Ticket Number}}\n\nRoot cause: {{paragraph:Root Cause}}\nFix applied: {{paragraph:Fix Applied}}\nVerified by: {{text:Verified By}}\n\nStatus: Resolved — pending caller confirmation."
+    "id": "f6d481a0-9363-45c3-b7e7-bd9ae9b95e44",
+    "name": "Service Desk",
+    "shortcut": "/sd",
+    "body": "Service Desk"
   },
   {
-    "id": "cmd-sig",
-    "name": "IT signature",
-    "shortcut": "/sig",
-    "body": "Regards,\n{{text:Your Name}}\nPVHMC IT Support"
+    "id": "45fa146e-e55a-4a9e-945e-772862d50534",
+    "name": "Citrix Workspace - Domain",
+    "shortcut": "/pvhmc",
+    "body": "Citrix Workspace prompting for login\n\nVerified sign in successful using PVHMC\\{{text:Username}}"
+  },
+  {
+    "id": "5735f3f2-fb39-403a-bc10-50197df6dd46",
+    "name": "Account Password Reset",
+    "shortcut": "/apr",
+    "body": "Account Password Reset"
+  },
+  {
+    "id": "198ac2f8-b999-4da0-b795-c8aa7a69770d",
+    "name": "Account Unlock",
+    "shortcut": "/u",
+    "body": "Account Unlock"
+  },
+  {
+    "id": "451b2b59-9ec8-4b68-8292-a8120010cd37",
+    "name": "Emailed Ticket - Service Desk",
+    "shortcut": "/em",
+    "body": "Emailed Ticket - Service Desk"
+  },
+  {
+    "id": "214736bb-445b-47f7-868d-e317b141e938",
+    "name": "Reporting",
+    "shortcut": "/report",
+    "body": "Reporting"
+  },
+  {
+    "id": "8b3d58e6-3e91-4dc4-8ccc-336508181751",
+    "name": "Powerchart",
+    "shortcut": "/power",
+    "body": "Powerchart"
+  },
+  {
+    "id": "b6cd9d7e-5a69-4661-913e-375ce1bb822f",
+    "name": "Inactivate User",
+    "shortcut": "/loa",
+    "body": "{{text:Username or Name}} suspended via IDG. OU moved to LOA."
+  },
+  {
+    "id": "58457515-14ee-4135-b635-9c7c9e48eb8a",
+    "name": "Activate User",
+    "shortcut": "/roa",
+    "body": "{{text:Username or Name}} activated via IDG. OU moved to Clinicals."
+  },
+  {
+    "id": "fc4755e7-d424-4ed8-8eec-bd9f07cabc5a",
+    "name": "New Office Staff User",
+    "shortcut": "/create",
+    "body": "Hello User,\n\nYour account has been created on our PomonaValley.cloud.com portal.\n\nPlease see attached for sign-in instructions.\n\nUsername:\nPassword:\n\nPlease call Service Desk (909)865-9501 x4357 if you are experiencing issues.\n\nThank you,"
+  },
+  {
+    "id": "cb41317f-9f10-4252-b663-59c8244baa5b",
+    "name": "Office Staff Extension",
+    "shortcut": "/extend",
+    "body": "Hello User,\n\nYour account has been extended on our PomonaValley.cloud.com portal.\n\nPlease see attached for sign-in instructions.\n\nYour credentials should be the same.\n\nPlease call Service Desk (909)865-9501 x4357 if you are experiencing issues.\n\nThank you,"
   }
 ]
