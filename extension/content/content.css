@@ -6,9 +6,9 @@
   overflow: auto;
   background: #ffffff;
   color: #0f172a;
-  border: 1px solid #cbd5e1;
+  border: 1px solid #d4b8c3;
   border-radius: 10px;
-  box-shadow: 0 12px 40px rgba(15, 23, 42, 0.18);
+  box-shadow: 0 12px 40px rgba(109, 33, 63, 0.18);
   padding: 6px;
   font-family: "Segoe UI", system-ui, sans-serif;
 }
@@ -31,13 +31,13 @@
 
 .pvh-slash-item:hover,
 .pvh-slash-item.is-active {
-  background: #ecfdf5;
+  background: #f3e8ee;
 }
 
 .pvh-slash-item .sc {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-weight: 700;
-  color: #0f766e;
+  color: #6d213f;
 }
 
 .pvh-slash-item .nm {

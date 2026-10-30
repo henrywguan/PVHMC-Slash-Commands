@@ -52,10 +52,15 @@
 
         <div class="sidebar-footer">
           <div class="help-label">Need help?</div>
-          <a class="btn-support btn-support-secondary" href="form-fields.html">
+          <a
+            id="form-fields-guide"
+            class="btn-support btn-support-secondary"
+            href="form-fields.html"
+          >
             Form fields guide
           </a>
           <a
+            id="support-center"
             class="btn-support"
             href="mailto:Henry.guan@pvhmc.org?subject=PVHMC%20Slash%20Commands%20support"
           >
@@ -126,6 +131,11 @@
                   <button type="button" id="insert-clipboard" class="tb-btn" title="Insert clipboard data">
                     📋
                   </button>
+                  <span class="tb-sep" aria-hidden="true"></span>
+                  <button type="button" id="insert-ocr" class="tb-btn" title="OCR image into message">
+                    OCR
+                  </button>
+                  <input id="ocr-file" type="file" accept="image/*" hidden />
                 </div>
                 <textarea
                   id="cmd-body"
@@ -253,7 +263,7 @@
         </label>
         <div class="settings-meta">
           <div>Author: Henry Guan</div>
-          <div>Version <span id="ext-version">0.3.3</span></div>
+          <div>Version <span id="ext-version">0.3.4</span></div>
           <div>
             Contact:
             <a href="mailto:Henry.guan@pvhmc.org">Henry.guan@pvhmc.org</a>
