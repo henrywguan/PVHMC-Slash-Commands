@@ -49,22 +49,23 @@ async function openOcrOnPage(payload) {
   }
 
   try {
-    // Target the top frame only — Remedyforce uses many iframes, and a child
-    // frame answering first used to surface "OCR opens on the top-level page."
-    const res = await chrome.tabs.sendMessage(
-      tab.id,
-      { type: "pvh-open-ocr", ...payload },
-      { frameId: 0 }
-    );
+    // Background stores large images in session storage, reinjects content
+    // scripts if needed, and messages the top frame only.
+    const res = await chrome.runtime.sendMessage({
+      type: "pvh-open-ocr-in-tab",
+      tabId: tab.id,
+      ...payload
+    });
     if (!res?.ok) {
       setOcrStatus(res?.error || "Could not open OCR on this page.", true);
       return false;
     }
     window.close();
     return true;
-  } catch {
+  } catch (err) {
     setOcrStatus(
-      "Reload this tab after installing/updating the extension, then try again.",
+      err?.message ||
+        "Could not open OCR on this page. Refresh the tab and try again.",
       true
     );
     return false;
