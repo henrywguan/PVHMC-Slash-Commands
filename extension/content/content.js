@@ -4,6 +4,10 @@
  * OCR stack loads on demand when /ocr runs.
  */
 (() => {
+  // Safe to reinject after extension reload (background scripting path).
+  if (globalThis.__pvhSlashCommandsLoaded) return;
+  globalThis.__pvhSlashCommandsLoaded = true;
+
   const FF = globalThis.PvhSlashFormFields;
   const Expand = globalThis.PvhSlashExpand;
   const Modal = globalThis.PvhSlashFormModal;
@@ -411,21 +415,38 @@
     if (msg?.type !== "pvh-open-ocr") return;
     if (window !== window.top) return;
     (async () => {
+      let imageKey = msg.imageKey || null;
       try {
+        let imageSource = msg.imageSource || null;
+        if (imageKey) {
+          const bag = await chrome.storage.session.get(imageKey);
+          imageSource = bag[imageKey] || null;
+          await chrome.storage.session.remove(imageKey);
+          imageKey = null;
+          if (!imageSource) {
+            throw new Error(
+              "Clipboard image expired — snip with Win+Shift+S again, then retry."
+            );
+          }
+        }
         await ensureOcrLoaded();
         const el = Expand.deepestEditable(document.activeElement);
         await globalThis.PvhOcrPanel.open({
           insertTarget: el,
           startRegion: !!msg.startRegion,
           fromClipboard: !!msg.fromClipboard,
-          imageSource: msg.imageSource || null
+          imageSource
         });
         sendResponse({ ok: true });
       } catch (err) {
+        if (imageKey) {
+          await chrome.storage.session.remove(imageKey).catch(() => {});
+        }
         sendResponse({ ok: false, error: err?.message || String(err) });
       }
     })();
     return true;
   });
 })();
+
 
