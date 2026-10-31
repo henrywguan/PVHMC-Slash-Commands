@@ -1,35 +1,52 @@
+/* Runtime form-field modal — PVHMC Derma popup choreography */
+
 .pvh-slash-overlay {
   position: fixed;
   inset: 0;
   z-index: 2147483646;
-  background: rgba(15, 23, 42, 0.45);
+  background: rgba(42, 21, 32, 0.55);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: "Segoe UI", system-ui, sans-serif;
+  font-family: Tahoma, "Segoe UI", Verdana, system-ui, sans-serif;
+  animation: pvh-derma-fade 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .pvh-slash-modal {
-  background: #fff;
-  color: #0f172a;
-  width: min(420px, calc(100vw - 32px));
+  background: #faf8f1;
+  color: #2a1520;
+  width: min(440px, calc(100vw - 32px));
   max-height: min(80vh, 640px);
   overflow: auto;
-  border-radius: 12px;
-  box-shadow: 0 18px 50px rgba(15, 23, 42, 0.28);
-  padding: 20px 20px 16px;
+  border-radius: 4px;
+  border: 2px solid #4a1529;
+  box-shadow:
+    0 8px 0 rgba(74, 21, 41, 0.18),
+    0 18px 40px rgba(42, 21, 32, 0.28);
+  padding: 0;
+  animation: pvh-derma-pop 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .pvh-slash-modal h2 {
-  margin: 0 0 4px;
-  font-size: 16px;
-  font-weight: 650;
+  margin: 0;
+  padding: 9px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #fffdf7;
+  background: linear-gradient(180deg, #8a3a58, #6d213f 40%, #4a1529);
+  border-bottom: 1px solid #4a1529;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
 }
 
 .pvh-slash-modal .sub {
-  margin: 0 0 16px;
+  margin: 12px 14px 0;
   font-size: 12px;
-  color: #64748b;
+  color: #7a5a66;
+}
+
+.pvh-slash-form {
+  padding: 12px 14px 0;
 }
 
 .pvh-slash-field {
@@ -38,10 +55,12 @@
 
 .pvh-slash-field label {
   display: block;
-  font-size: 12px;
-  font-weight: 600;
-  margin-bottom: 4px;
-  color: #334155;
+  font-size: 11px;
+  font-weight: 700;
+  margin-bottom: 5px;
+  color: #6d213f;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .pvh-slash-field input[type="text"],
@@ -49,11 +68,24 @@
 .pvh-slash-field select {
   width: 100%;
   box-sizing: border-box;
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
+  border: 1px solid #8a6a74;
+  border-radius: 4px;
   padding: 8px 10px;
   font-size: 13px;
-  background: #f8fafc;
+  background: #fffdf7;
+  color: #2a1520;
+  box-shadow: inset 1px 1px 0 rgba(74, 21, 41, 0.08);
+  font-family: inherit;
+}
+
+.pvh-slash-field input[type="text"]:focus,
+.pvh-slash-field textarea:focus,
+.pvh-slash-field select:focus {
+  outline: none;
+  border-color: #a33d5c;
+  box-shadow:
+    inset 1px 1px 0 rgba(74, 21, 41, 0.08),
+    0 0 0 2px rgba(163, 61, 92, 0.22);
 }
 
 .pvh-slash-field textarea {
@@ -66,30 +98,83 @@
   align-items: center;
   gap: 8px;
   font-size: 13px;
+  text-transform: none;
+  letter-spacing: 0;
+  color: #2a1520;
 }
 
 .pvh-slash-actions {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
-  margin-top: 16px;
+  margin-top: 12px;
+  padding: 12px 14px 14px;
+  background: #ebe6d6;
+  border-top: 1px solid #c9b8a8;
 }
 
 .pvh-slash-actions button {
-  border: 0;
-  border-radius: 8px;
+  border-radius: 4px;
   padding: 8px 14px;
   font-size: 13px;
   cursor: pointer;
-  font-weight: 600;
+  font-weight: 700;
+  font-family: inherit;
+  transition:
+    filter 100ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    transform 100ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    background 100ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.pvh-slash-actions button:active {
+  transform: translateY(1px);
 }
 
 .pvh-slash-cancel {
-  background: #e2e8f0;
-  color: #334155;
+  border: 1px solid #8a6a74;
+  background: linear-gradient(180deg, #fffdf7, #f5f3ea);
+  color: #2a1520;
+  box-shadow: inset 0 1px 0 #fff;
+}
+
+.pvh-slash-cancel:hover {
+  background: #ebe6d6;
 }
 
 .pvh-slash-insert {
-  background: #6d213f;
+  border: 1px solid #4a1529;
+  background: linear-gradient(180deg, #a33d5c, #6d213f 55%, #561832);
   color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.pvh-slash-insert:hover {
+  filter: brightness(1.08);
+}
+
+@keyframes pvh-derma-pop {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes pvh-derma-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pvh-slash-overlay,
+  .pvh-slash-modal {
+    animation: none;
+  }
 }
