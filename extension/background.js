@@ -7,6 +7,7 @@ import { seedIfEmpty } from "./lib/storage.js";
 /** Injected into the content-script isolated world (top frame). */
 const OCR_FILES = [
   "lib/ocr-template.js",
+  "lib/clipboard-image.js",
   "ocr/vendor/tesseract.min.js",
   "lib/ocr-engine.js",
   "content/ocr-panel.js"

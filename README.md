@@ -12,7 +12,7 @@ Built for PVHMC’s Remedyforce / Salesforce workflows. Runs entirely in Chrome 
 |---|---|
 | **Author** | Henry Guan |
 | **Contact** | [Henry.guan@pvhmc.org](mailto:Henry.guan@pvhmc.org) |
-| **Version** | 0.4.1 |
+| **Version** | 0.4.2 |
 | **Chrome** | Manifest V3 · Chrome 114+ |
 | **Distribution** | Internal — load unpacked (or from a local/shared server folder) |
 
@@ -62,7 +62,8 @@ Nothing leaves your machine. No compare mode. No remote OCR service.
 | Manage the library | Toolbar popup → **Manage commands**, or right-click the icon → Options |
 | Add form fields | Options → Message toolbar (text, paragraph, dropdown, toggle, date, clipboard, OCR) |
 | Read the field guide | [docs/form-fields.md](docs/form-fields.md) or Options → Form fields guide |
-| OCR a screenshot | `/ocr`, or popup drop/region, or Options OCR button |
+| OCR a screenshot | `/ocr`, popup drop/region/clipboard, or Options OCR button |
+| OCR a Win+Shift+S snip | Snip → open popup → **From clipboard** (or Ctrl+V) |
 | Update the extension | Sync/reload the `extension/` folder (see [install](docs/install.md#updating)) |
 
 Full walkthrough: [docs/guide.md](docs/guide.md).

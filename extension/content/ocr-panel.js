@@ -156,9 +156,10 @@
           <div class="pvh-ocr-actions">
             <button type="button" class="primary" data-ocr-region>Select region</button>
             <button type="button" class="secondary" data-ocr-upload>Upload image</button>
+            <button type="button" class="secondary" data-ocr-clipboard>From clipboard</button>
           </div>
           <input type="file" accept="image/*" data-ocr-file hidden />
-          <div class="pvh-ocr-status" data-ocr-status>Capture a region or upload a screenshot.</div>
+          <div class="pvh-ocr-status" data-ocr-status>Snip with Win+Shift+S, then From clipboard — or select / upload.</div>
 
           <div class="pvh-ocr-results" data-ocr-results hidden>
             <section class="pvh-ocr-section">
@@ -237,8 +238,12 @@
       rootEl.querySelector("[data-ocr-file]").click();
     });
     rootEl
+      .querySelector("[data-ocr-clipboard]")
+      .addEventListener("click", () => void runClipboardOcr());
+    rootEl
       .querySelector("[data-ocr-file]")
       .addEventListener("change", onFileSelected);
+    rootEl.addEventListener("paste", onPanelPaste);
 
     rootEl.querySelectorAll("[data-ocr-copy]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -296,6 +301,40 @@
       await runOcr(url);
     } finally {
       URL.revokeObjectURL(url);
+    }
+  }
+
+  async function runClipboardOcr() {
+    const api = root.PvhClipboardImage;
+    if (!api?.readClipboardImageAsDataUrl) {
+      setStatus("Clipboard helper missing — reload the tab and try again.");
+      return;
+    }
+    setStatus("Reading clipboard…");
+    try {
+      const dataUrl = await api.readClipboardImageAsDataUrl();
+      await runOcr(dataUrl);
+    } catch (err) {
+      console.error(err);
+      setStatus(err?.message || "Clipboard read failed.");
+    }
+  }
+
+  function onPanelPaste(e) {
+    if (rootEl?.hidden) return;
+    // Don't steal paste while editing the transcript.
+    if (e.target?.closest?.("[data-ocr-transcript]")) return;
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (const item of items) {
+      if (!item.type.startsWith("image/")) continue;
+      e.preventDefault();
+      e.stopPropagation();
+      const file = item.getAsFile();
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      void runOcr(url).finally(() => URL.revokeObjectURL(url));
+      return;
     }
   }
 
@@ -475,10 +514,16 @@
     await loadTemplate();
     ensurePanel();
     rootEl.hidden = false;
-    setStatus("Capture a region or upload a screenshot.");
+    setStatus(
+      "Win+Shift+S → From clipboard, or select a region / upload. Ctrl+V pastes too."
+    );
 
     if (options.imageSource) {
       await runOcr(options.imageSource);
+      return;
+    }
+    if (options.fromClipboard) {
+      await runClipboardOcr();
       return;
     }
     if (options.startRegion) {

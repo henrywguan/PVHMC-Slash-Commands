@@ -75,6 +75,10 @@
   gap: 8px;
 }
 
+.pvh-ocr-actions [data-ocr-region] {
+  grid-column: 1 / -1;
+}
+
 .pvh-ocr-actions button,
 .pvh-ocr-footer button,
 .pvh-ocr-copy {

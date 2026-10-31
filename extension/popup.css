@@ -141,6 +141,11 @@ h2 {
   border-color: var(--brand);
 }
 
+.ocr-buttons {
+  display: grid;
+  gap: 6px;
+}
+
 .ocr-status {
   margin: 8px 0 0;
   font-size: 11px;
