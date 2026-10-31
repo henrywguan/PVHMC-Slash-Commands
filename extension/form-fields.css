@@ -164,6 +164,7 @@ a.settings-btn {
 .help-section > pre,
 .help-section > .example-pair,
 .help-section > .help-note,
+.help-section > .help-figure,
 .help-section > .subhead,
 .help-section > .plain-list,
 .help-section > .tips-list,
@@ -229,6 +230,40 @@ a.settings-btn {
   margin: 0 0 10px;
   font-size: 15px;
   color: #4b3040;
+}
+
+.help-figure {
+  margin: 18px 0 8px;
+  padding: 14px;
+  background: var(--cream);
+  border: 1px solid var(--line-dark);
+  border-radius: var(--radius);
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.65);
+  text-align: center;
+}
+
+.help-figure img {
+  display: block;
+  width: min(100%, 480px);
+  height: auto;
+  margin: 0 auto;
+  border: 1px solid var(--header-deep);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-frame);
+  background: #d4c8b4;
+}
+
+.help-figure-compact img {
+  width: min(100%, 420px);
+}
+
+.help-figure figcaption {
+  margin: 12px auto 0;
+  max-width: 36em;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #4b3040;
+  text-align: left;
 }
 
 .example-pair {
