@@ -39,6 +39,12 @@ Reusable snippets for acknowledgments, triage notes, resolutions, signatures, an
 ### Form fields
 One shortcut can ask for caller name, priority, impact, and more before it inserts. Build fields with the Message toolbar — or type placeholders like `{{text:Caller Name}}`.
 
+<p align="center">
+  <img src="extension/help/modal-runtime.png" alt="Form dialog that appears when a shortcut has fields" width="360" />
+  &nbsp;
+  <img src="extension/help/modal-insert-field.png" alt="Text Field builder in Options" width="360" />
+</p>
+
 **Guide:** [docs/form-fields.md](docs/form-fields.md) · also **Options → Form fields guide**
 
 ### On-device OCR

@@ -16,6 +16,12 @@ The same guide ships inside the extension as **Options → Form fields guide** (
 
 **Date** and **clipboard** placeholders fill automatically when the shortcut expands — they do not appear in the form dialog.
 
+<p align="center">
+  <img src="../extension/help/modal-runtime.png" alt="Runtime form dialog: Triage note with Caller Name, Priority, Needs Escalation, Escalation Target, and Notes" width="420" />
+</p>
+
+<p align="center"><em>When you run a shortcut that has form fields, this dialog asks for each value before inserting.</em></p>
+
 ### Dialog keys (Remedyforce-safe)
 
 While the form dialog is open:
@@ -34,7 +40,13 @@ Enter never refreshes or submits the underlying Remedyforce / Salesforce page.
 
 Use for short answers on one line: names, ticket numbers, phone extensions, and similar.
 
-**Toolbar:** Text Field
+**Toolbar:** Text Field — opens a builder dialog so you can name the field without typing the syntax by hand.
+
+<p align="center">
+  <img src="../extension/help/modal-insert-field.png" alt="Options Text Field builder dialog with Field name Caller Name" width="400" />
+</p>
+
+<p align="center"><em>Builder dialog from the Message toolbar (paragraph, dropdown, and toggle use the same frame).</em></p>
 
 ```
 {{text:Caller Name}}
@@ -131,7 +143,13 @@ Escalated to: {{text:Escalation Target}}
 
 Inserts the date or time **when the shortcut expands**, not when you build it. Prefer the calendar button so you can preview the format and optional offset.
 
-**Toolbar:** Date & time
+**Toolbar:** Date & time — pick a format and an optional offset, then preview what will be inserted.
+
+<p align="center">
+  <img src="../extension/help/modal-datetime.png" alt="Date and Time Command dialog with Numeric date selected and offset +1d" width="400" />
+</p>
+
+<p align="center"><em>Date &amp; time builder in Options. The value is calculated when the shortcut expands.</em></p>
 
 ```
 {{date:MM/dd/yyyy}}
@@ -220,6 +238,12 @@ Escalated to: {{text:Escalation Target}}
 {{/toggle:Needs Escalation}}
 Notes: {{paragraph:Notes}}
 ```
+
+<p align="center">
+  <img src="../extension/help/modal-runtime.png" alt="Filled Triage note form matching the full example Message" width="420" />
+</p>
+
+<p align="center"><em>The same Message as a filled-in form — toggle on, so Escalation Target stays visible.</em></p>
 
 **Toggle on**
 
