@@ -1,0 +1,185 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1600" height="840" viewBox="0 0 1600 840"><defs><filter id="grey"><feColorMatrix type="saturate" values="0"/></filter></defs><rect width="1600" height="840" fill="#f7f7f4"/><text x="60" y="78" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="40" font-weight="700" fill="#161616">Logo concepts</text><text x="60" y="116" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="20" fill="#6b6b6b">Concepts for review — pick a direction (or tell me what you like in each).</text><rect x="60" y="150" width="474.667" height="630" rx="18" fill="#fff" stroke="#161616" stroke-width="2"/><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title" viewBox="0 0 256 256" x="90" y="190" width="414.667" height="300" preserveAspectRatio="xMidYMid meet">
+  <title id="c0-title">Gathering Speed concept A Swift Pick (black)</title>
+  <!-- Classic pickaxe: diagonal haft, double-pointed head; three equal haste bars. -->
+  <g id="c0-symbol" fill="#000000">
+    <!-- haft -->
+    <rect x="116" y="96" width="20" height="120" rx="5" transform="rotate(40 128 156)"/>
+    <!-- head block -->
+    <rect x="96" y="72" width="88" height="36" rx="6" transform="rotate(40 140 90)"/>
+    <!-- left pick point -->
+    <path transform="rotate(40 140 90)" d="M72 78 L96 72 L96 108 L56 100 Z"/>
+    <!-- right pick point -->
+    <path transform="rotate(40 140 90)" d="M184 72 L216 84 L184 108 Z"/>
+    <!-- haste bars -->
+    <rect x="28" y="120" width="52" height="12" rx="3"/>
+    <rect x="20" y="144" width="60" height="12" rx="3"/>
+    <rect x="28" y="168" width="52" height="12" rx="3"/>
+  </g>
+</svg>
+</g><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title" viewBox="0 0 256 256" x="90" y="516" width="64" height="64" preserveAspectRatio="xMidYMid meet">
+  <title id="s064-title">Gathering Speed concept A Swift Pick (black)</title>
+  <!-- Classic pickaxe: diagonal haft, double-pointed head; three equal haste bars. -->
+  <g id="s064-symbol" fill="#000000">
+    <!-- haft -->
+    <rect x="116" y="96" width="20" height="120" rx="5" transform="rotate(40 128 156)"/>
+    <!-- head block -->
+    <rect x="96" y="72" width="88" height="36" rx="6" transform="rotate(40 140 90)"/>
+    <!-- left pick point -->
+    <path transform="rotate(40 140 90)" d="M72 78 L96 72 L96 108 L56 100 Z"/>
+    <!-- right pick point -->
+    <path transform="rotate(40 140 90)" d="M184 72 L216 84 L184 108 Z"/>
+    <!-- haste bars -->
+    <rect x="28" y="120" width="52" height="12" rx="3"/>
+    <rect x="20" y="144" width="60" height="12" rx="3"/>
+    <rect x="28" y="168" width="52" height="12" rx="3"/>
+  </g>
+</svg>
+</g><text x="122" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">64px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title" viewBox="0 0 256 256" x="180" y="548" width="32" height="32" preserveAspectRatio="xMidYMid meet">
+  <title id="s032-title">Gathering Speed concept A Swift Pick (black)</title>
+  <!-- Classic pickaxe: diagonal haft, double-pointed head; three equal haste bars. -->
+  <g id="s032-symbol" fill="#000000">
+    <!-- haft -->
+    <rect x="116" y="96" width="20" height="120" rx="5" transform="rotate(40 128 156)"/>
+    <!-- head block -->
+    <rect x="96" y="72" width="88" height="36" rx="6" transform="rotate(40 140 90)"/>
+    <!-- left pick point -->
+    <path transform="rotate(40 140 90)" d="M72 78 L96 72 L96 108 L56 100 Z"/>
+    <!-- right pick point -->
+    <path transform="rotate(40 140 90)" d="M184 72 L216 84 L184 108 Z"/>
+    <!-- haste bars -->
+    <rect x="28" y="120" width="52" height="12" rx="3"/>
+    <rect x="20" y="144" width="60" height="12" rx="3"/>
+    <rect x="28" y="168" width="52" height="12" rx="3"/>
+  </g>
+</svg>
+</g><text x="196" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">32px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title" viewBox="0 0 256 256" x="238" y="564" width="16" height="16" preserveAspectRatio="xMidYMid meet">
+  <title id="s016-title">Gathering Speed concept A Swift Pick (black)</title>
+  <!-- Classic pickaxe: diagonal haft, double-pointed head; three equal haste bars. -->
+  <g id="s016-symbol" fill="#000000">
+    <!-- haft -->
+    <rect x="116" y="96" width="20" height="120" rx="5" transform="rotate(40 128 156)"/>
+    <!-- head block -->
+    <rect x="96" y="72" width="88" height="36" rx="6" transform="rotate(40 140 90)"/>
+    <!-- left pick point -->
+    <path transform="rotate(40 140 90)" d="M72 78 L96 72 L96 108 L56 100 Z"/>
+    <!-- right pick point -->
+    <path transform="rotate(40 140 90)" d="M184 72 L216 84 L184 108 Z"/>
+    <!-- haste bars -->
+    <rect x="28" y="120" width="52" height="12" rx="3"/>
+    <rect x="20" y="144" width="60" height="12" rx="3"/>
+    <rect x="28" y="168" width="52" height="12" rx="3"/>
+  </g>
+</svg>
+</g><text x="246" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">16px</text><text x="90.0" y="636" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#161616">A · Swift Pick</text><text x="90.0" y="664" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="15" font-weight="700" fill="#161616" letter-spacing="1.5">RECOMMENDED</text><text x="90.0" y="698" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">Pickaxe + equal speed streaks</text><rect x="562.667" y="150" width="474.667" height="630" rx="18" fill="#fff" stroke="#e4e4e0" stroke-width="1"/><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title" viewBox="0 0 256 256" x="592.667" y="190" width="414.667" height="300" preserveAspectRatio="xMidYMid meet">
+  <title id="c1-title">Gathering Speed concept B Wild Seal (black)</title>
+  <g id="c1-symbol" fill="#000000">
+    <path fill-rule="evenodd" d="M128 28 A100 100 0 1 1 127.9 28 Z M128 48 A80 80 0 1 0 128.1 48 Z"/>
+    <g transform="rotate(-40 128 128)"><rect x="122" y="20" width="12" height="22" rx="2"/></g>
+    <g transform="rotate(-20 128 128)"><rect x="122" y="20" width="12" height="22" rx="2"/></g>
+    <rect x="122" y="20" width="12" height="22" rx="2"/>
+    <g transform="rotate(20 128 128)"><rect x="122" y="20" width="12" height="22" rx="2"/></g>
+    <g transform="rotate(40 128 128)"><rect x="122" y="20" width="12" height="22" rx="2"/></g>
+    <g transform="rotate(-38 128 140)">
+      <rect x="120" y="88" width="16" height="96" rx="3"/>
+      <path d="M92 88 H164 L156 120 H100 Z"/>
+    </g>
+    <g transform="rotate(38 128 140)">
+      <rect x="120" y="88" width="16" height="96" rx="3"/>
+      <path d="M108 100 C108 70 140 58 168 70 L162 88 C144 80 124 86 124 100 Z"/>
+    </g>
+  </g>
+</svg>
+</g><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title" viewBox="0 0 256 256" x="592.667" y="516" width="64" height="64" preserveAspectRatio="xMidYMid meet">
+  <title id="s164-title">Gathering Speed concept B Wild Seal (black)</title>
+  <g id="s164-symbol" fill="#000000">
+    <path fill-rule="evenodd" d="M128 28 A100 100 0 1 1 127.9 28 Z M128 48 A80 80 0 1 0 128.1 48 Z"/>
+    <g transform="rotate(-40 128 128)"><rect x="122" y="20" width="12" height="22" rx="2"/></g>
+    <g transform="rotate(-20 128 128)"><rect x="122" y="20" width="12" height="22" rx="2"/></g>
+    <rect x="122" y="20" width="12" height="22" rx="2"/>
+    <g transform="rotate(20 128 128)"><rect x="122" y="20" width="12" height="22" rx="2"/></g>
+    <g transform="rotate(40 128 128)"><rect x="122" y="20" width="12" height="22" rx="2"/></g>
+    <g transform="rotate(-38 128 140)">
+      <rect x="120" y="88" width="16" height="96" rx="3"/>
+      <path d="M92 88 H164 L156 120 H100 Z"/>
+    </g>
+    <g transform="rotate(38 128 140)">
+      <rect x="120" y="88" width="16" height="96" rx="3"/>
+      <path d="M108 100 C108 70 140 58 168 70 L162 88 C144 80 124 86 124 100 Z"/>
+    </g>
+  </g>
+</svg>
+</g><text x="624.667" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">64px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title" viewBox="0 0 256 256" x="682.667" y="548" width="32" height="32" preserveAspectRatio="xMidYMid meet">
+  <title id="s132-title">Gathering Speed concept B Wild Seal (black)</title>
+  <g id="s132-symbol" fill="#000000">
+    <path fill-rule="evenodd" d="M128 28 A100 100 0 1 1 127.9 28 Z M128 48 A80 80 0 1 0 128.1 48 Z"/>
+    <g transform="rotate(-40 128 128)"><rect x="122" y="20" width="12" height="22" rx="2"/></g>
+    <g transform="rotate(-20 128 128)"><rect x="122" y="20" width="12" height="22" rx="2"/></g>
+    <rect x="122" y="20" width="12" height="22" rx="2"/>
+    <g transform="rotate(20 128 128)"><rect x="122" y="20" width="12" height="22" rx="2"/></g>
+    <g transform="rotate(40 128 128)"><rect x="122" y="20" width="12" height="22" rx="2"/></g>
+    <g transform="rotate(-38 128 140)">
+      <rect x="120" y="88" width="16" height="96" rx="3"/>
+      <path d="M92 88 H164 L156 120 H100 Z"/>
+    </g>
+    <g transform="rotate(38 128 140)">
+      <rect x="120" y="88" width="16" height="96" rx="3"/>
+      <path d="M108 100 C108 70 140 58 168 70 L162 88 C144 80 124 86 124 100 Z"/>
+    </g>
+  </g>
+</svg>
+</g><text x="698.667" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">32px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title" viewBox="0 0 256 256" x="740.667" y="564" width="16" height="16" preserveAspectRatio="xMidYMid meet">
+  <title id="s116-title">Gathering Speed concept B Wild Seal (black)</title>
+  <g id="s116-symbol" fill="#000000">
+    <path fill-rule="evenodd" d="M128 28 A100 100 0 1 1 127.9 28 Z M128 48 A80 80 0 1 0 128.1 48 Z"/>
+    <g transform="rotate(-40 128 128)"><rect x="122" y="20" width="12" height="22" rx="2"/></g>
+    <g transform="rotate(-20 128 128)"><rect x="122" y="20" width="12" height="22" rx="2"/></g>
+    <rect x="122" y="20" width="12" height="22" rx="2"/>
+    <g transform="rotate(20 128 128)"><rect x="122" y="20" width="12" height="22" rx="2"/></g>
+    <g transform="rotate(40 128 128)"><rect x="122" y="20" width="12" height="22" rx="2"/></g>
+    <g transform="rotate(-38 128 140)">
+      <rect x="120" y="88" width="16" height="96" rx="3"/>
+      <path d="M92 88 H164 L156 120 H100 Z"/>
+    </g>
+    <g transform="rotate(38 128 140)">
+      <rect x="120" y="88" width="16" height="96" rx="3"/>
+      <path d="M108 100 C108 70 140 58 168 70 L162 88 C144 80 124 86 124 100 Z"/>
+    </g>
+  </g>
+</svg>
+</g><text x="748.667" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">16px</text><text x="592.6666666666667" y="636" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#161616">B · Wild Seal</text><text x="592.6666666666667" y="670" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">Crossed tools in a haste rim seal</text><rect x="1065.33" y="150" width="474.667" height="630" rx="18" fill="#fff" stroke="#e4e4e0" stroke-width="1"/><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title" viewBox="0 0 256 256" x="1095.33" y="190" width="414.667" height="300" preserveAspectRatio="xMidYMid meet">
+  <title id="c2-title">Gathering Speed concept C GS Haste (black)</title>
+  <g id="c2-symbol" fill="#000000">
+    <path fill-rule="evenodd" d="M128 36 C178 36 216 74 216 124 C216 174 178 212 128 212 C78 212 40 174 40 124 C40 74 78 36 128 36 Z M128 64 C94 64 68 90 68 124 C68 158 94 184 128 184 C162 184 188 158 188 124 L188 112 H128 V140 H160 C154 158 142 168 128 168 C102 168 84 150 84 124 C84 98 102 80 128 80 C146 80 160 90 166 106 L192 96 C180 74 156 64 128 64 Z"/>
+    <rect x="200" y="108" width="40" height="12" rx="3"/>
+    <rect x="208" y="128" width="32" height="12" rx="3"/>
+    <rect x="200" y="148" width="40" height="12" rx="3"/>
+  </g>
+</svg>
+</g><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title" viewBox="0 0 256 256" x="1095.33" y="516" width="64" height="64" preserveAspectRatio="xMidYMid meet">
+  <title id="s264-title">Gathering Speed concept C GS Haste (black)</title>
+  <g id="s264-symbol" fill="#000000">
+    <path fill-rule="evenodd" d="M128 36 C178 36 216 74 216 124 C216 174 178 212 128 212 C78 212 40 174 40 124 C40 74 78 36 128 36 Z M128 64 C94 64 68 90 68 124 C68 158 94 184 128 184 C162 184 188 158 188 124 L188 112 H128 V140 H160 C154 158 142 168 128 168 C102 168 84 150 84 124 C84 98 102 80 128 80 C146 80 160 90 166 106 L192 96 C180 74 156 64 128 64 Z"/>
+    <rect x="200" y="108" width="40" height="12" rx="3"/>
+    <rect x="208" y="128" width="32" height="12" rx="3"/>
+    <rect x="200" y="148" width="40" height="12" rx="3"/>
+  </g>
+</svg>
+</g><text x="1127.33" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">64px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title" viewBox="0 0 256 256" x="1185.33" y="548" width="32" height="32" preserveAspectRatio="xMidYMid meet">
+  <title id="s232-title">Gathering Speed concept C GS Haste (black)</title>
+  <g id="s232-symbol" fill="#000000">
+    <path fill-rule="evenodd" d="M128 36 C178 36 216 74 216 124 C216 174 178 212 128 212 C78 212 40 174 40 124 C40 74 78 36 128 36 Z M128 64 C94 64 68 90 68 124 C68 158 94 184 128 184 C162 184 188 158 188 124 L188 112 H128 V140 H160 C154 158 142 168 128 168 C102 168 84 150 84 124 C84 98 102 80 128 80 C146 80 160 90 166 106 L192 96 C180 74 156 64 128 64 Z"/>
+    <rect x="200" y="108" width="40" height="12" rx="3"/>
+    <rect x="208" y="128" width="32" height="12" rx="3"/>
+    <rect x="200" y="148" width="40" height="12" rx="3"/>
+  </g>
+</svg>
+</g><text x="1201.33" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">32px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title" viewBox="0 0 256 256" x="1243.33" y="564" width="16" height="16" preserveAspectRatio="xMidYMid meet">
+  <title id="s216-title">Gathering Speed concept C GS Haste (black)</title>
+  <g id="s216-symbol" fill="#000000">
+    <path fill-rule="evenodd" d="M128 36 C178 36 216 74 216 124 C216 174 178 212 128 212 C78 212 40 174 40 124 C40 74 78 36 128 36 Z M128 64 C94 64 68 90 68 124 C68 158 94 184 128 184 C162 184 188 158 188 124 L188 112 H128 V140 H160 C154 158 142 168 128 168 C102 168 84 150 84 124 C84 98 102 80 128 80 C146 80 160 90 166 106 L192 96 C180 74 156 64 128 64 Z"/>
+    <rect x="200" y="108" width="40" height="12" rx="3"/>
+    <rect x="208" y="128" width="32" height="12" rx="3"/>
+    <rect x="200" y="148" width="40" height="12" rx="3"/>
+  </g>
+</svg>
+</g><text x="1251.33" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">16px</text><text x="1095.3333333333335" y="636" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#161616">C · GS Haste</text><text x="1095.3333333333335" y="670" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">G monogram with haste bars</text></svg>

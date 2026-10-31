@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">Gathering Speed concept A Swift Pick (black)</title>
+  <!-- Classic pickaxe: diagonal haft, double-pointed head; three equal haste bars. -->
+  <g id="symbol" fill="#000000">
+    <!-- haft -->
+    <rect x="116" y="96" width="20" height="120" rx="5" transform="rotate(40 128 156)"/>
+    <!-- head block -->
+    <rect x="96" y="72" width="88" height="36" rx="6" transform="rotate(40 140 90)"/>
+    <!-- left pick point -->
+    <path transform="rotate(40 140 90)" d="M72 78 L96 72 L96 108 L56 100 Z"/>
+    <!-- right pick point -->
+    <path transform="rotate(40 140 90)" d="M184 72 L216 84 L184 108 Z"/>
+    <!-- haste bars -->
+    <rect x="28" y="120" width="52" height="12" rx="3"/>
+    <rect x="20" y="144" width="60" height="12" rx="3"/>
+    <rect x="28" y="168" width="52" height="12" rx="3"/>
+  </g>
+</svg>
