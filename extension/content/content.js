@@ -8,12 +8,6 @@
   const Expand = globalThis.PvhSlashExpand;
   const Modal = globalThis.PvhSlashFormModal;
 
-  const OCR_SCRIPTS = [
-    "lib/ocr-template.js",
-    "lib/ocr-engine.js",
-    "content/ocr-panel.js"
-  ];
-
   const BUILTIN_COMMANDS = [
     {
       id: "builtin-ocr",
@@ -59,22 +53,18 @@
 
   loadState();
 
-  /** Fetch + eval into the content-script world (not the page world). */
-  async function loadExtensionScript(path) {
-    const url = chrome.runtime.getURL(path);
-    const code = await fetch(url).then((r) => {
-      if (!r.ok) throw new Error(`Failed to load ${path}`);
-      return r.text();
-    });
-    (0, eval)(code);
-  }
-
+  /**
+   * Ask the service worker to inject OCR scripts into this isolated world.
+   * Page CSP (e.g. Salesforce / Remedyforce) blocks content-script fetch() of
+   * extension URLs with "Failed to fetch" — scripting.executeScript does not.
+   */
   function ensureOcrLoaded() {
     if (globalThis.PvhOcrPanel) return Promise.resolve();
     if (ocrLoadPromise) return ocrLoadPromise;
     ocrLoadPromise = (async () => {
-      for (const path of OCR_SCRIPTS) {
-        await loadExtensionScript(path);
+      const res = await chrome.runtime.sendMessage({ type: "pvh-ensure-ocr" });
+      if (!res?.ok) {
+        throw new Error(res?.error || "Failed to load OCR");
       }
       if (!globalThis.PvhOcrPanel) {
         throw new Error("OCR panel failed to load");

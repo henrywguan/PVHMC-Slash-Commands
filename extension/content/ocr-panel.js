@@ -24,9 +24,12 @@
 
   async function loadTemplate() {
     if (template) return template;
-    const url = chrome.runtime.getURL("data/templates/intake.json");
-    const res = await fetch(url);
-    template = await res.json();
+    // Service worker fetch avoids page CSP blocking extension URLs.
+    const res = await chrome.runtime.sendMessage({ type: "pvh-ocr-template" });
+    if (!res?.ok || !res.template) {
+      throw new Error(res?.error || "Failed to load OCR template");
+    }
+    template = res.template;
     return template;
   }
 
