@@ -75,6 +75,19 @@
           toolbar also has an OCR button to paste recognized text into a
           shortcut you are building.
         </p>
+
+        <figure class="help-figure">
+          <img
+            src="help/modal-runtime.png"
+            width="480"
+            height="534"
+            alt="Form dialog titled Triage note with Caller Name, Priority, Needs Escalation, Escalation Target, and Notes filled in, plus Cancel and Insert buttons"
+          />
+          <figcaption>
+            When you run a shortcut that has form fields, this dialog asks for
+            each value before inserting the finished text.
+          </figcaption>
+        </figure>
       </section>
 
       <section class="help-section field-section" id="text">
@@ -84,8 +97,23 @@
           extensions, and similar.
         </p>
         <p class="toolbar-hint">
-          Toolbar: <strong>📝 Text Field</strong>
+          Toolbar: <strong>📝 Text Field</strong> — opens a small builder dialog
+          so you can name the field without typing the syntax by hand.
         </p>
+
+        <figure class="help-figure help-figure-compact">
+          <img
+            src="help/modal-insert-field.png"
+            width="476"
+            height="295"
+            alt="Options dialog titled Text Field with Field name set to Caller Name and Cancel and Add buttons"
+          />
+          <figcaption>
+            Builder dialog from the Message toolbar (text, paragraph, dropdown,
+            and toggle use the same frame).
+          </figcaption>
+        </figure>
+
         <p class="label">Write this in Message</p>
         <pre><code>{{text:Caller Name}}</code></pre>
 
@@ -206,8 +234,23 @@ Escalated to: {{text:Escalation Target}}
           and optional offset.
         </p>
         <p class="toolbar-hint">
-          Toolbar: <strong>📅 Date &amp; time</strong>
+          Toolbar: <strong>📅 Date &amp; time</strong> — pick a format and an
+          optional offset, then preview what will be inserted.
         </p>
+
+        <figure class="help-figure">
+          <img
+            src="help/modal-datetime.png"
+            width="476"
+            height="547"
+            alt="Date and Time Command dialog with Numeric date selected, preview 10/31/2026, and Time Offset +1d"
+          />
+          <figcaption>
+            Date &amp; time builder in Options. The value is calculated when the
+            shortcut expands, not when you add the command.
+          </figcaption>
+        </figure>
+
         <p class="label">Examples in Message</p>
         <pre><code>{{date:MM/dd/yyyy}}
 {{date:DDDD|+1d}}</code></pre>
@@ -295,6 +338,19 @@ Priority: {{dropdown:Priority|Low,Medium,High,Critical}}
 Escalated to: {{text:Escalation Target}}
 {{/toggle:Needs Escalation}}
 Notes: {{paragraph:Notes}}</code></pre>
+
+        <figure class="help-figure">
+          <img
+            src="help/modal-runtime.png"
+            width="480"
+            height="534"
+            alt="Filled Triage note form dialog matching the full example Message"
+          />
+          <figcaption>
+            The same Message as a filled-in form — toggle on, so Escalation
+            Target stays visible.
+          </figcaption>
+        </figure>
 
         <div class="example-pair">
           <div class="example-block">
