@@ -1,6 +1,6 @@
 /**
- * MV3 service worker — seed samples, inject OCR (CSP-safe), tab capture,
- * and open OCR from the popup without huge sendMessage payloads.
+ * MV3 service worker — seed samples, inject OCR UI, offscreen Tesseract,
+ * tab capture, and popup → tab OCR open.
  */
 
 import { seedIfEmpty } from "./lib/storage.js";
@@ -18,16 +18,21 @@ const CONTENT_CSS = [
   "content/ocr-panel.css"
 ];
 
-/** Injected into the content-script isolated world (top frame). */
+/**
+ * Injected into the page isolated world. Tesseract itself runs offscreen —
+ * never in the host page (Workers are blocked on xd.pvhmc.org / Salesforce).
+ */
 const OCR_FILES = [
   "lib/ocr-template.js",
   "lib/clipboard-image.js",
-  "ocr/vendor/tesseract.min.js",
   "lib/ocr-engine.js",
   "content/ocr-panel.js"
 ];
 
+const OFFSCREEN_URL = "ocr/offscreen.html";
+
 let intakeTemplatePromise = null;
+let offscreenCreating = null;
 
 async function loadSampleCommands() {
   const url = chrome.runtime.getURL("data/sample-commands.json");
@@ -52,10 +57,114 @@ async function loadIntakeTemplate() {
   }
 }
 
+async function hasOffscreenDocument() {
+  if (chrome.runtime.getContexts) {
+    const contexts = await chrome.runtime.getContexts({
+      contextTypes: ["OFFSCREEN_DOCUMENT"],
+      documentUrls: [chrome.runtime.getURL(OFFSCREEN_URL)]
+    });
+    return contexts.length > 0;
+  }
+  // Chrome 114–115 fallback
+  if (chrome.offscreen.hasDocument) {
+    return chrome.offscreen.hasDocument();
+  }
+  return false;
+}
+
+async function ensureOffscreen() {
+  if (await hasOffscreenDocument()) return;
+  if (offscreenCreating) {
+    await offscreenCreating;
+    return;
+  }
+  offscreenCreating = (async () => {
+    try {
+      await chrome.offscreen.createDocument({
+        url: OFFSCREEN_URL,
+        reasons: ["WORKERS"],
+        justification:
+          "Run on-device Tesseract OCR in the extension origin; host pages block extension Workers."
+      });
+    } catch (err) {
+      const msg = err?.message || String(err);
+      if (!/already exists|only a single offscreen/i.test(msg)) throw err;
+    } finally {
+      offscreenCreating = null;
+    }
+  })();
+  await offscreenCreating;
+}
+
+function recognizeOverPort(imageKey) {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const port = chrome.runtime.connect({ name: "pvh-ocr" });
+    const id = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      try {
+        port.disconnect();
+      } catch {
+        /* ignore */
+      }
+      reject(new Error("OCR timed out. Try a smaller snip."));
+    }, 120000);
+
+    const finish = (fn, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try {
+        port.disconnect();
+      } catch {
+        /* ignore */
+      }
+      fn(value);
+    };
+
+    port.onMessage.addListener((msg) => {
+      if (msg?.id !== id) return;
+      if (msg.ok) finish(resolve, msg.result);
+      else finish(reject, new Error(msg.error || "OCR failed."));
+    });
+
+    port.onDisconnect.addListener(() => {
+      if (settled) return;
+      const err = chrome.runtime.lastError;
+      finish(
+        reject,
+        new Error(err?.message || "OCR worker disconnected unexpectedly.")
+      );
+    });
+
+    try {
+      port.postMessage({ type: "recognize", id, imageKey });
+    } catch (err) {
+      finish(reject, err instanceof Error ? err : new Error(String(err)));
+    }
+  });
+}
+
+async function runOffscreenRecognize(imageKey) {
+  await ensureOffscreen();
+  let lastErr;
+  // Retry while the offscreen document finishes loading its scripts.
+  for (let attempt = 0; attempt < 6; attempt++) {
+    try {
+      return await recognizeOverPort(imageKey);
+    } catch (err) {
+      lastErr = err;
+      await new Promise((r) => setTimeout(r, 75 * (attempt + 1)));
+    }
+  }
+  throw lastErr || new Error("OCR worker failed to start.");
+}
+
 async function ensureContentScripts(tabId) {
   if (tabId == null) throw new Error("No tab for content scripts");
 
-  // Top frame only — enough for popup OCR; avoids iframe about:blank failures.
   const [{ result: already }] = await chrome.scripting.executeScript({
     target: { tabId, frameIds: [0] },
     world: "ISOLATED",
@@ -84,8 +193,7 @@ async function ensureOcrInjected(tabId) {
       !!(
         globalThis.PvhOcrPanel &&
         globalThis.PvhOcrEngine &&
-        globalThis.PvhOcrTemplate &&
-        globalThis.Tesseract
+        globalThis.PvhOcrTemplate
       )
   });
   if (already) return;
@@ -97,10 +205,6 @@ async function ensureOcrInjected(tabId) {
   });
 }
 
-/**
- * Store large clipboard/upload images in session storage, reinject content
- * scripts if the tab was open across an extension reload, then open OCR.
- */
 async function openOcrInTab(tabId, payload = {}) {
   if (tabId == null) throw new Error("No active tab found.");
 
@@ -123,14 +227,12 @@ async function openOcrInTab(tabId, payload = {}) {
     imageKey
   };
 
-  async function send() {
-    return chrome.tabs.sendMessage(tabId, message, { frameId: 0 });
-  }
-
   try {
     await ensureContentScripts(tabId);
     await ensureOcrInjected(tabId);
-    const res = await send();
+    // Warm the offscreen OCR host so the first recognize is faster.
+    void ensureOffscreen().catch(() => {});
+    const res = await chrome.tabs.sendMessage(tabId, message, { frameId: 0 });
     if (!res?.ok) {
       if (imageKey) await chrome.storage.session.remove(imageKey).catch(() => {});
       throw new Error(res?.error || "Could not open OCR on this page.");
@@ -150,7 +252,6 @@ async function openOcrInTab(tabId, payload = {}) {
 
 chrome.runtime.onInstalled.addListener(async () => {
   try {
-    // Drop keys left by the removed GitHub update-check feature.
     await chrome.storage.local.remove(["updateCheck", "githubUpdateToken"]);
     const samples = await loadSampleCommands();
     await seedIfEmpty(samples);
@@ -163,7 +264,10 @@ chrome.runtime.onInstalled.addListener(async () => {
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg?.type === "pvh-ensure-ocr") {
     ensureOcrInjected(sender?.tab?.id)
-      .then(() => sendResponse({ ok: true }))
+      .then(() => {
+        void ensureOffscreen().catch(() => {});
+        sendResponse({ ok: true });
+      })
       .catch((err) =>
         sendResponse({ ok: false, error: err?.message || String(err) })
       );
@@ -173,6 +277,15 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg?.type === "pvh-ocr-template") {
     loadIntakeTemplate()
       .then((template) => sendResponse({ ok: true, template }))
+      .catch((err) =>
+        sendResponse({ ok: false, error: err?.message || String(err) })
+      );
+    return true;
+  }
+
+  if (msg?.type === "pvh-ocr-recognize") {
+    runOffscreenRecognize(msg.imageKey)
+      .then((result) => sendResponse({ ok: true, result }))
       .catch((err) =>
         sendResponse({ ok: false, error: err?.message || String(err) })
       );

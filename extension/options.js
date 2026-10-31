@@ -490,9 +490,7 @@ async function loadOptionsScript(path) {
 /** OCR an uploaded image and insert plain text into the Message field. */
 async function ensureOptionsOcrEngine() {
   if (globalThis.PvhOcrEngine) return globalThis.PvhOcrEngine;
-  if (!globalThis.Tesseract) {
-    await loadOptionsScript("ocr/vendor/tesseract.min.js");
-  }
+  // Thin client — recognition runs in the extension offscreen document.
   await loadOptionsScript("lib/ocr-engine.js");
   if (!globalThis.PvhOcrEngine) throw new Error("OCR engine missing");
   return globalThis.PvhOcrEngine;

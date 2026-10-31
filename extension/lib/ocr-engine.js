@@ -1,45 +1,10 @@
 /**
- * Local Tesseract.js OCR (fully offline; vendor files under ocr/vendor).
+ * OCR client — recognition runs in an extension offscreen document so
+ * Tesseract Workers are not blocked by the host page origin / CSP
+ * (e.g. https://xd.pvhmc.org).
  */
 (function (root) {
-  let workerPromise = null;
   const DEFAULT_THRESHOLD = 70;
-
-  function extensionUrl(path) {
-    return chrome.runtime.getURL(path);
-  }
-
-  async function loadTesseractScript() {
-    if (globalThis.Tesseract) return globalThis.Tesseract;
-    // Injected by the service worker (chrome.scripting) before recognize().
-    // Do not fetch() here — page CSP on Remedyforce blocks extension fetches.
-    throw new Error(
-      "Tesseract not loaded. Reload the tab and try OCR again."
-    );
-  }
-
-  async function getWorker(onProgress) {
-    if (workerPromise) return workerPromise;
-    workerPromise = (async () => {
-      const Tesseract = await loadTesseractScript();
-      return Tesseract.createWorker("eng", 1, {
-        workerPath: extensionUrl("ocr/vendor/worker.min.js"),
-        corePath: extensionUrl("ocr/vendor/"),
-        langPath: extensionUrl("ocr/vendor/lang"),
-        // Blob workers cannot importScripts chrome-extension:// under page CSP.
-        workerBlobURL: false,
-        logger: (m) => {
-          if (typeof onProgress === "function") onProgress(m);
-        }
-      });
-    })();
-    try {
-      return await workerPromise;
-    } catch (err) {
-      workerPromise = null;
-      throw err;
-    }
-  }
 
   /** Downscale large images for speed while keeping form text readable. */
   async function prepareImage(sourceCanvasOrUrl, maxSide = 1600) {
@@ -75,9 +40,9 @@
       .replace(/"/g, "&quot;");
   }
 
-  function wordsFromResult(result, threshold) {
+  function wordsFromRaw(rawWords, threshold) {
     const words = [];
-    (result?.data?.words || []).forEach((w) => {
+    (rawWords || []).forEach((w) => {
       const text = (w.text || "").trim();
       if (!text) return;
       const confidence = Number(w.confidence) || 0;
@@ -92,10 +57,9 @@
   }
 
   /** Build HTML transcript with low-confidence words highlighted. */
-  function buildHighlightedHtml(result, threshold = DEFAULT_THRESHOLD) {
-    const words = result?.data?.words || [];
+  function buildHighlightedHtml(words, plainText, threshold = DEFAULT_THRESHOLD) {
     if (!words.length) {
-      return escapeHtml(result?.data?.text || "").replace(/\n/g, "<br>");
+      return escapeHtml(plainText || "").replace(/\n/g, "<br>");
     }
 
     let html = "";
@@ -125,14 +89,44 @@
 
   async function recognize(imageSource, options = {}) {
     const threshold = options.threshold ?? DEFAULT_THRESHOLD;
+    if (typeof options.onProgress === "function") {
+      options.onProgress({ status: "recognizing text", progress: 0 });
+    }
+
     const canvas = await prepareImage(imageSource, options.maxSide || 1600);
-    const worker = await getWorker(options.onProgress);
-    const result = await worker.recognize(canvas);
+    const dataUrl = canvas.toDataURL("image/png");
+    const imageKey = `ocr-run-${Date.now()}-${Math.random()
+      .toString(16)
+      .slice(2)}`;
+
+    try {
+      await chrome.storage.session.set({ [imageKey]: dataUrl });
+    } catch {
+      throw new Error(
+        "Screenshot is too large for OCR. Try a smaller snip or region."
+      );
+    }
+
+    const res = await chrome.runtime.sendMessage({
+      type: "pvh-ocr-recognize",
+      imageKey,
+      maxSide: options.maxSide || 1600
+    });
+
+    if (!res?.ok) {
+      throw new Error(res?.error || "OCR recognition failed.");
+    }
+
+    const raw = res.result || {};
+    const words = wordsFromRaw(raw.words, threshold);
+    if (typeof options.onProgress === "function") {
+      options.onProgress({ status: "recognizing text", progress: 1 });
+    }
     return {
-      text: (result?.data?.text || "").trim(),
-      confidence: Number(result?.data?.confidence) || 0,
-      words: wordsFromResult(result, threshold),
-      highlightedHtml: buildHighlightedHtml(result, threshold),
+      text: (raw.text || "").trim(),
+      confidence: Number(raw.confidence) || 0,
+      words,
+      highlightedHtml: buildHighlightedHtml(words, raw.text, threshold),
       threshold
     };
   }

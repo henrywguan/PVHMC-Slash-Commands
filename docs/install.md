@@ -46,7 +46,8 @@ Your shortcut list lives in Chrome storage (`chrome.storage.local`) and is **not
 | `storage` | Save shortcuts and settings on this browser |
 | `activeTab` | OCR region capture / messaging the current tab |
 | `clipboardRead` | `{{clipboard}}` form fields and OCR from Win+Shift+S snips |
-| `scripting` | Inject on-device OCR into the page (bypasses site CSP) |
+| `scripting` | Inject OCR UI into the page (bypasses site CSP) |
+| `offscreen` | Run Tesseract Workers in the extension (host pages block them) |
 | Host access | Slash menu and OCR on Remedyforce and other sites |
 
 Everything stays on-device. OCR never calls a remote service.
