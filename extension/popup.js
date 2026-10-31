@@ -6,6 +6,7 @@ const triggerLabel = document.getElementById("trigger-label");
 const ocrStatus = document.getElementById("ocr-status");
 const ocrDrop = document.getElementById("ocr-drop");
 const ocrFile = document.getElementById("ocr-file");
+const ClipboardImage = globalThis.PvhClipboardImage;
 
 function setOcrStatus(msg, isError = false) {
   if (!msg) {
@@ -90,6 +91,17 @@ async function handleImageFile(file) {
   }
 }
 
+async function handleClipboardImage() {
+  setOcrStatus("Reading clipboard…");
+  try {
+    const dataUrl = await ClipboardImage.readClipboardImageAsDataUrl();
+    setOcrStatus("Opening OCR…");
+    await openOcrOnPage({ imageSource: dataUrl });
+  } catch (err) {
+    setOcrStatus(err?.message || "Clipboard read failed.", true);
+  }
+}
+
 enabledEl.addEventListener("change", async () => {
   await saveSettings({ enabled: enabledEl.checked });
 });
@@ -108,6 +120,10 @@ document.getElementById("open-options").addEventListener("click", () => {
 document.getElementById("ocr-region").addEventListener("click", async () => {
   setOcrStatus("Starting region capture…");
   await openOcrOnPage({ startRegion: true });
+});
+
+document.getElementById("ocr-clipboard").addEventListener("click", () => {
+  void handleClipboardImage();
 });
 
 ocrDrop.addEventListener("click", () => ocrFile.click());
@@ -141,6 +157,19 @@ ocrFile.addEventListener("change", async () => {
 ocrDrop.addEventListener("drop", async (e) => {
   const file = e.dataTransfer?.files?.[0];
   if (file) await handleImageFile(file);
+});
+
+/** Win+Shift+S → Ctrl+V into the popup. */
+document.addEventListener("paste", (e) => {
+  const items = e.clipboardData?.items;
+  if (!items) return;
+  for (const item of items) {
+    if (!item.type.startsWith("image/")) continue;
+    e.preventDefault();
+    const file = item.getAsFile();
+    if (file) void handleImageFile(file);
+    return;
+  }
 });
 
 document.getElementById("ext-version").textContent =

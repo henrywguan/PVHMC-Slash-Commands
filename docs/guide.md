@@ -1,6 +1,6 @@
 # User guide
 
-A short tour of shortcuts, form fields, and on-device OCR for **PVHMC Slash Commands** (v0.4.1).
+A short tour of shortcuts, form fields, and on-device OCR for **PVHMC Slash Commands** (v0.4.2).
 
 ## Shortcuts
 
@@ -75,8 +75,19 @@ OCR runs entirely on your machine (bundled Tesseract). Nothing is uploaded.
 | Where | What |
 |-------|------|
 | Slash | Type `/ocr` on the **top-level** page (not inside an iframe) |
-| Toolbar popup | Drop/upload an image, or **Capture region on page** |
+| Toolbar popup | Drop/upload, **From clipboard (Win+Shift+S)**, Ctrl+V paste, or **Capture region on page** |
+| OCR panel | **From clipboard**, Select region, Upload, or Ctrl+V |
 | Options → Message toolbar | OCR button inserts plain recognized text into the shortcut you are editing |
+
+### Windows Snipping Tool (Win+Shift+S)
+
+Chrome extensions **cannot** take over the Win+Shift+S hotkey (Windows owns it). The snip still lands on the clipboard as an image — use that:
+
+1. Press **Win+Shift+S** and select the area.  
+2. Open the extension popup (or run `/ocr`).  
+3. Click **From clipboard (Win+Shift+S)**, or press **Ctrl+V** on the popup / OCR panel.  
+
+Your snip runs through the same on-device OCR results modal.
 
 ### Intake checklist (`/ocr` or popup)
 
