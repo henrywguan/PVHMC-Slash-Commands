@@ -1,6 +1,6 @@
 # Install
 
-PVHMC Slash Commands is an **unpacked** Chrome extension. You load the `extension/` folder directly — there is no store listing.
+PVHMC Slash Commands is an **unpacked** Chrome extension. You load the `extension/` folder directly — there is no Chrome Web Store listing.
 
 ## Requirements
 
@@ -9,7 +9,7 @@ PVHMC Slash Commands is an **unpacked** Chrome extension. You load the `extensio
 
 ## Steps
 
-1. Clone or download this repository.
+1. Clone or download this repository (or copy the `extension/` folder from your team’s shared/server location).
 2. In Chrome, open **`chrome://extensions`**.
 3. Enable **Developer mode** (toggle in the top-right).
 4. Click **Load unpacked**.
@@ -21,7 +21,7 @@ PVHMC Slash Commands is an **unpacked** Chrome extension. You load the `extensio
 
 1. Open any webpage with a text box (or a Remedyforce ticket).
 2. Click into the field and type `/`.
-3. You should see seeded shortcuts such as `/hg`, `/prapi`, `/sd`, `/apr`, and `/ocr`.
+3. You should see seeded shortcuts such as `/hg`, `/prapi`, `/sd`, `/apr`, and the built-in `/ocr`.
 
 If the menu does not appear:
 
@@ -31,9 +31,24 @@ If the menu does not appear:
 
 ## Updating
 
-Update the shared/server `extension/` folder (or pull the latest files into your load-unpacked path), then restart Chrome or click **Reload** on `chrome://extensions`.
+There is no in-extension “Update now” or GitHub token. The intended model:
 
-Your shortcut list lives in Chrome storage and is **not** replaced by an update.
+1. Host or sync the latest `extension/` folder on a local/shared server (or pull this repo).
+2. Point Chrome at that folder with **Load unpacked**, or launch Chrome with a flag that loads the unpacked path.
+3. Restart Chrome or click **Reload** on `chrome://extensions`.
+
+Your shortcut list lives in Chrome storage (`chrome.storage.local`) and is **not** replaced by an update. Sample seed data only fills an empty library.
+
+## Permissions (what Chrome asks for)
+
+| Permission | Why |
+|------------|-----|
+| `storage` | Save shortcuts and settings on this browser |
+| `activeTab` | OCR region capture / messaging the current tab |
+| `clipboardRead` | `{{clipboard}}` form fields |
+| Host access | Slash menu and OCR on Remedyforce and other sites |
+
+Everything stays on-device. OCR never calls a remote service.
 
 ## Uninstall
 
@@ -42,3 +57,5 @@ On `chrome://extensions`, click **Remove** next to PVHMC Slash Commands. That de
 ## Need help?
 
 Email [Henry.guan@pvhmc.org](mailto:Henry.guan@pvhmc.org).
+
+More: [User guide](guide.md) · [Form fields](form-fields.md)

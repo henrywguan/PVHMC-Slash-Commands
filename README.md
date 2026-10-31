@@ -1,6 +1,6 @@
 # PVHMC Slash Commands
 
-Type `/` in any text field → pick a shortcut → insert ticket-ready text.
+Type `/` in any text field → exact shortcuts run instantly → otherwise pick from the menu and insert ticket-ready text.
 
 Built for PVHMC’s Remedyforce / Salesforce workflows. Runs entirely in Chrome — no cloud API, no Chrome Web Store publish. Load it unpacked and you’re set.
 
@@ -14,7 +14,7 @@ Built for PVHMC’s Remedyforce / Salesforce workflows. Runs entirely in Chrome 
 | **Contact** | [Henry.guan@pvhmc.org](mailto:Henry.guan@pvhmc.org) |
 | **Version** | 0.4.0 |
 | **Chrome** | Manifest V3 · Chrome 114+ |
-| **Distribution** | Internal — load unpacked only |
+| **Distribution** | Internal — load unpacked (or from a local/shared server folder) |
 
 ---
 
@@ -25,7 +25,7 @@ Built for PVHMC’s Remedyforce / Salesforce workflows. Runs entirely in Chrome 
 3. Click **Load unpacked** and choose the `extension/` folder in this repo
 4. Pin **PVHMC Slash Commands** from the puzzle-piece menu
 
-That’s it. Open any site, click a text field, type `/`, and the shortcut menu appears.
+That’s it. Open any site, click a text field, type `/`, and shortcuts appear. Exact matches (for example `/hg`) fire as soon as they match — no Enter needed.
 
 Need more detail? See [docs/install.md](docs/install.md).
 
@@ -34,18 +34,21 @@ Need more detail? See [docs/install.md](docs/install.md).
 ## What you can do
 
 ### Slash shortcuts
-Reusable snippets for acknowledgments, triage notes, resolutions, signatures, and anything else your team types often. Search filters as you type.
+Reusable snippets for acknowledgments, triage notes, resolutions, signatures, and anything else your team types often. The menu filters as you type; an exact shortcut name runs immediately.
 
 ### Form fields
 One shortcut can ask for caller name, priority, impact, and more before it inserts. Build fields with the Message toolbar — or type placeholders like `{{text:Caller Name}}`.
 
-### On-device OCR (`/ocr`)
-Capture a screen region or upload an image. Text is recognized locally (Tesseract), then turned into an intake checklist with:
+**Guide:** [docs/form-fields.md](docs/form-fields.md) · also **Options → Form fields guide**
+
+### On-device OCR
+Start from `/ocr`, the toolbar popup (drop image or capture region), or the Options Message toolbar (insert plain text into a shortcut). Recognition is local (Tesseract). Intake mode produces:
 
 - Structured fields  
 - Discrepancies (Missing / Review Required)  
 - Confidence highlights (yellow = verify against the image)  
 - One-line normalized summary  
+- Copy per section or copy the full report  
 
 Nothing leaves your machine. No compare mode. No remote OCR service.
 
@@ -55,13 +58,24 @@ Nothing leaves your machine. No compare mode. No remote OCR service.
 
 | Goal | How |
 |------|-----|
-| Run a shortcut | Type `/` (or your trigger) → filter → Enter |
+| Run a shortcut | Type `/` (or your trigger). Exact match → runs now; otherwise filter → Enter |
 | Manage the library | Toolbar popup → **Manage commands**, or right-click the icon → Options |
-| Add form fields | Options → Message toolbar (text, paragraph, dropdown, toggle, date, clipboard) |
-| Read the field guide | Options sidebar → Form fields help, or open `extension/form-fields.html` |
-| OCR a screenshot | Type `/ocr` on the top-level page → Select region or Upload |
+| Add form fields | Options → Message toolbar (text, paragraph, dropdown, toggle, date, clipboard, OCR) |
+| Read the field guide | [docs/form-fields.md](docs/form-fields.md) or Options → Form fields guide |
+| OCR a screenshot | `/ocr`, or popup drop/region, or Options OCR button |
+| Update the extension | Sync/reload the `extension/` folder (see [install](docs/install.md#updating)) |
 
 Full walkthrough: [docs/guide.md](docs/guide.md).
+
+---
+
+## Docs
+
+| Doc | What’s inside |
+|-----|----------------|
+| [Install](docs/install.md) | Load unpacked, update from a server folder, permissions |
+| [User guide](docs/guide.md) | Shortcuts, exact match, OCR, Remedyforce tips |
+| [Form fields](docs/form-fields.md) | Full syntax, examples, dialog keys, quick reference |
 
 ---
 
@@ -86,7 +100,7 @@ Seeded from `extension/data/sample-commands.json` (Service Desk library):
 | `/extend` | Office Staff Extension |
 | `/ocr` | Built-in OCR intake checklist |
 
-Export / import your library anytime from the options page (JSON).
+Export / import your library anytime from the options page (JSON). Your personal shortcuts survive extension updates.
 
 ---
 
@@ -94,7 +108,7 @@ Export / import your library anytime from the options page (JSON).
 
 ```
 extension/          ← load this folder in Chrome
-  popup.html        Toolbar popup
+  popup.html        Toolbar popup (enable, trigger, OCR, Manage commands)
   options.html      Shortcut library + settings
   form-fields.html  In-extension field guide
   content/          Slash menu, form modal, OCR panel
@@ -103,7 +117,7 @@ extension/          ← load this folder in Chrome
   ocr/vendor/       Offline Tesseract assets
   data/             Sample commands + intake template
 
-docs/               Install + usage guides + GitHub logo
+docs/               Install, user guide, form-fields guide, logo
 design/logo/        Logo brief, concepts, and icon kit
 .cursor/skills/     Integrated logo-design skill (lite)
 reference/          Internal engineering notes (not part of the UI)
