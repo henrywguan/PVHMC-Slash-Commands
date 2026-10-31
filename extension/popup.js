@@ -49,10 +49,13 @@ async function openOcrOnPage(payload) {
   }
 
   try {
-    const res = await chrome.tabs.sendMessage(tab.id, {
-      type: "pvh-open-ocr",
-      ...payload
-    });
+    // Target the top frame only — Remedyforce uses many iframes, and a child
+    // frame answering first used to surface "OCR opens on the top-level page."
+    const res = await chrome.tabs.sendMessage(
+      tab.id,
+      { type: "pvh-open-ocr", ...payload },
+      { frameId: 0 }
+    );
     if (!res?.ok) {
       setOcrStatus(res?.error || "Could not open OCR on this page.", true);
       return false;

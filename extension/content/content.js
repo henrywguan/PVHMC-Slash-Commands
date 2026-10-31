@@ -403,20 +403,21 @@
   document.addEventListener("input", onInput, true);
   document.addEventListener("blur", onBlur, true);
 
-  /** Popup / toolbar can open OCR (top frame only). */
+  /**
+   * Popup / toolbar can open OCR. Ignore in iframes so Remedyforce child
+   * frames do not answer first with a false error (all_frames content scripts).
+   */
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     if (msg?.type !== "pvh-open-ocr") return;
+    if (window !== window.top) return;
     (async () => {
-      if (window !== window.top) {
-        sendResponse({ ok: false, error: "OCR opens on the top-level page." });
-        return;
-      }
       try {
         await ensureOcrLoaded();
         const el = Expand.deepestEditable(document.activeElement);
         await globalThis.PvhOcrPanel.open({
           insertTarget: el,
           startRegion: !!msg.startRegion,
+          fromClipboard: !!msg.fromClipboard,
           imageSource: msg.imageSource || null
         });
         sendResponse({ ok: true });
@@ -427,3 +428,4 @@
     return true;
   });
 })();
+
