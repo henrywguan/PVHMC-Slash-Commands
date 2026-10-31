@@ -11,16 +11,11 @@
 
   async function loadTesseractScript() {
     if (globalThis.Tesseract) return globalThis.Tesseract;
-    // Load into the content-script isolated world (DOM <script> would hit page world).
-    const code = await fetch(extensionUrl("ocr/vendor/tesseract.min.js")).then(
-      (r) => {
-        if (!r.ok) throw new Error("Failed to fetch tesseract.min.js");
-        return r.text();
-      }
+    // Injected by the service worker (chrome.scripting) before recognize().
+    // Do not fetch() here — page CSP on Remedyforce blocks extension fetches.
+    throw new Error(
+      "Tesseract not loaded. Reload the tab and try OCR again."
     );
-    (0, eval)(code);
-    if (!globalThis.Tesseract) throw new Error("Tesseract global missing");
-    return globalThis.Tesseract;
   }
 
   async function getWorker(onProgress) {
@@ -31,6 +26,8 @@
         workerPath: extensionUrl("ocr/vendor/worker.min.js"),
         corePath: extensionUrl("ocr/vendor/"),
         langPath: extensionUrl("ocr/vendor/lang"),
+        // Blob workers cannot importScripts chrome-extension:// under page CSP.
+        workerBlobURL: false,
         logger: (m) => {
           if (typeof onProgress === "function") onProgress(m);
         }

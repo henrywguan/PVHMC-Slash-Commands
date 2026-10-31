@@ -477,15 +477,23 @@ function escapeReg(s) {
 document.getElementById("ext-version").textContent =
   chrome.runtime.getManifest().version;
 
-/** OCR an uploaded image and insert plain text into the Message field. */
-async function ensureOptionsOcrEngine() {
-  if (globalThis.PvhOcrEngine) return globalThis.PvhOcrEngine;
-  const url = chrome.runtime.getURL("lib/ocr-engine.js");
+/** Load a classic script into the options page (extension origin — fetch is fine). */
+async function loadOptionsScript(path) {
+  const url = chrome.runtime.getURL(path);
   const code = await fetch(url).then((r) => {
-    if (!r.ok) throw new Error("Failed to load OCR engine");
+    if (!r.ok) throw new Error(`Failed to load ${path}`);
     return r.text();
   });
   (0, eval)(code);
+}
+
+/** OCR an uploaded image and insert plain text into the Message field. */
+async function ensureOptionsOcrEngine() {
+  if (globalThis.PvhOcrEngine) return globalThis.PvhOcrEngine;
+  if (!globalThis.Tesseract) {
+    await loadOptionsScript("ocr/vendor/tesseract.min.js");
+  }
+  await loadOptionsScript("lib/ocr-engine.js");
   if (!globalThis.PvhOcrEngine) throw new Error("OCR engine missing");
   return globalThis.PvhOcrEngine;
 }
