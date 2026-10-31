@@ -57,11 +57,15 @@ Prefer the Message toolbar buttons in Options — they insert the correct syntax
 - **Escape** or **Cancel** closes without inserting.  
 - Keys stay inside the dialog — they do **not** refresh or submit the Remedyforce page.
 
+<p align="center">
+  <img src="../extension/help/modal-runtime.png" alt="Runtime form dialog asking for triage field values" width="380" />
+</p>
+
 ### Toggle tip
 
 Start and end markers must use the **same** label. When the toggle is off, the whole block (including nested fields) is omitted.
 
-**Full syntax, examples, and walkthrough:** [Form fields guide](form-fields.md)  
+**Full syntax, examples, screenshots, and walkthrough:** [Form fields guide](form-fields.md)  
 Also available in the extension: Options → **Form fields guide**.
 
 ---
