@@ -1,6 +1,6 @@
 # User guide
 
-A short tour of shortcuts, form fields, and on-device OCR.
+A short tour of shortcuts, form fields, and on-device OCR for **PVHMC Slash Commands** (v0.4.0).
 
 ## Shortcuts
 
@@ -12,9 +12,10 @@ Shortcuts are reusable messages. Each one has:
 
 ### Run a shortcut
 
-1. Click into any editable field on any website.
-2. Type your trigger (default `/`) and keep typing to filter.
-3. Use ↑ / ↓ and **Enter**, or click a row.
+1. Click into any editable field on any website (including Remedyforce).
+2. Type your trigger (default `/`) and keep typing.
+3. **Exact match fires immediately** — if what you typed matches a shortcut name exactly (for example `/hg`), it runs with no Enter or click.
+4. Otherwise use ↑ / ↓ and **Enter**, or click a row in the filter menu.
 
 ### Manage the library
 
@@ -23,10 +24,13 @@ Open **Manage commands** from the toolbar popup (or the extension Options page).
 From there you can:
 
 - Add, edit, and delete shortcuts  
-- Search the library  
+- Search and scroll the library  
 - Export / import JSON  
-- Change the trigger character and enable/disable the extension  
+- Change the trigger character and enable/disable the extension (gear in the top bar)  
+- Build Messages with the toolbar (fields, date, clipboard, OCR)  
 - Test a shortcut in the built-in test box  
+
+The toolbar popup itself is minimal: enable/disable, trigger, OCR, and **Manage commands**.
 
 ---
 
@@ -47,17 +51,34 @@ Form fields turn one Message into a tiny form. When you run the shortcut, you fi
 
 Prefer the Message toolbar buttons in Options — they insert the correct syntax for you.
 
+### Form dialog
+
+- **Enter** inserts (new line inside paragraph fields).  
+- **Escape** or **Cancel** closes without inserting.  
+- Keys stay inside the dialog — they do **not** refresh or submit the Remedyforce page.
+
 ### Toggle tip
 
 Start and end markers must use the **same** label. When the toggle is off, the whole block (including nested fields) is omitted.
 
-More examples live in the in-extension guide: `extension/form-fields.html`.
+**Full syntax, examples, and walkthrough:** [Form fields guide](form-fields.md)  
+Also available in the extension: Options → **Form fields guide**.
 
 ---
 
-## OCR intake (`/ocr`)
+## OCR
 
-`/ocr` opens a panel on the **top-level** page (not inside an iframe).
+OCR runs entirely on your machine (bundled Tesseract). Nothing is uploaded.
+
+### Ways to start OCR
+
+| Where | What |
+|-------|------|
+| Slash | Type `/ocr` on the **top-level** page (not inside an iframe) |
+| Toolbar popup | Drop/upload an image, or **Capture region on page** |
+| Options → Message toolbar | OCR button inserts plain recognized text into the shortcut you are editing |
+
+### Intake checklist (`/ocr` or popup)
 
 1. **Select region** — drag over the part of the screen you care about, or  
    **Upload image** — choose a screenshot file.
@@ -85,6 +106,7 @@ If a field is not visible in the image, it is marked **Missing**.
 - Keep Messages ticket-ready: greeting, facts, next steps, signature.  
 - Use dropdowns for priority / category so wording stays consistent.  
 - Pair `/ocr` with a triage or intake shortcut when you start from a screenshot.  
+- Exact short shortcuts (`/hg`, `/sd`, `/u`) are ideal for signatures and stock phrases — they fire as soon as you finish typing them.  
 - Export your library before major Chrome profile changes.
 
 ---
