@@ -82,7 +82,7 @@ Full walkthrough: [docs/guide.md](docs/guide.md).
 |-----|----------------|
 | [Install](docs/install.md) | Load unpacked, update from a server folder, permissions |
 | [User guide](docs/guide.md) | Shortcuts, exact match, OCR, Remedyforce tips |
-| [Form fields](docs/form-fields.md) | Full syntax, examples, dialog keys, quick reference |
+| [Form fields](docs/form-fields.md) | Full syntax, examples, modal screenshots, dialog keys, quick reference |
 
 ---
 
