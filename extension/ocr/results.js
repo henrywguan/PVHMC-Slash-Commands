@@ -1,0 +1,255 @@
+/**
+ * Standalone OCR results window — works on New Tab / chrome:// pages
+ * where content scripts cannot run.
+ */
+(() => {
+  const Engine = globalThis.PvhOcrEngine;
+  const Tpl = globalThis.PvhOcrTemplate;
+  const ClipboardImage = globalThis.PvhClipboardImage;
+
+  const statusEl = document.getElementById("ocr-status");
+  const resultsEl = document.getElementById("ocr-results");
+  const transcriptEl = document.getElementById("ocr-transcript");
+  const fieldsEl = document.getElementById("ocr-fields");
+  const discEl = document.getElementById("ocr-discrepancies");
+  const normEl = document.getElementById("ocr-normalized");
+  const confEl = document.getElementById("ocr-confidence");
+  const fileEl = document.getElementById("ocr-file");
+
+  let template = null;
+  let lastResult = null;
+  let lastChecklist = null;
+  let copyResetTimer = null;
+
+  function setStatus(msg) {
+    statusEl.textContent = msg || "";
+  }
+
+  function escapeHtml(s) {
+    return String(s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  async function loadTemplate() {
+    if (template) return template;
+    const res = await chrome.runtime.sendMessage({ type: "pvh-ocr-template" });
+    if (!res?.ok || !res.template) {
+      throw new Error(res?.error || "Failed to load OCR template");
+    }
+    template = res.template;
+    return template;
+  }
+
+  function getTranscriptPlain() {
+    return (transcriptEl.innerText || "").replace(/\u00A0/g, " ").trim();
+  }
+
+  function sectionText(key) {
+    if (!lastChecklist && key !== "transcript") return "";
+    switch (key) {
+      case "transcript":
+        return getTranscriptPlain();
+      case "fields":
+        return lastChecklist?.reports?.structured || "";
+      case "discrepancies":
+        return lastChecklist?.reports?.discrepancies || "";
+      case "normalized":
+        return lastChecklist?.reports?.normalized || "";
+      case "confidence":
+        return lastChecklist?.reports?.confidence || "";
+      case "full":
+        return lastChecklist?.reports?.full || "";
+      default:
+        return "";
+    }
+  }
+
+  async function copyText(text, button) {
+    const value = String(text || "").trim();
+    if (!value) {
+      setStatus("Nothing to copy yet — run OCR first.");
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(value);
+      if (button) {
+        const prev = button.textContent;
+        button.textContent = "Copied";
+        button.classList.add("is-copied");
+        clearTimeout(copyResetTimer);
+        copyResetTimer = setTimeout(() => {
+          button.textContent = prev;
+          button.classList.remove("is-copied");
+        }, 1400);
+      }
+      setStatus("Copied to clipboard.");
+    } catch (err) {
+      console.error(err);
+      setStatus("Copy failed — check clipboard permissions.");
+    }
+  }
+
+  function renderReports(result) {
+    if (!result) {
+      resultsEl.hidden = true;
+      fieldsEl.textContent = "Run OCR to extract fields.";
+      discEl.textContent = "—";
+      normEl.textContent = "—";
+      confEl.textContent = "—";
+      return;
+    }
+
+    resultsEl.hidden = false;
+    fieldsEl.innerHTML = result.fields
+      .map((f) => {
+        const cls =
+          f.status === "missing"
+            ? "missing"
+            : f.status === "warn"
+              ? "warn"
+              : "ok";
+        return `<div class="pvh-ocr-check-item ${cls}">
+          <span class="mark">${
+            f.status === "ok" ? "✓" : f.status === "warn" ? "!" : "×"
+          }</span>
+          <div>
+            <div><strong>${escapeHtml(f.label)}</strong>: ${escapeHtml(
+              f.value
+            )}</div>
+            <div class="meta">${escapeHtml(f.flag)} · Confidence: ${escapeHtml(
+              f.confidence
+            )}</div>
+          </div>
+        </div>`;
+      })
+      .join("");
+
+    discEl.textContent = result.reports.discrepancies;
+    normEl.textContent = result.reports.normalized;
+    confEl.textContent = result.reports.confidence;
+  }
+
+  async function refreshFromTranscript() {
+    const tpl = await loadTemplate();
+    lastChecklist = Tpl.runTemplate(tpl, getTranscriptPlain(), {
+      words: lastResult?.words || []
+    });
+    renderReports(lastChecklist);
+  }
+
+  async function runOcr(imageSource) {
+    if (!Engine || !Tpl) {
+      setStatus("OCR libraries failed to load.");
+      return;
+    }
+    await loadTemplate();
+    setStatus("Recognizing text (on-device)…");
+    try {
+      lastResult = await Engine.recognize(imageSource, {
+        threshold: template?.confidenceThreshold || 70,
+        onProgress: (m) => {
+          if (m?.status === "recognizing text" && m.progress != null) {
+            setStatus(`Recognizing… ${Math.round(m.progress * 100)}%`);
+          }
+        }
+      });
+      transcriptEl.innerHTML =
+        lastResult.highlightedHtml ||
+        escapeHtml(lastResult.text).replace(/\n/g, "<br>");
+
+      lastChecklist = Tpl.runTemplate(template, lastResult.text, {
+        words: lastResult.words
+      });
+      renderReports(lastChecklist);
+
+      const low = lastResult.words.filter((w) => w.low).length;
+      setStatus(
+        `Done · ${lastResult.words.length} words · ${low} low-confidence · ${lastChecklist.summary.missing} missing · ${lastChecklist.summary.warnings} review`
+      );
+      resultsEl.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    } catch (err) {
+      console.error(err);
+      setStatus(`OCR failed: ${err.message || err}`);
+    }
+  }
+
+  async function runClipboardOcr() {
+    setStatus("Reading clipboard…");
+    try {
+      const dataUrl = await ClipboardImage.readClipboardImageAsDataUrl();
+      await runOcr(dataUrl);
+    } catch (err) {
+      console.error(err);
+      setStatus(err?.message || "Clipboard read failed.");
+    }
+  }
+
+  document.getElementById("ocr-upload").addEventListener("click", () => {
+    fileEl.click();
+  });
+  document.getElementById("ocr-clipboard").addEventListener("click", () => {
+    void runClipboardOcr();
+  });
+
+  fileEl.addEventListener("change", async () => {
+    const file = fileEl.files?.[0];
+    fileEl.value = "";
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    try {
+      await runOcr(url);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  });
+
+  document.querySelectorAll("[data-ocr-copy]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      void copyText(sectionText(btn.getAttribute("data-ocr-copy")), btn);
+    });
+  });
+
+  transcriptEl.addEventListener("input", () => void refreshFromTranscript());
+
+  document.addEventListener("paste", (e) => {
+    if (e.target?.closest?.("#ocr-transcript")) return;
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (const item of items) {
+      if (!item.type.startsWith("image/")) continue;
+      e.preventDefault();
+      const file = item.getAsFile();
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      void runOcr(url).finally(() => URL.revokeObjectURL(url));
+      return;
+    }
+  });
+
+  async function bootFromQuery() {
+    const params = new URLSearchParams(location.search);
+    const key = params.get("key");
+    if (!key) return;
+    try {
+      const bag = await chrome.storage.session.get(key);
+      const dataUrl = bag[key];
+      await chrome.storage.session.remove(key);
+      // Drop the key from the URL so refresh doesn't re-read an empty slot.
+      history.replaceState({}, "", location.pathname);
+      if (!dataUrl) {
+        setStatus("Image expired — use From clipboard or upload again.");
+        return;
+      }
+      await runOcr(dataUrl);
+    } catch (err) {
+      console.error(err);
+      setStatus(err?.message || "Could not load the screenshot.");
+    }
+  }
+
+  renderReports(null);
+  void bootFromQuery();
+})();
