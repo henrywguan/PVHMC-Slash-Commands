@@ -27,8 +27,38 @@ Built for PVHMC’s Remedyforce / Salesforce workflows. Runs entirely in Chrome 
 
 That’s it. Open any site, click a text field, type `/`, and shortcuts appear. Exact matches (for example `/hg`) fire as soon as they match — no Enter needed.
 
-Need more detail? See [docs/install.md](docs/install.md).  
-**Service Desk (shared drive shortcut):** [docs/team-chrome-shortcut.md](docs/team-chrome-shortcut.md)
+Need more detail? See [docs/install.md](docs/install.md).
+
+---
+
+## Service Desk: shared-drive Chrome shortcut
+
+For the Service Desk team, install once with a desktop shortcut that loads the extension from the helpdesk share. When the shared folder is updated, everyone gets the new version the next time they quit Chrome and reopen from that shortcut — no per-person reinstall.
+
+### Shortcut Target
+
+```text
+"C:\Program Files\Google\Chrome\Application\chrome.exe" --load-extension="\\pvhmc\shares\helpdesk\servicedesk\pvhmc-slash-commands\extension"
+```
+
+### Create it (once per PC)
+
+1. Desktop → **New** → **Shortcut**
+2. Paste the Target above → **Next**
+3. Name it **PVHMC Chrome (Slash Commands)** → **Finish**
+4. Always open Chrome from **this** shortcut (not the normal Chrome icon)
+5. Pin **PVHMC Slash Commands** from the puzzle-piece menu
+
+### Keeping the team current
+
+| Who | What they do |
+|-----|----------------|
+| **Maintainer** | Copy the latest `extension` folder onto `\\pvhmc\shares\helpdesk\servicedesk\pvhmc-slash-commands\` |
+| **Everyone else** | Fully quit Chrome, then reopen with the **PVHMC Chrome** shortcut |
+
+Personal slash-command libraries stay in each person’s Chrome storage and are not wiped by an update.
+
+Full write-up: [docs/team-chrome-shortcut.md](docs/team-chrome-shortcut.md)
 
 ---
 
