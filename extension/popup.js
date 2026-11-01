@@ -31,26 +31,66 @@ async function activeTab() {
   return tab || null;
 }
 
+/** Pages where content scripts / region capture cannot run. */
+function isRestrictedTabUrl(url = "") {
+  return (
+    !url ||
+    /^(chrome|chrome-extension|edge|about|devtools|view-source):/i.test(url) ||
+    url.startsWith("https://chrome.google.com/webstore") ||
+    url.startsWith("https://chromewebstore.google.com")
+  );
+}
+
+async function openOcrStandalone(payload = {}) {
+  let imageKey = null;
+  if (payload.imageSource) {
+    imageKey = `ocr-img-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    try {
+      await chrome.storage.session.set({ [imageKey]: payload.imageSource });
+    } catch {
+      setOcrStatus(
+        "Screenshot is too large. Try a smaller Win+Shift+S snip.",
+        true
+      );
+      return false;
+    }
+  }
+
+  const qs = new URLSearchParams();
+  if (imageKey) qs.set("key", imageKey);
+  const path = chrome.runtime.getURL("ocr/results.html");
+  const url = qs.toString() ? `${path}?${qs}` : path;
+
+  await chrome.windows.create({
+    url,
+    type: "popup",
+    width: 720,
+    height: 880,
+    focused: true
+  });
+  window.close();
+  return true;
+}
+
 async function openOcrOnPage(payload) {
   const tab = await activeTab();
-  if (!tab?.id) {
-    setOcrStatus("No active tab found.", true);
-    return false;
-  }
-  const url = tab.url || "";
-  if (
-    url.startsWith("chrome://") ||
-    url.startsWith("chrome-extension://") ||
-    url.startsWith("edge://") ||
-    url.startsWith("about:")
-  ) {
-    setOcrStatus("Open a normal webpage first, then try OCR.", true);
+  const url = tab?.url || "";
+
+  if (payload.startRegion && isRestrictedTabUrl(url)) {
+    setOcrStatus(
+      "Region capture needs a normal webpage. Use From clipboard or upload — works on New Tab too.",
+      true
+    );
     return false;
   }
 
+  // New Tab / Settings / store / no tab → standalone OCR window.
+  if (!tab?.id || isRestrictedTabUrl(url)) {
+    setOcrStatus("Opening OCR window…");
+    return openOcrStandalone(payload);
+  }
+
   try {
-    // Background stores large images in session storage, reinjects content
-    // scripts if needed, and messages the top frame only.
     const res = await chrome.runtime.sendMessage({
       type: "pvh-open-ocr-in-tab",
       tabId: tab.id,
@@ -63,12 +103,10 @@ async function openOcrOnPage(payload) {
     window.close();
     return true;
   } catch (err) {
-    setOcrStatus(
-      err?.message ||
-        "Could not open OCR on this page. Refresh the tab and try again.",
-      true
-    );
-    return false;
+    // Fall back to standalone if the tab still can't host content scripts.
+    console.warn(err);
+    setOcrStatus("Opening OCR window…");
+    return openOcrStandalone(payload);
   }
 }
 

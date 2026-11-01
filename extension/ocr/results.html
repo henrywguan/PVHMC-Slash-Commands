@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>OCR — PVHMC Slash Commands</title>
+    <link rel="stylesheet" href="../content/ocr-panel.css" />
+    <link rel="stylesheet" href="results.css" />
+  </head>
+  <body>
+    <div class="pvh-ocr-dialog ocr-results-shell" role="main">
+      <div class="pvh-ocr-head">
+        <strong>OCR results</strong>
+        <span class="ocr-results-badge">Works without a webpage</span>
+      </div>
+      <div class="pvh-ocr-body">
+        <p class="ocr-results-note">
+          Use this window from the New Tab page, Settings, or any restricted Chrome
+          page. Snip with <kbd>Win</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>, then
+          <strong>From clipboard</strong> or <kbd>Ctrl</kbd>+<kbd>V</kbd>.
+        </p>
+        <div class="pvh-ocr-actions">
+          <button type="button" class="secondary" id="ocr-upload">Upload image</button>
+          <button type="button" class="primary" id="ocr-clipboard">From clipboard</button>
+        </div>
+        <input id="ocr-file" type="file" accept="image/*" hidden />
+        <div class="pvh-ocr-status" id="ocr-status">
+          Drop a screenshot, paste, or use From clipboard.
+        </div>
+
+        <div class="pvh-ocr-results" id="ocr-results" hidden>
+          <section class="pvh-ocr-section">
+            <div class="pvh-ocr-section-head">
+              <div class="pvh-ocr-label">
+                Transcript <span class="pvh-ocr-sub">(yellow = low confidence)</span>
+              </div>
+              <button type="button" class="pvh-ocr-copy" data-ocr-copy="transcript">
+                Copy
+              </button>
+            </div>
+            <div
+              class="pvh-ocr-transcript"
+              id="ocr-transcript"
+              contenteditable="true"
+            ></div>
+          </section>
+
+          <section class="pvh-ocr-section">
+            <div class="pvh-ocr-section-head">
+              <div class="pvh-ocr-label">Structured fields</div>
+              <button type="button" class="pvh-ocr-copy" data-ocr-copy="fields">
+                Copy
+              </button>
+            </div>
+            <div class="pvh-ocr-checklist" id="ocr-fields"></div>
+          </section>
+
+          <section class="pvh-ocr-section">
+            <div class="pvh-ocr-section-head">
+              <div class="pvh-ocr-label">Discrepancies</div>
+              <button type="button" class="pvh-ocr-copy" data-ocr-copy="discrepancies">
+                Copy
+              </button>
+            </div>
+            <pre class="pvh-ocr-pre" id="ocr-discrepancies">—</pre>
+          </section>
+
+          <section class="pvh-ocr-section">
+            <div class="pvh-ocr-section-head">
+              <div class="pvh-ocr-label">Normalized (one line)</div>
+              <button type="button" class="pvh-ocr-copy" data-ocr-copy="normalized">
+                Copy
+              </button>
+            </div>
+            <pre class="pvh-ocr-pre" id="ocr-normalized">—</pre>
+          </section>
+
+          <section class="pvh-ocr-section">
+            <div class="pvh-ocr-section-head">
+              <div class="pvh-ocr-label">Confidence summary</div>
+              <button type="button" class="pvh-ocr-copy" data-ocr-copy="confidence">
+                Copy
+              </button>
+            </div>
+            <pre class="pvh-ocr-pre" id="ocr-confidence">—</pre>
+          </section>
+
+          <div class="pvh-ocr-footer">
+            <button type="button" class="primary" data-ocr-copy="full">
+              Copy full report
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="../lib/clipboard-image.js"></script>
+    <script src="../lib/ocr-template.js"></script>
+    <script src="../lib/ocr-engine.js"></script>
+    <script src="results.js"></script>
+  </body>
+</html>
