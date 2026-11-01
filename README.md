@@ -27,7 +27,8 @@ Built for PVHMC’s Remedyforce / Salesforce workflows. Runs entirely in Chrome 
 
 That’s it. Open any site, click a text field, type `/`, and shortcuts appear. Exact matches (for example `/hg`) fire as soon as they match — no Enter needed.
 
-Need more detail? See [docs/install.md](docs/install.md).
+Need more detail? See [docs/install.md](docs/install.md).  
+**Service Desk (shared drive shortcut):** [docs/team-chrome-shortcut.md](docs/team-chrome-shortcut.md)
 
 ---
 
@@ -70,7 +71,7 @@ Nothing leaves your machine. No compare mode. No remote OCR service.
 | Read the field guide | [docs/form-fields.md](docs/form-fields.md) or Options → Form fields guide |
 | OCR a screenshot | `/ocr`, popup drop/region/clipboard, or Options OCR button |
 | OCR a Win+Shift+S snip | Snip → open popup → **From clipboard** (or Ctrl+V) |
-| Update the extension | Sync/reload the `extension/` folder (see [install](docs/install.md#updating)) |
+| Update the extension | Publish to the shared drive; team relaunches via the [Chrome shortcut](docs/team-chrome-shortcut.md) |
 
 Full walkthrough: [docs/guide.md](docs/guide.md).
 
@@ -81,6 +82,7 @@ Full walkthrough: [docs/guide.md](docs/guide.md).
 | Doc | What’s inside |
 |-----|----------------|
 | [Install](docs/install.md) | Load unpacked, update from a server folder, permissions |
+| [Team Chrome shortcut](docs/team-chrome-shortcut.md) | Shared-drive shortcut so the team stays current without reinstalling |
 | [User guide](docs/guide.md) | Shortcuts, exact match, OCR, Remedyforce tips |
 | [Form fields](docs/form-fields.md) | Full syntax, examples, modal screenshots, dialog keys, quick reference |
 
