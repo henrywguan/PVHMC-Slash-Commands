@@ -31,13 +31,15 @@ If the menu does not appear:
 
 ## Updating
 
-There is no in-extension “Update now” or GitHub token. The intended model:
+There is no in-extension “Update now” or GitHub token. The intended model for Service Desk:
 
-1. Host or sync the latest `extension/` folder on a local/shared server (or pull this repo).
-2. Point Chrome at that folder with **Load unpacked**, or launch Chrome with a flag that loads the unpacked path.
-3. Restart Chrome or click **Reload** on `chrome://extensions`.
+1. Keep the latest `extension/` folder on the shared drive.
+2. Everyone launches Chrome with a shortcut that uses `--load-extension` pointing at that folder.
+3. After you publish new files to the share, teammates fully quit Chrome and reopen from that shortcut.
 
-Your shortcut list lives in Chrome storage (`chrome.storage.local`) and is **not** replaced by an update. Sample seed data only fills an empty library.
+**Team walkthrough (recommended):** [team-chrome-shortcut.md](team-chrome-shortcut.md)
+
+Your personal shortcut list lives in Chrome storage (`chrome.storage.local`) and is **not** replaced by an update. Sample seed data only fills an empty library.
 
 ## Permissions (what Chrome asks for)
 
@@ -60,4 +62,4 @@ On `chrome://extensions`, click **Remove** next to PVHMC Slash Commands. That de
 
 Email [Henry.guan@pvhmc.org](mailto:Henry.guan@pvhmc.org).
 
-More: [User guide](guide.md) · [Form fields](form-fields.md)
+More: [User guide](guide.md) · [Form fields](form-fields.md) · [Team Chrome shortcut](team-chrome-shortcut.md)
