@@ -255,6 +255,19 @@ function cloneHotkeyMap(saved) {
   return map;
 }
 
+function ensureDraftHotkey(id) {
+  if (!draftHotkeys[id]) {
+    const row = Hotkeys.mergeBindings(draftHotkeys).find((r) => r.id === id);
+    draftHotkeys[id] = {
+      ctrl: !!row?.ctrl,
+      alt: !!row?.alt,
+      shift: !!row?.shift,
+      key: row?.key || ""
+    };
+  }
+  return draftHotkeys[id];
+}
+
 function renderWorkflowHotkeys() {
   if (!hotkeyListEl || !Hotkeys) return;
   const rows = Hotkeys.mergeBindings(draftHotkeys);
@@ -264,12 +277,34 @@ function renderWorkflowHotkeys() {
       const combo = Hotkeys.formatBinding(row);
       return `<div class="workflow-hotkey-row" data-id="${escape(row.id)}">
         <div class="workflow-hotkey-label">${escape(row.label)}</div>
+        <div class="workflow-hotkey-editors" role="group" aria-label="${escape(
+          row.label
+        )} modifiers">
+          <label class="workflow-hotkey-mod"><input type="checkbox" data-mod="ctrl" data-id="${escape(
+            row.id
+          )}" ${row.ctrl ? "checked" : ""} /> Ctrl</label>
+          <label class="workflow-hotkey-mod"><input type="checkbox" data-mod="alt" data-id="${escape(
+            row.id
+          )}" ${row.alt ? "checked" : ""} /> Alt</label>
+          <label class="workflow-hotkey-mod"><input type="checkbox" data-mod="shift" data-id="${escape(
+            row.id
+          )}" ${row.shift ? "checked" : ""} /> Shift</label>
+          <input
+            type="text"
+            class="workflow-hotkey-key"
+            data-id="${escape(row.id)}"
+            maxlength="1"
+            value="${escape((row.key || "").toUpperCase())}"
+            aria-label="Letter key"
+            placeholder="Key"
+          />
+        </div>
         <code class="workflow-hotkey-combo${recording ? " is-recording" : ""}">${
-          recording ? "Press new combo…" : escape(combo)
+          recording ? "Press Ctrl+Alt+letter…" : escape(combo)
         }</code>
         <button type="button" class="btn-cancel workflow-hotkey-change" data-id="${escape(
           row.id
-        )}">${recording ? "Listening…" : "Change"}</button>
+        )}">${recording ? "Listening…" : "Record"}</button>
       </div>`;
     })
     .join("");
@@ -288,13 +323,28 @@ function onHotkeyCapture(e) {
     stopHotkeyRecording();
     return;
   }
-  // Wait for Ctrl/Alt + a real letter — ignore modifier-only keydowns.
+  // Ignore bare modifier presses; wait for the letter while Ctrl/Alt may both be held.
   if (!e.ctrlKey && !e.altKey) return;
   const key = Hotkeys?.keyFromEvent?.(e) || "";
-  if (!key) return;
+  if (!key) {
+    // Live preview of held modifiers before the letter arrives.
+    const comboEl = hotkeyListEl?.querySelector(
+      `.workflow-hotkey-row[data-id="${CSS.escape(recordingHotkeyId)}"] .workflow-hotkey-combo`
+    );
+    if (comboEl) {
+      const parts = [];
+      if (e.ctrlKey) parts.push("Ctrl");
+      if (e.altKey) parts.push("Alt");
+      if (e.shiftKey) parts.push("Shift");
+      parts.push("…");
+      comboEl.textContent = parts.join("+");
+    }
+    return;
+  }
 
   e.preventDefault();
   e.stopPropagation();
+  // Explicitly keep BOTH Ctrl and Alt when held (Chrome shortcuts page cannot).
   draftHotkeys[recordingHotkeyId] = {
     ctrl: !!e.ctrlKey,
     alt: !!e.altKey,
@@ -334,6 +384,38 @@ hotkeyListEl?.addEventListener("click", (e) => {
   if (!btn) return;
   recordingHotkeyId = btn.getAttribute("data-id");
   renderWorkflowHotkeys();
+});
+
+hotkeyListEl?.addEventListener("change", (e) => {
+  const mod = e.target?.dataset?.mod;
+  const id = e.target?.dataset?.id;
+  if (!mod || !id || e.target.type !== "checkbox") return;
+  const binding = ensureDraftHotkey(id);
+  binding[mod] = !!e.target.checked;
+  // Require at least one of Ctrl/Alt so the combo stays usable.
+  if (!binding.ctrl && !binding.alt) {
+    binding.ctrl = true;
+  }
+  recordingHotkeyId = null;
+  renderWorkflowHotkeys();
+});
+
+hotkeyListEl?.addEventListener("input", (e) => {
+  const input = e.target?.classList?.contains("workflow-hotkey-key")
+    ? e.target
+    : null;
+  if (!input) return;
+  const id = input.dataset.id;
+  if (!id) return;
+  const binding = ensureDraftHotkey(id);
+  const key = Hotkeys.normalizeKey(input.value);
+  binding.key = key;
+  input.value = key ? key.toUpperCase() : "";
+  // Keep combo preview in sync without full re-render (preserves focus).
+  const comboEl = input
+    .closest(".workflow-hotkey-row")
+    ?.querySelector(".workflow-hotkey-combo");
+  if (comboEl) comboEl.textContent = Hotkeys.formatBinding(binding);
 });
 
 document.getElementById("reset-workflow-hotkeys")?.addEventListener("click", () => {
