@@ -141,7 +141,9 @@ Open the LOA ticket so Description and Short Description are visible (including 
 
 ### Chrome shortcut settings
 
-The **Ctrl+Alt+…** hotkeys run from the content script when the matching page/frame is focused (same combos as the old AHK scripts).
+The **Ctrl+Alt+…** hotkeys are handled in-page (same combos as the old AHK scripts). Focus can be on the Salesforce shell — the extension asks every frame to run the workflow so Imprivata iframes still respond.
+
+**Change the macros:** Options → gear → **Workflow hotkeys** → **Change**, then press a new combo (must include Ctrl or Alt). Reset restores the AHK defaults.
 
 Chrome’s `commands` API **rejects Ctrl+Alt** as a suggested shortcut (AltGr conflict), so those keys are not pre-bound in the manifest. Optional global shortcuts (work even when focus is in the address bar) can still be assigned manually at `chrome://extensions/shortcuts` using allowed combos such as **Ctrl+Shift+…**.
 

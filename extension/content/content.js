@@ -80,18 +80,27 @@
     ];
   }
 
+  function applyWorkflowHotkeys(settingsObj) {
+    globalThis.PvhWorkflowBridge?.setHotkeyOverrides?.(
+      settingsObj?.workflowHotkeys || null
+    );
+  }
+
   function loadState() {
     chrome.storage.local.get(["commands", "settings"], (data) => {
       userCommands = Array.isArray(data.commands) ? data.commands : [];
       settings = { trigger: "/", enabled: true, ...(data.settings || {}) };
+      applyWorkflowHotkeys(settings);
     });
   }
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== "local") return;
     if (changes.commands) userCommands = changes.commands.newValue || [];
-    if (changes.settings)
+    if (changes.settings) {
       settings = { trigger: "/", enabled: true, ...changes.settings.newValue };
+      applyWorkflowHotkeys(settings);
+    }
   });
 
   loadState();
@@ -427,12 +436,11 @@
   }
 
   function onKeyDown(e) {
-    if (!settings.enabled) return;
-
-    // Workflow hotkeys (Ctrl+Alt+…) — only steal the key on matching pages.
+    // Workflow hotkeys (Ctrl+Alt+…) — always route via the service worker so the
+    // Imprivata/LOA iframe that owns the UI can run even if focus is on the shell.
     const Bridge = globalThis.PvhWorkflowBridge;
     const workflowId = Bridge?.resolveHotkey?.(e);
-    if (workflowId && Bridge.canRun?.(workflowId)) {
+    if (workflowId) {
       const t = e.target;
       if (
         t &&
@@ -445,9 +453,32 @@
       }
       e.preventDefault();
       e.stopPropagation();
-      void runWorkflow(workflowId);
+      chrome.runtime.sendMessage(
+        { type: "pvh-run-workflow", workflowId },
+        (res) => {
+          if (chrome.runtime.lastError) {
+            globalThis.PvhWorkflowUi?.toast?.(
+              chrome.runtime.lastError.message || "Workflow failed to start.",
+              "error"
+            );
+            return;
+          }
+          if (!res?.handled) {
+            const tip =
+              globalThis.PvhWorkflowHotkeys?.tipFor?.(workflowId) ||
+              "Workflow not available on this page.";
+            globalThis.PvhWorkflowUi?.toast?.(tip, "error");
+            return;
+          }
+          if (res.ok === false && res.error) {
+            globalThis.PvhWorkflowUi?.toast?.(res.error, "error");
+          }
+        }
+      );
       return;
     }
+
+    if (!settings.enabled) return;
 
     const el = Expand.deepestEditable(e.target);
     if (!el) return;
@@ -516,20 +547,9 @@
    * frames do not answer first with a false error (all_frames content scripts).
    */
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
-    if (msg?.type === "pvh-run-workflow") {
-      (async () => {
-        if (!settings.enabled) {
-          sendResponse({ ok: false, handled: false, error: "Extension disabled." });
-          return;
-        }
-        const result = await runWorkflow(msg.id);
-        sendResponse({
-          ok: !!result?.ok || !!result?.handled,
-          ...result
-        });
-      })();
-      return true;
-    }
+    // Workflow hotkeys are handled by the service worker (all-frames inject).
+    // Do not handle pvh-run-workflow here — every frame would race the SW.
+    if (msg?.type === "pvh-run-workflow") return;
 
     if (msg?.type !== "pvh-open-ocr") return;
     if (window !== window.top) return;
