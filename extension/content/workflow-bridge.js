@@ -25,25 +25,22 @@
     }
   };
 
-  /** @type {Map<string, string>} */
-  const HOTKEYS = new Map([
-    ["i", "imprivata-suspend"], // Ctrl+Alt+I
-    ["a", "imprivata-activate"], // Ctrl+Alt+A
-    ["l", "imprivata-locate"], // Ctrl+Alt+L
-    ["t", "loa-process"] // Ctrl+Alt+T (Shift → loa-validate)
-  ]);
-
   /** @type {string|null} */
   let inFlightId = null;
   /** @type {ReturnType<typeof setTimeout>|null} */
   let inFlightClearTimer = null;
 
+  /** Optional overrides from chrome.storage settings.workflowHotkeys */
+  let savedHotkeys = null;
+
+  function setHotkeyOverrides(saved) {
+    savedHotkeys = saved && typeof saved === "object" ? saved : null;
+  }
+
   function resolveHotkey(e) {
-    if (!e.ctrlKey || !e.altKey || e.metaKey) return null;
-    const key = String(e.key || "").toLowerCase();
-    if (key === "t") return e.shiftKey ? "loa-validate" : "loa-process";
-    if (e.shiftKey) return null;
-    return HOTKEYS.get(key) || null;
+    const api = root.PvhWorkflowHotkeys;
+    if (!api?.resolveEvent) return null;
+    return api.resolveEvent(e, savedHotkeys);
   }
 
   function canRun(workflowId) {
@@ -61,7 +58,7 @@
     if (!entry) return { handled: false, error: `Unknown workflow: ${workflowId}` };
 
     // Frames without the target UI must no-op without claiming the lock
-    // (chrome.commands runs executeScript in every frame).
+    // (background runs executeScript in every frame).
     if (!canRun(workflowId)) return { handled: false };
 
     // Dedupe content-script hotkey + chrome.commands in the same frame.
@@ -91,6 +88,7 @@
   root.PvhWorkflowBridge = {
     WORKFLOWS,
     resolveHotkey,
+    setHotkeyOverrides,
     canRun,
     run
   };

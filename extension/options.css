@@ -941,7 +941,9 @@ select {
   border: 2px solid var(--header-deep);
   border-radius: var(--radius);
   padding: 0;
-  width: min(440px, calc(100vw - 32px));
+  width: min(520px, calc(100vw - 32px));
+  max-height: min(90vh, 720px);
+  overflow: auto;
   background: var(--panel);
   color: var(--ink);
   box-shadow: var(--shadow-frame);
@@ -1006,8 +1008,58 @@ select {
 .settings-form > label,
 .settings-form > #dt-predefined-wrap,
 .settings-form > .settings-meta,
+.settings-form > .settings-hotkeys,
 .settings-form > p {
   margin-top: 12px;
+}
+
+.settings-hotkeys {
+  display: grid;
+  gap: 10px;
+  padding: 12px 16px 4px;
+  border-top: 1px solid var(--line);
+}
+
+.settings-hotkeys h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.workflow-hotkey-list {
+  display: grid;
+  gap: 8px;
+}
+
+.workflow-hotkey-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.workflow-hotkey-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.workflow-hotkey-combo {
+  font-size: 11px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #f3e8ee;
+  color: var(--brand);
+  border: 1px solid #d4b8c3;
+  min-width: 7.5rem;
+  text-align: center;
+}
+
+.workflow-hotkey-combo.is-recording {
+  background: #fff7ed;
+  color: #9a3412;
+  border-color: #fdba74;
 }
 
 .settings-form label {

@@ -260,6 +260,27 @@
           Trigger character
           <input id="set-trigger" type="text" maxlength="3" value="/" />
         </label>
+
+        <section class="settings-hotkeys" aria-label="Workflow hotkeys">
+          <h3>Workflow hotkeys (Imprivata / LOA)</h3>
+          <p class="field-hint">
+            These are page hotkeys (like the old AHK scripts). Click
+            <strong>Change</strong>, then press the new combo (must include Ctrl
+            or Alt). They run when the matching page/iframe is open.
+          </p>
+          <div id="workflow-hotkey-list" class="workflow-hotkey-list"></div>
+          <p class="field-hint">
+            Optional global shortcuts (address-bar focus):
+            <button type="button" class="linkish" id="open-chrome-shortcuts">
+              chrome://extensions/shortcuts
+            </button>
+            — Chrome blocks suggesting Ctrl+Alt there; Ctrl+Shift works.
+          </p>
+          <button type="button" class="btn-cancel" id="reset-workflow-hotkeys">
+            Reset workflow hotkeys to defaults
+          </button>
+        </section>
+
         <div class="settings-meta">
           <div>Author: Henry Guan</div>
           <div>Version <span id="ext-version">—</span></div>
@@ -276,6 +297,7 @@
 
     <script src="lib/form-fields.js"></script>
     <script src="lib/expand.js"></script>
+    <script src="lib/workflow-hotkeys.js"></script>
     <script type="module" src="options.js"></script>
   </body>
 </html>

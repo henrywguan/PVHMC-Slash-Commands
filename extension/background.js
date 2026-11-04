@@ -8,6 +8,7 @@ import { seedIfEmpty } from "./lib/storage.js";
 const CONTENT_JS = [
   "lib/form-fields.js",
   "lib/expand.js",
+  "lib/workflow-hotkeys.js",
   "content/form-modal.js",
   "content/workflow-ui.js",
   "content/workflow-runner.js",
@@ -374,6 +375,25 @@ if (chrome.commands?.onCommand) {
 }
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (msg?.type === "pvh-run-workflow") {
+    const tabId = sender?.tab?.id;
+    const workflowId = msg.workflowId;
+    (async () => {
+      try {
+        const id = tabId ?? (await activeTabId());
+        const result = await runWorkflowInTab(id, workflowId);
+        sendResponse(result || { handled: false });
+      } catch (err) {
+        sendResponse({
+          handled: false,
+          ok: false,
+          error: err?.message || String(err)
+        });
+      }
+    })();
+    return true;
+  }
+
   if (msg?.type === "pvh-ensure-ocr") {
     ensureOcrInjected(sender?.tab?.id)
       .then(() => {

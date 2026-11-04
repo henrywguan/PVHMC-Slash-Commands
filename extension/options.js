@@ -9,6 +9,7 @@ import {
 
 const FF = globalThis.PvhSlashFormFields;
 const Expand = globalThis.PvhSlashExpand;
+const Hotkeys = globalThis.PvhWorkflowHotkeys;
 
 const listEl = document.getElementById("shortcut-list");
 const countEl = document.getElementById("list-count");
@@ -18,12 +19,16 @@ const editorPanel = document.getElementById("editor-panel");
 const settingsDialog = document.getElementById("settings-dialog");
 const datetimeDialog = document.getElementById("datetime-dialog");
 const testInput = document.getElementById("test-input");
+const hotkeyListEl = document.getElementById("workflow-hotkey-list");
 const bodyEl = () => document.getElementById("cmd-body");
 
 let commands = [];
 let selectedId = null;
 let settings = { trigger: "/", enabled: true };
 let selectedDateFormat = "MM/dd/yyyy";
+/** @type {Record<string, {ctrl:boolean,alt:boolean,shift:boolean,key:string}>} */
+let draftHotkeys = {};
+let recordingHotkeyId = null;
 
 function uuid() {
   return crypto.randomUUID
@@ -236,10 +241,81 @@ document.getElementById("import-file").addEventListener("change", async (e) => {
   }
 });
 
+function cloneHotkeyMap(saved) {
+  const merged = Hotkeys.mergeBindings(saved);
+  const map = {};
+  merged.forEach((row) => {
+    map[row.id] = {
+      ctrl: !!row.ctrl,
+      alt: !!row.alt,
+      shift: !!row.shift,
+      key: row.key
+    };
+  });
+  return map;
+}
+
+function renderWorkflowHotkeys() {
+  if (!hotkeyListEl || !Hotkeys) return;
+  const rows = Hotkeys.mergeBindings(draftHotkeys);
+  hotkeyListEl.innerHTML = rows
+    .map((row) => {
+      const recording = recordingHotkeyId === row.id;
+      const combo = Hotkeys.formatBinding(row);
+      return `<div class="workflow-hotkey-row" data-id="${escape(row.id)}">
+        <div class="workflow-hotkey-label">${escape(row.label)}</div>
+        <code class="workflow-hotkey-combo${recording ? " is-recording" : ""}">${
+          recording ? "Press new combo…" : escape(combo)
+        }</code>
+        <button type="button" class="btn-cancel workflow-hotkey-change" data-id="${escape(
+          row.id
+        )}">${recording ? "Listening…" : "Change"}</button>
+      </div>`;
+    })
+    .join("");
+}
+
+function stopHotkeyRecording() {
+  recordingHotkeyId = null;
+  renderWorkflowHotkeys();
+}
+
+function onHotkeyCapture(e) {
+  if (!recordingHotkeyId) return;
+  if (e.key === "Escape") {
+    e.preventDefault();
+    e.stopPropagation();
+    stopHotkeyRecording();
+    return;
+  }
+  if (!e.ctrlKey && !e.altKey) return;
+  const codeKey =
+    typeof e.code === "string" && e.code.startsWith("Key")
+      ? e.code.slice(3).toLowerCase()
+      : "";
+  const key = codeKey || String(e.key || "").toLowerCase().slice(0, 1);
+  if (!key || key.length !== 1 || key === "control" || key === "alt" || key === "shift") {
+    return;
+  }
+  e.preventDefault();
+  e.stopPropagation();
+  draftHotkeys[recordingHotkeyId] = {
+    ctrl: !!e.ctrlKey,
+    alt: !!e.altKey,
+    shift: !!e.shiftKey,
+    key
+  };
+  recordingHotkeyId = null;
+  renderWorkflowHotkeys();
+}
+
 document.getElementById("open-settings").addEventListener("click", async () => {
   const s = await getSettings();
   document.getElementById("set-enabled").checked = s.enabled !== false;
   document.getElementById("set-trigger").value = s.trigger || "/";
+  draftHotkeys = cloneHotkeyMap(s.workflowHotkeys);
+  recordingHotkeyId = null;
+  renderWorkflowHotkeys();
   settingsDialog.showModal();
 });
 
@@ -250,10 +326,32 @@ document.getElementById("settings-form").addEventListener("submit", async (e) =>
   const trigger = (document.getElementById("set-trigger").value || "/").slice(0, 3);
   settings = await saveSettings({
     enabled: document.getElementById("set-enabled").checked,
-    trigger
+    trigger,
+    workflowHotkeys: draftHotkeys
   });
+  recordingHotkeyId = null;
   settingsDialog.close();
 });
+
+hotkeyListEl?.addEventListener("click", (e) => {
+  const btn = e.target.closest?.(".workflow-hotkey-change");
+  if (!btn) return;
+  recordingHotkeyId = btn.getAttribute("data-id");
+  renderWorkflowHotkeys();
+});
+
+document.getElementById("reset-workflow-hotkeys")?.addEventListener("click", () => {
+  draftHotkeys = cloneHotkeyMap(null);
+  recordingHotkeyId = null;
+  renderWorkflowHotkeys();
+});
+
+document.getElementById("open-chrome-shortcuts")?.addEventListener("click", () => {
+  // chrome:// URLs cannot be opened via <a>; use tabs API.
+  chrome.tabs.create({ url: "chrome://extensions/shortcuts" });
+});
+
+document.addEventListener("keydown", onHotkeyCapture, true);
 
 function insertAtCursor(textarea, text) {
   Expand.insertAtCaret(textarea, text, 0);
