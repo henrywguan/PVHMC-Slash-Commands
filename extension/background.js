@@ -46,9 +46,15 @@ const OCR_FILES = [
 ];
 
 const OFFSCREEN_URL = "ocr/offscreen.html";
+const OCR_READY_TIMEOUT_MS = 10000;
+const OCR_ACK_TIMEOUT_MS = 8000;
+const OCR_JOB_TIMEOUT_MS = 90000;
 
 let intakeTemplatePromise = null;
 let offscreenCreating = null;
+/** True after the offscreen page has loaded and registered its port listener. */
+let offscreenReady = false;
+let offscreenReadyWaiters = [];
 
 async function loadSampleCommands() {
   const url = chrome.runtime.getURL("data/sample-commands.json");
@@ -88,12 +94,111 @@ async function hasOffscreenDocument() {
   return false;
 }
 
+function markOffscreenReady() {
+  offscreenReady = true;
+  const waiters = offscreenReadyWaiters;
+  offscreenReadyWaiters = [];
+  waiters.forEach((fn) => {
+    try {
+      fn();
+    } catch {
+      /* ignore */
+    }
+  });
+}
+
+function waitOffscreenReady(timeoutMs = OCR_READY_TIMEOUT_MS) {
+  if (offscreenReady) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      offscreenReadyWaiters = offscreenReadyWaiters.filter((fn) => fn !== onReady);
+      reject(
+        new Error(
+          "OCR engine failed to start. Reload the extension (chrome://extensions) and try again."
+        )
+      );
+    }, timeoutMs);
+    const onReady = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    offscreenReadyWaiters.push(onReady);
+  });
+}
+
+async function closeOffscreen() {
+  offscreenReady = false;
+  try {
+    if (await hasOffscreenDocument()) {
+      await chrome.offscreen.closeDocument();
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
+/**
+ * Ask a live offscreen document to confirm its listener is up.
+ * Used after SW restart when the document may still exist but ready was lost.
+ */
+function pingOffscreen() {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    let timer = null;
+    const port = chrome.runtime.connect({ name: "pvh-ocr" });
+    const id = `ping-${Date.now()}`;
+
+    const finish = (fn, value) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      try {
+        port.disconnect();
+      } catch {
+        /* ignore */
+      }
+      fn(value);
+    };
+
+    timer = setTimeout(() => {
+      finish(reject, new Error("OCR offscreen did not respond to ping."));
+    }, 2500);
+
+    port.onMessage.addListener((msg) => {
+      if (msg?.type === "pong" && msg.id === id) finish(resolve);
+    });
+    port.onDisconnect.addListener(() => {
+      if (settled) return;
+      finish(reject, new Error(chrome.runtime.lastError?.message || "OCR ping failed."));
+    });
+    try {
+      port.postMessage({ type: "ping", id });
+    } catch (err) {
+      finish(reject, err instanceof Error ? err : new Error(String(err)));
+    }
+  });
+}
+
 async function ensureOffscreen() {
-  if (await hasOffscreenDocument()) return;
+  if (await hasOffscreenDocument()) {
+    if (offscreenReady) return;
+    try {
+      await pingOffscreen();
+      markOffscreenReady();
+      return;
+    } catch {
+      // Stale / half-loaded document — recreate.
+      await closeOffscreen();
+    }
+  }
+
   if (offscreenCreating) {
     await offscreenCreating;
+    if (!offscreenReady) await waitOffscreenReady();
     return;
   }
+
+  offscreenReady = false;
   offscreenCreating = (async () => {
     try {
       await chrome.offscreen.createDocument({
@@ -110,28 +215,23 @@ async function ensureOffscreen() {
     }
   })();
   await offscreenCreating;
+  await waitOffscreenReady();
 }
 
-function recognizeOverPort({ dataUrl, imageKey }) {
+function recognizeOverPort({ imageKey }) {
   return new Promise((resolve, reject) => {
     let settled = false;
+    let gotAck = false;
+    let ackTimer = null;
+    let jobTimer = null;
     const port = chrome.runtime.connect({ name: "pvh-ocr" });
     const id = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-    const timer = setTimeout(() => {
-      if (settled) return;
-      settled = true;
-      try {
-        port.disconnect();
-      } catch {
-        /* ignore */
-      }
-      reject(new Error("OCR timed out. Try a smaller snip."));
-    }, 120000);
 
     const finish = (fn, value) => {
       if (settled) return;
       settled = true;
-      clearTimeout(timer);
+      if (ackTimer) clearTimeout(ackTimer);
+      if (jobTimer) clearTimeout(jobTimer);
       try {
         port.disconnect();
       } catch {
@@ -140,10 +240,29 @@ function recognizeOverPort({ dataUrl, imageKey }) {
       fn(value);
     };
 
+    ackTimer = setTimeout(() => {
+      if (settled || gotAck) return;
+      finish(
+        reject,
+        new Error("OCR engine did not accept the job. Reload the extension and try again.")
+      );
+    }, OCR_ACK_TIMEOUT_MS);
+    jobTimer = setTimeout(() => {
+      if (settled) return;
+      finish(reject, new Error("OCR timed out. Try a smaller snip."));
+    }, OCR_JOB_TIMEOUT_MS);
+
     port.onMessage.addListener((msg) => {
       if (msg?.id !== id) return;
-      if (msg.ok) finish(resolve, msg.result);
-      else finish(reject, new Error(msg.error || "OCR failed."));
+      if (msg.type === "ack") {
+        gotAck = true;
+        clearTimeout(ackTimer);
+        return;
+      }
+      if (msg.type === "result" || msg.ok === true || msg.ok === false) {
+        if (msg.ok) finish(resolve, msg.result);
+        else finish(reject, new Error(msg.error || "OCR failed."));
+      }
     });
 
     port.onDisconnect.addListener(() => {
@@ -156,27 +275,69 @@ function recognizeOverPort({ dataUrl, imageKey }) {
     });
 
     try {
-      port.postMessage({ type: "recognize", id, dataUrl, imageKey });
+      // Pass only the session key — large dataUrls over the port hang or drop.
+      port.postMessage({ type: "recognize", id, imageKey });
     } catch (err) {
       finish(reject, err instanceof Error ? err : new Error(String(err)));
     }
   });
 }
 
+function isTransientOcrStartError(err) {
+  const msg = err?.message || String(err || "");
+  return /did not accept|disconnected unexpectedly|ping failed|failed to start|Receiving end does not exist|Could not establish/i.test(
+    msg
+  );
+}
+
+async function parkOcrImage(dataUrl, existingKey) {
+  if (existingKey && !dataUrl) return existingKey;
+  if (!dataUrl) {
+    throw new Error("OCR image missing — try the snip again.");
+  }
+  const imageKey =
+    existingKey ||
+    `ocr-img-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  await chrome.storage.session.set({ [imageKey]: dataUrl });
+  return imageKey;
+}
+
 async function runOffscreenRecognize({ dataUrl, imageKey }) {
   if (!dataUrl && !imageKey) {
     throw new Error("OCR image missing — try the snip again.");
   }
-  await ensureOffscreen();
+
+  // Always hand the image via session storage so the port stays small.
+  const key = await parkOcrImage(dataUrl, imageKey);
   let lastErr;
-  // Retry while the offscreen document finishes loading its scripts.
-  for (let attempt = 0; attempt < 6; attempt++) {
+
+  for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      return await recognizeOverPort({ dataUrl, imageKey });
+      await ensureOffscreen();
+      return await recognizeOverPort({ imageKey: key });
     } catch (err) {
       lastErr = err;
-      await new Promise((r) => setTimeout(r, 75 * (attempt + 1)));
+      // Image may still be in session (offscreen removes it after read).
+      const stillThere = await chrome.storage.session.get(key);
+      if (!stillThere[key] && dataUrl) {
+        await chrome.storage.session.set({ [key]: dataUrl });
+      }
+      if (!isTransientOcrStartError(err) && attempt === 0) {
+        // One recovery: tear down a stuck offscreen host, then retry once.
+        await closeOffscreen();
+        await new Promise((r) => setTimeout(r, 150));
+        continue;
+      }
+      if (!isTransientOcrStartError(err)) break;
+      await closeOffscreen();
+      await new Promise((r) => setTimeout(r, 100 * (attempt + 1)));
     }
+  }
+
+  try {
+    await chrome.storage.session.remove(key);
+  } catch {
+    /* ignore */
   }
   throw lastErr || new Error("OCR worker failed to start.");
 }
@@ -375,6 +536,12 @@ if (chrome.commands?.onCommand) {
 }
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (msg?.type === "pvh-ocr-offscreen-ready") {
+    markOffscreenReady();
+    sendResponse({ ok: true });
+    return false;
+  }
+
   if (msg?.type === "pvh-run-workflow") {
     const tabId = sender?.tab?.id;
     const workflowId = msg.workflowId;
