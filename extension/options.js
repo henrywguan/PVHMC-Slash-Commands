@@ -288,15 +288,11 @@ function onHotkeyCapture(e) {
     stopHotkeyRecording();
     return;
   }
+  // Wait for Ctrl/Alt + a real letter — ignore modifier-only keydowns.
   if (!e.ctrlKey && !e.altKey) return;
-  const codeKey =
-    typeof e.code === "string" && e.code.startsWith("Key")
-      ? e.code.slice(3).toLowerCase()
-      : "";
-  const key = codeKey || String(e.key || "").toLowerCase().slice(0, 1);
-  if (!key || key.length !== 1 || key === "control" || key === "alt" || key === "shift") {
-    return;
-  }
+  const key = Hotkeys?.keyFromEvent?.(e) || "";
+  if (!key) return;
+
   e.preventDefault();
   e.stopPropagation();
   draftHotkeys[recordingHotkeyId] = {
