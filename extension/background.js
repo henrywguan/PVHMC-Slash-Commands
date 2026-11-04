@@ -227,15 +227,26 @@ function recognizeOverPort({ imageKey }) {
     const port = chrome.runtime.connect({ name: "pvh-ocr" });
     const id = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 
-    const finish = (fn, value) => {
+    const finish = (fn, value, { killHost = false } = {}) => {
       if (settled) return;
       settled = true;
       if (ackTimer) clearTimeout(ackTimer);
       if (jobTimer) clearTimeout(jobTimer);
       try {
+        // Ask offscreen to terminate Tesseract before we drop the port.
+        port.postMessage({ type: "abort", id });
+      } catch {
+        /* ignore */
+      }
+      try {
         port.disconnect();
       } catch {
         /* ignore */
+      }
+      if (killHost) {
+        // Nuclear option: closing the offscreen doc kills hung wasm Workers
+        // that otherwise freeze other Chrome tabs (Page Unresponsive).
+        void closeOffscreen();
       }
       fn(value);
     };
@@ -244,12 +255,15 @@ function recognizeOverPort({ imageKey }) {
       if (settled || gotAck) return;
       finish(
         reject,
-        new Error("OCR engine did not accept the job. Reload the extension and try again.")
+        new Error("OCR engine did not accept the job. Reload the extension and try again."),
+        { killHost: true }
       );
     }, OCR_ACK_TIMEOUT_MS);
     jobTimer = setTimeout(() => {
       if (settled) return;
-      finish(reject, new Error("OCR timed out. Try a smaller snip."));
+      finish(reject, new Error("OCR timed out. Try a smaller snip."), {
+        killHost: true
+      });
     }, OCR_JOB_TIMEOUT_MS);
 
     port.onMessage.addListener((msg) => {
