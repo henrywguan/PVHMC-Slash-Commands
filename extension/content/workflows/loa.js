@@ -9,45 +9,149 @@
 
   let running = false;
 
-  function findField(ids, labels) {
+  function findBySuffixes(suffixes) {
     const r = R();
-    return r.findByIds(ids) || r.findByLabel(labels);
+    for (const suffix of suffixes || []) {
+      const el = r.findByIdSuffix?.(suffix);
+      if (el) return el;
+    }
+    return null;
+  }
+
+  function findField(ids, labels, suffixes, opts = {}) {
+    const r = R();
+    return (
+      r.findByIds(ids) ||
+      findBySuffixes(suffixes) ||
+      r.findByLabel(labels) ||
+      r.findByLabelDeep?.(labels, document, opts) ||
+      null
+    );
+  }
+
+  /** Description often stores Emp# / Associate / date — use as last-resort locator. */
+  function findDescriptionByContent() {
+    const r = R();
+    const nodes = r.queryAll(
+      "textarea, input[type='text'], [contenteditable='true']"
+    );
+    let best = null;
+    let bestLen = 0;
+    for (const el of nodes) {
+      const v = r.readValue(el);
+      if (!v || v.length < 20) continue;
+      if (!/Emp#\s*\d+/i.test(v)) continue;
+      if (!/Associate/i.test(v)) continue;
+      if (!/\d{2}\/\d{2}\/\d{4}/.test(v)) continue;
+      if (v.length > bestLen) {
+        best = el;
+        bestLen = v.length;
+      }
+    }
+    return best;
+  }
+
+  function findShortDescriptionByContent(descriptionEl) {
+    const r = R();
+    const nodes = r.queryAll(
+      "textarea, input[type='text'], [contenteditable='true']"
+    );
+    for (const el of nodes) {
+      if (el === descriptionEl) continue;
+      const v = r.readValue(el);
+      if (!v || v.length > 240) continue;
+      if (!/Emp#\d+/i.test(v)) continue;
+      if (!detectLoaAction(v)) continue;
+      return el;
+    }
+    return null;
   }
 
   function getDescriptionField() {
     const s = Sel();
-    return findField(s.descriptionIds, s.descriptionLabels);
+    return (
+      findField(s.descriptionIds, s.descriptionLabels, s.descriptionIdSuffixes, {
+        preferTextarea: true
+      }) || findDescriptionByContent()
+    );
   }
 
   function getShortDescriptionField() {
     const s = Sel();
-    return findField(s.shortDescriptionIds, s.shortDescriptionLabels);
+    const desc = getDescriptionField();
+    return (
+      findField(
+        s.shortDescriptionIds,
+        s.shortDescriptionLabels,
+        s.shortDescriptionIdSuffixes,
+        { preferTextarea: true }
+      ) || findShortDescriptionByContent(desc)
+    );
   }
 
   function getBestContactField() {
     const s = Sel();
-    return findField(s.bestContactIds, s.bestContactLabels);
+    return findField(
+      s.bestContactIds,
+      s.bestContactLabels,
+      s.bestContactIdSuffixes
+    );
   }
 
   function getRequestDefinitionField() {
     const s = Sel();
-    return findField(s.requestDefinitionIds, s.requestDefinitionLabels);
+    return findField(
+      s.requestDefinitionIds,
+      s.requestDefinitionLabels,
+      s.requestDefinitionIdSuffixes
+    );
   }
 
   function getStatusField() {
     const s = Sel();
     const r = R();
-    return r.findById(s.statusId) || r.findByLabel(["Status"]);
+    return (
+      r.findById(s.statusId) ||
+      r.findByLabel(["Status"]) ||
+      r.findByLabelDeep?.(["Status"])
+    );
   }
 
   function getUrgencyField() {
     const s = Sel();
     const r = R();
-    return r.findById(s.urgencyId) || r.findByLabel(["Urgency"]);
+    return (
+      r.findById(s.urgencyId) ||
+      r.findByLabel(["Urgency"]) ||
+      r.findByLabelDeep?.(["Urgency"])
+    );
   }
 
   function canRunHere() {
     return !!(getDescriptionField() && getShortDescriptionField());
+  }
+
+  /** Frame score for SW picking — stronger when both LOA fields resolve. */
+  function score() {
+    const desc = getDescriptionField();
+    const short = getShortDescriptionField();
+    if (desc && short) return 90;
+    let n = 0;
+    if (desc || short) n += 25;
+    const href = String(location.href || "").toLowerCase();
+    if (/salesforce|force\.com|remedyforce|visual\.force|pvhmc/.test(href)) {
+      n += 10;
+    }
+    try {
+      const sample = String(document.body?.innerText || "").slice(0, 5000);
+      if (/Emp#\s*\d+/i.test(sample) && /Associate/i.test(sample)) n += 20;
+      if (/short description|request definition|best contact/i.test(sample)) {
+        n += 10;
+      }
+    } catch {
+      /* ignore */
+    }
+    return n;
   }
 
   function detectLoaAction(text) {
@@ -266,6 +370,7 @@
 
   root.PvhLoaWorkflows = {
     canRunHere,
+    score,
     validateOnly: () => processLOATicket(true),
     process: () => processLOATicket(false)
   };

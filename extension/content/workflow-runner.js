@@ -88,6 +88,14 @@
     return "";
   }
 
+  /** Exact / prefix label match — never "Short Description" for want "Description". */
+  function labelMatches(text, wanted) {
+    const t = normalizeText(text).toLowerCase().replace(/:$/, "");
+    return wanted.some(
+      (w) => t === w || t.startsWith(w + " ") || t.startsWith(w + "\n")
+    );
+  }
+
   function findByLabel(labels, root = document) {
     const wanted = (labels || []).map((l) => normalizeText(l).toLowerCase());
     if (!wanted.length) return null;
@@ -98,16 +106,15 @@
     ).filter(visible);
 
     for (const el of candidates) {
-      const label = labelForControl(el).toLowerCase();
-      const name = accessibleName(el).toLowerCase();
-      if (wanted.some((w) => label === w || label.includes(w) || name === w)) {
+      const label = labelForControl(el);
+      const name = accessibleName(el);
+      if (labelMatches(label, wanted) || labelMatches(name, wanted)) {
         return el;
       }
     }
 
     for (const labelEl of queryAll("label", root)) {
-      const text = normalizeText(labelEl.textContent).toLowerCase();
-      if (!wanted.some((w) => text === w || text.includes(w))) continue;
+      if (!labelMatches(labelEl.textContent, wanted)) continue;
       if (labelEl.control && visible(labelEl.control)) return labelEl.control;
       const nested = labelEl.querySelector(
         "input, textarea, select, [contenteditable='true']"
@@ -115,6 +122,109 @@
       if (nested && visible(nested)) return nested;
     }
     return null;
+  }
+
+  /**
+   * Salesforce / Remedyforce-friendly label lookup.
+   * Includes hidden textareas (classic Visualforce rich-text backing fields)
+   * and td.labelCol / .slds-form-element layouts.
+   *
+   * @param {string[]} labels
+   * @param {ParentNode} [root]
+   * @param {{ preferTextarea?: boolean }} [opts]
+   */
+  function findByLabelDeep(labels, root = document, opts = {}) {
+    const wanted = (labels || []).map((l) => normalizeText(l).toLowerCase());
+    if (!wanted.length) return null;
+
+    /** @type {{ el: Element, score: number }[]} */
+    const hits = [];
+    const push = (el, score) => {
+      if (!el || el.nodeType !== 1) return;
+      hits.push({ el, score });
+    };
+
+    const visibleHit = findByLabel(labels, root);
+    if (visibleHit) push(visibleHit, 50);
+
+    // Classic Visualforce: labelCol + dataCol on the same row.
+    for (const td of queryAll(
+      "td.labelCol, th.labelCol, .labelCol, td.label, .pbLabel, .labelCol span",
+      root
+    )) {
+      if (!labelMatches(td.textContent, wanted)) continue;
+      const row = td.closest("tr") || td.parentElement;
+      const data =
+        row?.querySelector?.(
+          "td.dataCol, .dataCol, td.dataCol textarea, td.dataCol input"
+        ) || null;
+      const field =
+        (data?.matches?.("textarea, input, select")
+          ? data
+          : data?.querySelector?.(
+              "textarea, input, select, [contenteditable='true']"
+            )) || null;
+      if (field) push(field, visible(field) ? 70 : 60);
+    }
+
+    // SLDS / Lightning form elements.
+    for (const wrap of queryAll(
+      ".slds-form-element, .slds-form-element__row, .form-element, .slds-page-header__detail-block",
+      root
+    )) {
+      const lab = wrap.querySelector(
+        "label, .slds-form-element__label, legend, .slds-form-element__legend"
+      );
+      if (!lab || !labelMatches(lab.textContent, wanted)) continue;
+      const field = wrap.querySelector(
+        "textarea, input, select, [contenteditable='true'], [role='textbox']"
+      );
+      if (field) push(field, visible(field) ? 65 : 55);
+    }
+
+    // Any <label for> / wrapping label — allow hidden controls.
+    for (const labelEl of queryAll("label", root)) {
+      if (!labelMatches(labelEl.textContent, wanted)) continue;
+      const control =
+        labelEl.control ||
+        (labelEl.htmlFor ? findById(labelEl.htmlFor, root) : null) ||
+        labelEl.querySelector("textarea, input, select, [contenteditable='true']");
+      if (control) push(control, visible(control) ? 58 : 48);
+    }
+
+    if (!hits.length) return null;
+
+    // De-dupe, prefer textarea + visible when requested.
+    const byEl = new Map();
+    for (const hit of hits) {
+      const prev = byEl.get(hit.el) || 0;
+      let score = Math.max(prev, hit.score);
+      if (opts.preferTextarea && hit.el.tagName === "TEXTAREA") score += 15;
+      if (visible(hit.el)) score += 5;
+      byEl.set(hit.el, score);
+    }
+    return [...byEl.entries()].sort((a, b) => b[1] - a[1])[0][0];
+  }
+
+  function findByIdSuffix(suffix, root = document) {
+    if (!suffix) return null;
+    const safe = String(suffix).replace(/"/g, '\\"');
+    try {
+      const nodes = Array.from(
+        (root.querySelectorAll?.(`[id$="${safe}"]`) || [])
+      );
+      if (!nodes.length) return null;
+      if (nodes.length === 1) return nodes[0];
+      // Prefer visible or textarea when multiple Visualforce clones exist.
+      return (
+        nodes.find((n) => visible(n) && n.tagName === "TEXTAREA") ||
+        nodes.find((n) => n.tagName === "TEXTAREA") ||
+        nodes.find((n) => visible(n)) ||
+        nodes[0]
+      );
+    } catch {
+      return null;
+    }
   }
 
   function findButtonByName(names, root = document) {
@@ -466,8 +576,10 @@
     queryAll,
     findById,
     findByIds,
+    findByIdSuffix,
     findBySelectors,
     findByLabel,
+    findByLabelDeep,
     findButtonByName,
     setNativeValue,
     click,

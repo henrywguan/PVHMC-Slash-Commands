@@ -56,6 +56,11 @@
       requestDefinitionIds: [
         "thpage:theForm:thePAgeBlock:j_id89:1:pageSectionId:j_id91:4:pageSectionItemId:inputField"
       ],
+      /** Survive j_id renumbering when the relative section index stays put. */
+      descriptionIdSuffixes: [":10:pageSectionItemId:inputField"],
+      shortDescriptionIdSuffixes: [":6:pageSectionItemId:inputField"],
+      bestContactIdSuffixes: [":1:pageSectionItemId:inputField"],
+      requestDefinitionIdSuffixes: [":4:pageSectionItemId:inputField"],
       statusId: "statusSelectId",
       urgencyId: "urgencySelectId",
       genericLookupId: "a3H4x000001Qy4hEAC",

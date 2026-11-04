@@ -46,6 +46,8 @@
       return Number(root.PvhImprivataWorkflows?.score?.() || 0);
     }
     if (String(workflowId).startsWith("loa")) {
+      const scored = Number(root.PvhLoaWorkflows?.score?.() || 0);
+      if (scored) return scored;
       return root.PvhLoaWorkflows?.canRunHere?.() ? 50 : 0;
     }
     return 0;
