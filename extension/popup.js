@@ -46,6 +46,11 @@ async function openOcrStandalone(payload = {}) {
   if (payload.imageSource) {
     imageKey = `ocr-img-${Date.now()}-${Math.random().toString(16).slice(2)}`;
     try {
+      if (!chrome.storage?.session) {
+        throw new Error(
+          "Clipboard handoff unavailable. Reload the extension, then try again."
+        );
+      }
       await chrome.storage.session.set({ [imageKey]: payload.imageSource });
     } catch (err) {
       const raw = err?.message || String(err);

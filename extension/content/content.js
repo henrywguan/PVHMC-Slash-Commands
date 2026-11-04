@@ -567,9 +567,14 @@
       try {
         let imageSource = msg.imageSource || null;
         if (imageKey) {
+          if (!chrome.storage?.session) {
+            throw new Error(
+              "Clipboard handoff unavailable in this tab. Use From clipboard in the OCR panel, or reload the extension."
+            );
+          }
           const bag = await chrome.storage.session.get(imageKey);
           imageSource = bag[imageKey] || null;
-          await chrome.storage.session.remove(imageKey);
+          await chrome.storage.session.remove(imageKey).catch(() => {});
           imageKey = null;
           if (!imageSource) {
             throw new Error(

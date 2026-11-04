@@ -243,9 +243,16 @@
     const key = params.get("key");
     if (!key) return;
     try {
+      if (!chrome.storage?.session) {
+        setStatus(
+          "Could not load the parked screenshot. Use From clipboard or upload again."
+        );
+        history.replaceState({}, "", location.pathname);
+        return;
+      }
       const bag = await chrome.storage.session.get(key);
       const dataUrl = bag[key];
-      await chrome.storage.session.remove(key);
+      await chrome.storage.session.remove(key).catch(() => {});
       // Drop the key from the URL so refresh doesn't re-read an empty slot.
       history.replaceState({}, "", location.pathname);
       if (!dataUrl) {
