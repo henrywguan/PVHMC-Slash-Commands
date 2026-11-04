@@ -118,7 +118,7 @@ If a field is not visible in the image, it is marked **Missing**.
 
 ## Service-desk workflow hotkeys
 
-Chrome-only ports of the old AHK + UIAutomation scripts. They click and fill **page DOM** (not Windows UI). Hotkeys only fire when the matching UI is present in the tab.
+Chrome-only ports of the old AHK + UIAutomation scripts. They click and fill **page DOM** (not Windows UI). On PVHMC Imprivata (`pvhvpwidgapp.pvhmc.org`) the hotkeys are always eligible; you should see a short “starting workflow…” toast, then the search prompt (or a clear error).
 
 ### Imprivata Identity Governance
 
@@ -128,7 +128,7 @@ Chrome-only ports of the old AHK + UIAutomation scripts. They click and fill **p
 | Ctrl+Alt+I | `/isuspend` | Search → Suspend |
 | Ctrl+Alt+A | `/iactivate` | Search → Activate |
 
-Prompts ask Full Name vs Employee ID, then run the same search + action flow as the AHK script.
+Prompts ask Full Name vs Employee ID, then run the same search + action flow as the AHK script. After updating the extension, **reload the IG tab** so content scripts refresh.
 
 ### Remedyforce LOA ticket
 
