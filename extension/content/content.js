@@ -276,7 +276,7 @@
     }
   }
 
-  async function runWorkflow(workflowId, { fromSlash = false } = {}) {
+  async function runWorkflow(workflowId) {
     const Bridge = globalThis.PvhWorkflowBridge;
     if (!Bridge?.run) {
       return { handled: false, error: "Workflow bridge not loaded." };
@@ -313,12 +313,11 @@
         if (!el || !match) return;
         Expand.insertAtCaret(el, "", match.replaceLength);
       }
-      const result = await runWorkflow(cmd.builtin, { fromSlash: requireTrigger });
+      const result = await runWorkflow(cmd.builtin);
       if (requireTrigger && result && result.handled === false) {
         const tip =
-          cmd.builtin.startsWith("imprivata")
-            ? "Open the Imprivata Identity Governance page first."
-            : "Open a Remedyforce LOA ticket with Description + Short Description visible.";
+          globalThis.PvhWorkflowHotkeys?.tipFor?.(cmd.builtin) ||
+          "Workflow not available on this page.";
         globalThis.PvhWorkflowUi?.toast?.(tip, "error");
       }
       return;
@@ -435,29 +434,10 @@
     renderMenu(caretRect(el));
   }
 
-  function resolveWorkflowHotkey(e) {
-    const Bridge = globalThis.PvhWorkflowBridge;
-    const fromBridge = Bridge?.resolveHotkey?.(e);
-    if (fromBridge) return fromBridge;
-
-    // Fallback if helpers failed to load — still catch AHK-style Ctrl+Alt combos.
-    if (!e.ctrlKey || !e.altKey || e.metaKey) return null;
-    const code =
-      globalThis.PvhWorkflowHotkeys?.keyFromEvent?.(e) ||
-      (typeof e.code === "string" && /^Key[A-Z]$/.test(e.code)
-        ? e.code.slice(3).toLowerCase()
-        : "");
-    if (code === "l" && !e.shiftKey) return "imprivata-locate";
-    if (code === "i" && !e.shiftKey) return "imprivata-suspend";
-    if (code === "a" && !e.shiftKey) return "imprivata-activate";
-    if (code === "t") return e.shiftKey ? "loa-validate" : "loa-process";
-    return null;
-  }
-
   function onKeyDown(e) {
-    // Workflow hotkeys (Ctrl+Alt+…) — always route via the service worker so the
-    // Imprivata/LOA iframe that owns the UI can run even if focus is on the shell.
-    const workflowId = resolveWorkflowHotkey(e);
+    // Workflow hotkeys — route via the service worker so the Imprivata/LOA
+    // iframe that owns the UI can run even if focus is on the shell.
+    const workflowId = globalThis.PvhWorkflowBridge?.resolveHotkey?.(e);
     if (workflowId) {
       const t = e.target;
       if (
@@ -471,13 +451,6 @@
       }
       e.preventDefault();
       e.stopPropagation();
-
-      // Immediate local feedback so the keypress is never silent.
-      globalThis.PvhWorkflowUi?.toast?.(
-        "PVHMC: starting workflow…",
-        "info",
-        1800
-      );
 
       if (!chrome?.runtime?.id) {
         globalThis.PvhWorkflowUi?.toast?.(
@@ -497,7 +470,7 @@
             );
             return;
           }
-          // Service worker already toasts on the top frame when nothing handled.
+          // Service worker toasts on the top frame when nothing handled.
           if (res?.toasted) return;
           if (!res?.handled) {
             const tip =

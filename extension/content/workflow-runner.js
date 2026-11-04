@@ -232,13 +232,6 @@
     throw new Error("Timed out waiting for page element.");
   }
 
-  async function waitForSelector(selector, timeout = 5000, root = document) {
-    return waitFor(() => {
-      const el = queryAll(selector, root).find(visible);
-      return el || null;
-    }, timeout);
-  }
-
   async function dismissOkDialogs(names, count = 3, root = document) {
     const labels = names || ["OK", "Ok", "Confirm", "Yes"];
     for (let i = 0; i < count; i++) {
@@ -297,7 +290,8 @@
     click(currentControl);
     await sleep(300);
 
-    const optionSelectors = [
+    // Prefer semantic option selectors; avoid bare `li` (huge on Salesforce).
+    const primarySelectors = [
       '[role="option"]',
       '[role="menuitem"]',
       '[role="listbox"] [role="option"]',
@@ -305,29 +299,32 @@
       "md-option",
       ".mat-option",
       ".md-option",
-      "li",
       ".select2-result",
       ".slds-listbox__option",
       ".dropdown-item",
-      ".ui-menu-item",
-      "option"
+      ".ui-menu-item"
+    ];
+    const fallbackSelectors = [
+      '[role="listbox"] li',
+      ".ui-selectonemenu-items li",
+      "select option"
     ];
 
     // Wait briefly for a popup list to appear (Angular/Material portals).
     let match = null;
+    const want = target.toLowerCase();
     const deadline = Date.now() + 1500;
     while (Date.now() < deadline && !match) {
-      for (const sel of optionSelectors) {
+      const selectors =
+        Date.now() + 600 < deadline ? primarySelectors : primarySelectors.concat(fallbackSelectors);
+      for (const sel of selectors) {
         const optsEls = queryAll(sel, document).filter(visible);
         match =
           optsEls.find(
-            (o) =>
-              normalizeText(o.textContent).toLowerCase() === target.toLowerCase()
+            (o) => normalizeText(o.textContent).toLowerCase() === want
           ) ||
           optsEls.find((o) =>
-            normalizeText(o.textContent)
-              .toLowerCase()
-              .includes(target.toLowerCase())
+            normalizeText(o.textContent).toLowerCase().includes(want)
           );
         if (match) break;
       }
@@ -404,7 +401,6 @@
     click,
     highlight,
     waitFor,
-    waitForSelector,
     dismissOkDialogs,
     selectNamedOption,
     fireKey,

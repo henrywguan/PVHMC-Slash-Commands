@@ -5,6 +5,7 @@
 
 import { seedIfEmpty } from "./lib/storage.js";
 
+// Keep in sync with manifest.json content_scripts (classic script order).
 const CONTENT_JS = [
   "lib/form-fields.js",
   "lib/expand.js",
@@ -26,13 +27,13 @@ const CONTENT_CSS = [
   "content/ocr-panel.css"
 ];
 
-const WORKFLOW_COMMANDS = {
-  "imprivata-locate": "imprivata-locate",
-  "imprivata-suspend": "imprivata-suspend",
-  "imprivata-activate": "imprivata-activate",
-  "loa-process": "loa-process",
-  "loa-validate": "loa-validate"
-};
+const WORKFLOW_COMMAND_IDS = new Set([
+  "imprivata-locate",
+  "imprivata-suspend",
+  "imprivata-activate",
+  "loa-process",
+  "loa-validate"
+]);
 
 /**
  * Injected into the page isolated world. Tesseract itself runs offscreen —
@@ -558,7 +559,7 @@ async function runWorkflowInTab(tabId, workflowId) {
   if (!best || best.score <= 0) {
     const tip =
       String(workflowId).startsWith("imprivata")
-        ? "Imprivata UI not found in this tab. Open Identity Governance (Users search), then try Ctrl+Alt+L again. If you just updated the extension, reload this page."
+        ? "Imprivata UI not found. Open Identity Governance (Users search), reload the tab if you just updated the extension, then try again."
         : "LOA fields not found. Open a Remedyforce LOA ticket with Description + Short Description visible.";
     await toastInTopFrame(tabId, tip, "error");
     return { handled: false, ok: false, toasted: true, probes };
@@ -597,16 +598,15 @@ async function activeTabId() {
 
 if (chrome.commands?.onCommand) {
   chrome.commands.onCommand.addListener((command) => {
-    const workflowId = WORKFLOW_COMMANDS[command];
-    if (!workflowId) return;
+    if (!WORKFLOW_COMMAND_IDS.has(command)) return;
     (async () => {
       try {
         const tabId = await activeTabId();
-        const result = await runWorkflowInTab(tabId, workflowId);
+        const result = await runWorkflowInTab(tabId, command);
         if (!result?.handled) {
           console.info(
             "[PVHMC Slash] workflow not applicable on this page:",
-            workflowId
+            command
           );
         }
       } catch (err) {

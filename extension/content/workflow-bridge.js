@@ -97,7 +97,6 @@
   }
 
   root.PvhWorkflowBridge = {
-    WORKFLOWS,
     resolveHotkey,
     setHotkeyOverrides,
     canRun,
