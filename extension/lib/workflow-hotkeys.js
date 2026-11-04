@@ -66,7 +66,7 @@
       return "Imprivata UI not found. Open Identity Governance (Users search), reload the tab if you just updated the extension, then try again.";
     }
     if (String(workflowId).startsWith("loa")) {
-      return "LOA fields not found. Open a Remedyforce LOA ticket with Description + Short Description visible.";
+      return "LOA fields not found. Open the Remedyforce LOA ticket (Description + Short Description), then reload this tab if you just updated the extension.";
     }
     return "This workflow is not available on the current page.";
   }

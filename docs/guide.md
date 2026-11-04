@@ -1,6 +1,6 @@
 # User guide
 
-A short tour of shortcuts, form fields, OCR, and service-desk workflow hotkeys for **PVHMC Slash Commands** (v0.5.14).
+A short tour of shortcuts, form fields, OCR, and service-desk workflow hotkeys for **PVHMC Slash Commands** (v0.5.15).
 
 ## Shortcuts
 
@@ -147,7 +147,7 @@ Options → gear → **Workflow hotkeys** mirrors whatever is set on the Chrome 
 
 ### Selector drift
 
-Remedyforce Visualforce field ids (`j_id…`) can change when the page layout changes. Selectors live in `extension/content/workflows/selectors.js`. If a workflow cannot find a field, update the ids there (DevTools → inspect the input → copy `id`) and reload the extension.
+Remedyforce Visualforce field ids (`j_id…`) can change when the page layout changes. The extension also matches label text and id suffixes, and can locate Description by Emp# / Associate content. Selectors live in `extension/content/workflows/selectors.js`. If a workflow still cannot find a field, update the ids there (DevTools → inspect the input → copy `id`), reload the extension, then reload the ticket tab.
 
 Existing text snippets `/loa` and `/roa` are unchanged — they only insert ticket notes.
 
