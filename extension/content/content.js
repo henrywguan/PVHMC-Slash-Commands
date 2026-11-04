@@ -435,11 +435,28 @@
     renderMenu(caretRect(el));
   }
 
+  function resolveWorkflowHotkey(e) {
+    const Bridge = globalThis.PvhWorkflowBridge;
+    const fromBridge = Bridge?.resolveHotkey?.(e);
+    if (fromBridge) return fromBridge;
+
+    // Fallback if helpers failed to load — still catch AHK-style Ctrl+Alt combos.
+    if (!e.ctrlKey || !e.altKey || e.metaKey) return null;
+    const code =
+      typeof e.code === "string" && e.code.startsWith("Key")
+        ? e.code.slice(3).toLowerCase()
+        : String(e.key || "").toLowerCase().slice(0, 1);
+    if (code === "l" && !e.shiftKey) return "imprivata-locate";
+    if (code === "i" && !e.shiftKey) return "imprivata-suspend";
+    if (code === "a" && !e.shiftKey) return "imprivata-activate";
+    if (code === "t") return e.shiftKey ? "loa-validate" : "loa-process";
+    return null;
+  }
+
   function onKeyDown(e) {
     // Workflow hotkeys (Ctrl+Alt+…) — always route via the service worker so the
     // Imprivata/LOA iframe that owns the UI can run even if focus is on the shell.
-    const Bridge = globalThis.PvhWorkflowBridge;
-    const workflowId = Bridge?.resolveHotkey?.(e);
+    const workflowId = resolveWorkflowHotkey(e);
     if (workflowId) {
       const t = e.target;
       if (
@@ -453,6 +470,22 @@
       }
       e.preventDefault();
       e.stopPropagation();
+
+      // Immediate local feedback so the keypress is never silent.
+      globalThis.PvhWorkflowUi?.toast?.(
+        "PVHMC: starting workflow…",
+        "info",
+        1800
+      );
+
+      if (!chrome?.runtime?.id) {
+        globalThis.PvhWorkflowUi?.toast?.(
+          "Extension context invalidated — reload this tab.",
+          "error"
+        );
+        return;
+      }
+
       chrome.runtime.sendMessage(
         { type: "pvh-run-workflow", workflowId },
         (res) => {
@@ -463,6 +496,8 @@
             );
             return;
           }
+          // Service worker already toasts on the top frame when nothing handled.
+          if (res?.toasted) return;
           if (!res?.handled) {
             const tip =
               globalThis.PvhWorkflowHotkeys?.tipFor?.(workflowId) ||

@@ -5,17 +5,43 @@
 (function (root) {
   const SELECTORS = {
     imprivata: {
-      userLink: ".user-link",
-      suspendButton: '[id*="userListItemSuspendButton"]',
-      activateButton: '[id*="userListItemActivateButton"]',
+      /** Hostnames that always count as Imprivata IG (PVHMC + generic). */
+      hostPatterns: [
+        "pvhvpwidgapp",
+        "pvhvpwidg",
+        "imprivata",
+        "identitygovernance",
+        "identity-governance"
+      ],
+      userLink: ".user-link, a.user-link, [class*='user-link']",
+      suspendButton:
+        '[id*="userListItemSuspendButton"], [data-testid*="Suspend"], button[aria-label*="Suspend" i]',
+      activateButton:
+        '[id*="userListItemActivateButton"], [data-testid*="Activate"], button[aria-label*="Activate" i]',
       searchInputCandidates: [
         'input[placeholder*="search value" i]',
         'input[aria-label*="search value" i]',
+        'input[placeholder*="Type a search" i]',
+        'input[aria-label*="Type a search" i]',
+        'input[placeholder*="search" i]',
+        'input[aria-label*="search" i]',
         'input[name*="search" i]',
-        'textarea[placeholder*="search value" i]'
+        'textarea[placeholder*="search value" i]',
+        'textarea[aria-label*="search" i]',
+        '[role="textbox"][aria-label*="search" i]',
+        ".search-input input",
+        "input.form-control",
+        "input[type='search']"
       ],
-      searchButtonNames: ["Search"],
-      filterLabels: ["First name", "Last name", "Username", "Employee Number"],
+      searchButtonNames: ["Search", "SEARCH", "Go"],
+      filterLabels: [
+        "First name",
+        "Last name",
+        "Username",
+        "Employee Number",
+        "Employee number",
+        "Employee ID"
+      ],
       okButtonNames: ["OK", "Ok", "Confirm", "Yes"]
     },
     loa: {

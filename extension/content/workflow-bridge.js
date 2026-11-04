@@ -53,6 +53,17 @@
     return false;
   }
 
+  /** Frame suitability score for SW frame-picking (0 = skip). */
+  function score(workflowId) {
+    if (String(workflowId).startsWith("imprivata")) {
+      return Number(root.PvhImprivataWorkflows?.score?.() || 0);
+    }
+    if (String(workflowId).startsWith("loa")) {
+      return root.PvhLoaWorkflows?.canRunHere?.() ? 50 : 0;
+    }
+    return 0;
+  }
+
   async function run(workflowId) {
     const entry = WORKFLOWS[workflowId];
     if (!entry) return { handled: false, error: `Unknown workflow: ${workflowId}` };
@@ -90,6 +101,7 @@
     resolveHotkey,
     setHotkeyOverrides,
     canRun,
+    score,
     run
   };
 })(typeof globalThis !== "undefined" ? globalThis : self);

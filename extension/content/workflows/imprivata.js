@@ -10,18 +10,37 @@
 
   let running = false;
 
-  function canRunHere() {
-    const s = Sel();
+  function isImprivataHost() {
+    const host = String(location.hostname || "").toLowerCase();
+    const patterns = Sel().hostPatterns || [];
+    return patterns.some((p) => host.includes(String(p).toLowerCase()));
+  }
+
+  function titleLooksLikeImprivata() {
+    const t = String(document.title || "").toLowerCase();
+    return (
+      t.includes("imprivata") ||
+      t.includes("identity governance") ||
+      t.includes("identitygovernance")
+    );
+  }
+
+  function bodyHintText() {
+    try {
+      return String(document.body?.innerText || "").slice(0, 8000);
+    } catch {
+      return "";
+    }
+  }
+
+  function hasFilterControl() {
     const r = R();
-    if (r.queryAll(s.userLink).length) return true;
-    if (r.findBySelectors(s.searchInputCandidates)) return true;
-    if (r.findButtonByName(s.searchButtonNames)) return true;
-    // Filter control showing one of the known labels
+    const s = Sel();
     for (const label of s.filterLabels) {
       const el = r.findByLabel([label]);
       if (el) return true;
       const named = r
-        .queryAll("button, [role='button'], [role='combobox'], select, a")
+        .queryAll("button, [role='button'], [role='combobox'], select, a, span")
         .find(
           (node) =>
             r.visible(node) &&
@@ -30,7 +49,49 @@
         );
       if (named) return true;
     }
+    const text = bodyHintText().toLowerCase();
+    return s.filterLabels.some((label) =>
+      text.includes(String(label).toLowerCase())
+    );
+  }
+
+  function hasSearchUi() {
+    const r = R();
+    const s = Sel();
+    if (r.queryAll(s.userLink).some(r.visible)) return true;
+    if (r.findBySelectors(s.searchInputCandidates)) return true;
+    if (r.findButtonByName(s.searchButtonNames) && hasFilterControl()) return true;
+    if (r.queryAll(s.suspendButton).some(r.visible)) return true;
+    if (r.queryAll(s.activateButton).some(r.visible)) return true;
+    const text = bodyHintText().toLowerCase();
+    if (text.includes("type a search value")) return true;
+    if (text.includes("employee number") && text.includes("search")) return true;
     return false;
+  }
+
+  /**
+   * Higher score wins when the service worker picks a frame.
+   * Host/title-only scores still allow the prompt to open on PVHMC IG.
+   */
+  function score() {
+    const r = R();
+    const s = Sel();
+    let n = 0;
+    if (r.queryAll(s.userLink).some(r.visible)) n += 100;
+    if (r.queryAll(s.suspendButton).some(r.visible)) n += 80;
+    if (r.queryAll(s.activateButton).some(r.visible)) n += 80;
+    if (r.findBySelectors(s.searchInputCandidates)) n += 70;
+    if (r.findButtonByName(s.searchButtonNames)) n += 40;
+    if (hasFilterControl()) n += 40;
+    if (bodyHintText().toLowerCase().includes("type a search value")) n += 50;
+    if (isImprivataHost()) n += 45;
+    if (titleLooksLikeImprivata()) n += 25;
+    return n;
+  }
+
+  function canRunHere() {
+    // Prefer real UI; also allow known IG hosts so Ctrl+Alt+L is never silent.
+    return hasSearchUi() || isImprivataHost() || titleLooksLikeImprivata();
   }
 
   function getSearchBox() {
@@ -351,6 +412,9 @@
 
   root.PvhImprivataWorkflows = {
     canRunHere,
+    hasSearchUi,
+    isImprivataHost,
+    score,
     locateUser,
     suspendUser,
     activateUser
