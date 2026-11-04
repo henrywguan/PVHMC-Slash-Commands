@@ -443,9 +443,10 @@
     // Fallback if helpers failed to load — still catch AHK-style Ctrl+Alt combos.
     if (!e.ctrlKey || !e.altKey || e.metaKey) return null;
     const code =
-      typeof e.code === "string" && e.code.startsWith("Key")
+      globalThis.PvhWorkflowHotkeys?.keyFromEvent?.(e) ||
+      (typeof e.code === "string" && /^Key[A-Z]$/.test(e.code)
         ? e.code.slice(3).toLowerCase()
-        : String(e.key || "").toLowerCase().slice(0, 1);
+        : "");
     if (code === "l" && !e.shiftKey) return "imprivata-locate";
     if (code === "i" && !e.shiftKey) return "imprivata-suspend";
     if (code === "a" && !e.shiftKey) return "imprivata-activate";
