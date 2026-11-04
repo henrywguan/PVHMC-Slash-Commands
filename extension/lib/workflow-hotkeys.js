@@ -151,10 +151,10 @@
 
   function tipFor(workflowId) {
     if (String(workflowId).startsWith("imprivata")) {
-      return "Open Imprivata Identity Governance and click into the search page (or its iframe), then try again.";
+      return "Imprivata UI not found. Open Identity Governance (Users search), reload the tab if you just updated the extension, then try again.";
     }
     if (String(workflowId).startsWith("loa")) {
-      return "Open a Remedyforce LOA ticket with Description + Short Description visible, then try again.";
+      return "LOA fields not found. Open a Remedyforce LOA ticket with Description + Short Description visible.";
     }
     return "This workflow is not available on the current page.";
   }

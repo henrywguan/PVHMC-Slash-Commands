@@ -39,7 +39,6 @@
         "Last name",
         "Username",
         "Employee Number",
-        "Employee number",
         "Employee ID"
       ],
       okButtonNames: ["OK", "Ok", "Confirm", "Yes"]

@@ -50,6 +50,15 @@
     return !!(getDescriptionField() && getShortDescriptionField());
   }
 
+  function detectLoaAction(text) {
+    const raw = String(text || "");
+    if (/DE-ACTIVATE/i.test(raw) || /INACTIVATE/i.test(raw) || /SUSPEND/i.test(raw)) {
+      return "DISABLE";
+    }
+    if (/ACTIVATE/i.test(raw)) return "ACTIVATE";
+    return "";
+  }
+
   function parseLOADescription(descriptionText) {
     const dateMatch = String(descriptionText).match(/(\d{2}\/\d{2}\/\d{4})/);
     if (!dateMatch) throw new Error("Date not found in Description.");
@@ -68,16 +77,8 @@
     if (!nameMatch) throw new Error("Associate Name not found.");
     const associateName = nameMatch[1].trim();
 
-    let actionType;
-    if (
-      /DE-ACTIVATE/i.test(descriptionText) ||
-      /INACTIVATE/i.test(descriptionText) ||
-      /SUSPEND/i.test(descriptionText)
-    ) {
-      actionType = "DISABLE";
-    } else if (/ACTIVATE/i.test(descriptionText)) {
-      actionType = "ACTIVATE";
-    } else {
+    const actionType = detectLoaAction(descriptionText);
+    if (!actionType) {
       throw new Error("Unable to determine ACTIVATE or DISABLE action.");
     }
 
@@ -94,19 +95,7 @@
     if (!/Emp#\d+/i.test(shortDescText)) {
       throw new Error("Short Description missing Employee Number.");
     }
-
-    const upper = String(shortDescText).toUpperCase();
-    let shortAction = "";
-    if (
-      upper.includes("INACTIVATE") ||
-      upper.includes("DE-ACTIVATE") ||
-      upper.includes("SUSPEND")
-    ) {
-      shortAction = "DISABLE";
-    } else if (upper.includes("ACTIVATE")) {
-      shortAction = "ACTIVATE";
-    }
-
+    const shortAction = detectLoaAction(shortDescText);
     if (!shortAction) {
       throw new Error("Unable to determine action from Short Description.");
     }
@@ -127,18 +116,17 @@
     }
   }
 
-  async function setAcknowledgedIfNeeded() {
+  /** Shared Status / Urgency picker path. */
+  async function setComboboxValue(field, value, label) {
     const r = R();
-    const s = Sel();
-    const field = getStatusField();
-    if (!field) throw new Error("Status field not found.");
+    if (!field) throw new Error(`${label} field not found.`);
 
     const current = r.readValue(field).toUpperCase();
-    if (current === s.statusValue) return;
+    if (current === String(value).toUpperCase()) return;
 
     if (field.tagName === "SELECT") {
-      if (!r.setNativeValue(field, s.statusValue)) {
-        throw new Error("Could not set Status to ACKNOWLEDGED.");
+      if (!r.setNativeValue(field, value)) {
+        throw new Error(`Could not set ${label} to ${value}.`);
       }
       return;
     }
@@ -150,27 +138,32 @@
         ? field
         : document.activeElement;
     if (typed && (typed.tagName === "INPUT" || typed.tagName === "TEXTAREA")) {
-      r.setNativeValue(typed, s.statusValue);
+      r.setNativeValue(typed, value);
     }
     await r.sleep(200);
-    typed?.dispatchEvent(
-      new KeyboardEvent("keydown", {
-        key: "Enter",
-        code: "Enter",
-        bubbles: true,
-        cancelable: true
-      })
-    );
-    // Prefer clicking a matching option if present.
+
+    const want = String(value).toUpperCase();
     const opt = r
-      .queryAll('[role="option"], li, .slds-listbox__option, option')
+      .queryAll(
+        '[role="option"], .slds-listbox__option, .mat-option, md-option, option'
+      )
       .find(
         (el) =>
-          r.visible(el) &&
-          r.normalizeText(el.textContent).toUpperCase() === s.statusValue
+          r.visible(el) && r.normalizeText(el.textContent).toUpperCase() === want
       );
     if (opt) r.click(opt);
+    else if (typed) r.fireKey(typed, "Enter", "Enter");
     await r.sleep(300);
+  }
+
+  async function setAcknowledgedIfNeeded() {
+    const s = Sel();
+    await setComboboxValue(getStatusField(), s.statusValue, "Status");
+  }
+
+  async function setUrgencyLow() {
+    const s = Sel();
+    await setComboboxValue(getUrgencyField(), s.urgencyValue, "Urgency");
   }
 
   async function setRequestDefinitionGeneric() {
@@ -187,14 +180,15 @@
     const lookup = await r.waitFor(() => {
       const byId = r.findById(s.genericLookupId);
       if (byId && r.visible(byId)) return byId;
-      const byText = r
-        .queryAll("a, li, [role='option'], tr, div")
-        .find(
-          (el) =>
-            r.visible(el) &&
-            r.normalizeText(el.textContent).toLowerCase() === "generic"
-        );
-      return byText || null;
+      return (
+        r
+          .queryAll("a, [role='option'], tr")
+          .find(
+            (el) =>
+              r.visible(el) &&
+              r.normalizeText(el.textContent).toLowerCase() === "generic"
+          ) || null
+      );
     }, 10000);
 
     r.click(lookup);
@@ -202,53 +196,6 @@
 
     const ok = r.findButtonByName(["OK", "Ok", "Confirm"]);
     if (ok) r.click(ok);
-  }
-
-  async function setUrgencyLow() {
-    const r = R();
-    const s = Sel();
-    const field = getUrgencyField();
-    if (!field) throw new Error("Urgency field not found.");
-
-    const current = r.readValue(field).toUpperCase();
-    if (current === s.urgencyValue) return;
-
-    if (field.tagName === "SELECT") {
-      if (!r.setNativeValue(field, s.urgencyValue)) {
-        throw new Error("Could not set Urgency to LOW.");
-      }
-      return;
-    }
-
-    r.click(field);
-    await r.sleep(400);
-    const typed =
-      field.tagName === "INPUT" || field.tagName === "TEXTAREA"
-        ? field
-        : document.activeElement;
-    if (typed && (typed.tagName === "INPUT" || typed.tagName === "TEXTAREA")) {
-      r.setNativeValue(typed, s.urgencyValue);
-    }
-    await r.sleep(200);
-    const opt = r
-      .queryAll('[role="option"], li, .slds-listbox__option, option')
-      .find(
-        (el) =>
-          r.visible(el) &&
-          r.normalizeText(el.textContent).toUpperCase() === s.urgencyValue
-      );
-    if (opt) r.click(opt);
-    else {
-      typed?.dispatchEvent(
-        new KeyboardEvent("keydown", {
-          key: "Enter",
-          code: "Enter",
-          bubbles: true,
-          cancelable: true
-        })
-      );
-    }
-    await r.sleep(300);
   }
 
   async function processLOATicket(validationOnly) {
@@ -319,9 +266,6 @@
 
   root.PvhLoaWorkflows = {
     canRunHere,
-    parseLOADescription,
-    validateShortDescription,
-    processLOATicket,
     validateOnly: () => processLOATicket(true),
     process: () => processLOATicket(false)
   };
