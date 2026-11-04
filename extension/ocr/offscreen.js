@@ -2,9 +2,9 @@
  * Offscreen OCR host — Tesseract worker runs in the extension origin.
  * Talks to the service worker over a named port (avoids nested sendMessage).
  *
- * Images arrive over the port after ack (not chrome.storage.session — that
- * API can be undefined in offscreen documents and was throwing
- * "Cannot read properties of undefined (reading 'session')").
+ * Prefer an inline dataUrl on the recognize message. A follow-up "image"
+ * message is supported as a fallback (waiter is registered BEFORE ack so
+ * the SW push cannot race past us).
  *
  * If the SW disconnects or a job times out, we terminate the Tesseract
  * worker so leftover recognize() does not freeze other Chrome tabs.
@@ -16,9 +16,11 @@
   let jobEpoch = 0;
   /** @type {Map<string, (dataUrl: string) => void>} */
   const pendingImages = new Map();
+  /** Early image pushes that arrived before the waiter was registered. */
+  const earlyImages = new Map();
   const WORKER_BOOT_MS = 45000;
   const RECOGNIZE_MS = 60000;
-  const IMAGE_WAIT_MS = 15000;
+  const IMAGE_WAIT_MS = 10000;
 
   function extensionUrl(path) {
     return chrome.runtime.getURL(path);
@@ -52,12 +54,15 @@
     }
   }
 
-  async function abortActive(reason) {
+  function abortActive(reason) {
     jobEpoch += 1;
     activeJobId = null;
     activePort = null;
     pendingImages.clear();
-    await killWorker();
+    earlyImages.clear();
+    // Do not await killWorker — awaiting a hung createWorker blocks ack
+    // past the service worker's accept timeout.
+    void killWorker();
     return reason;
   }
 
@@ -116,6 +121,11 @@
   }
 
   function waitForImage(id) {
+    if (earlyImages.has(id)) {
+      const dataUrl = earlyImages.get(id);
+      earlyImages.delete(id);
+      return Promise.resolve(dataUrl);
+    }
     return withTimeout(
       new Promise((resolve) => {
         pendingImages.set(id, resolve);
@@ -124,7 +134,18 @@
       "OCR image was not delivered to the worker. Try From clipboard again."
     ).finally(() => {
       pendingImages.delete(id);
+      earlyImages.delete(id);
     });
+  }
+
+  function acceptImage(id, dataUrl) {
+    if (!id || !dataUrl) return;
+    const deliver = pendingImages.get(id);
+    if (deliver) {
+      deliver(dataUrl);
+      return;
+    }
+    earlyImages.set(id, dataUrl);
   }
 
   function reply(port, payload) {
@@ -139,9 +160,8 @@
     if (port.name !== "pvh-ocr") return;
 
     port.onDisconnect.addListener(() => {
-      // SW timed out or canceled — stop wasm so Chrome stays responsive.
       if (activePort === port) {
-        void abortActive("disconnected");
+        abortActive("disconnected");
       }
     });
 
@@ -151,38 +171,39 @@
         return;
       }
       if (msg?.type === "abort") {
-        void abortActive("abort");
+        abortActive("abort");
         reply(port, { type: "aborted", id: msg.id });
         return;
       }
       if (msg?.type === "image") {
-        const deliver = pendingImages.get(msg.id);
-        if (deliver) deliver(msg.dataUrl);
+        acceptImage(msg.id, msg.dataUrl);
         return;
       }
       if (msg?.type !== "recognize") return;
 
       const id = msg.id;
-      // Only one OCR job at a time; a new job cancels the previous worker.
       void (async () => {
-        await abortActive("replaced");
+        abortActive("replaced");
         const epoch = jobEpoch;
         activePort = port;
         activeJobId = id;
-        // Ack immediately so the SW knows we accepted the job (avoids stuck 0%).
+
+        // Inline dataUrl is preferred. Otherwise wait for a follow-up image
+        // push — register the waiter BEFORE ack so the SW cannot win the race.
+        const imagePromise = msg.dataUrl
+          ? Promise.resolve(msg.dataUrl)
+          : waitForImage(id);
         reply(port, { type: "ack", id });
 
         try {
-          // Prefer inline dataUrl (legacy); otherwise wait for SW image push.
-          const dataUrl = msg.dataUrl || (await waitForImage(id));
+          const dataUrl = await imagePromise;
           const result = await recognizeDataUrl(dataUrl, epoch);
           if (epoch !== jobEpoch || activeJobId !== id) return;
           reply(port, { type: "result", id, ok: true, result });
         } catch (err) {
           if (epoch !== jobEpoch || activeJobId !== id) return;
-          // Timed-out recognize often leaves the worker wedged — kill it.
           if (/timed out|failed to load|canceled|not delivered/i.test(err?.message || "")) {
-            await killWorker();
+            void killWorker();
           }
           reply(port, {
             type: "result",
@@ -200,7 +221,6 @@
     });
   });
 
-  // Tell the service worker this document is ready to accept OCR ports.
   try {
     chrome.runtime.sendMessage({ type: "pvh-ocr-offscreen-ready" }, () => {
       void chrome.runtime.lastError;
