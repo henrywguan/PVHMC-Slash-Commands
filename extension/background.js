@@ -326,26 +326,93 @@ chrome.runtime.onInstalled.addListener(async () => {
 void allowSessionStorageInContentScripts();
 
 
+async function toastInTopFrame(tabId, message, kind = "error") {
+  try {
+    await chrome.scripting.executeScript({
+      target: { tabId, frameIds: [0] },
+      world: "ISOLATED",
+      func: (msg, k) => {
+        const ui = globalThis.PvhWorkflowUi;
+        if (ui?.toast) ui.toast(msg, k, 6500);
+        else console.warn("[PVHMC Slash]", msg);
+      },
+      args: [message, kind]
+    });
+  } catch (err) {
+    console.warn("[PVHMC Slash] top-frame toast failed", err);
+  }
+}
+
 async function runWorkflowInTab(tabId, workflowId) {
   if (tabId == null) throw new Error("No active tab for workflow.");
   await ensureContentScripts(tabId);
 
-  // Run in every frame; only the frame that owns the target UI handles it.
-  const results = await chrome.scripting.executeScript({
+  // Score every frame, then run only in the best match (avoids multi-modal races
+  // and prefers the iframe that actually has Imprivata search UI).
+  const probes = await chrome.scripting.executeScript({
     target: { tabId, allFrames: true },
+    world: "ISOLATED",
+    func: (id) => {
+      const bridge = globalThis.PvhWorkflowBridge;
+      if (!bridge) {
+        return {
+          score: 0,
+          href: location.href,
+          title: document.title,
+          error: "Workflow bridge missing — reload the tab."
+        };
+      }
+      return {
+        score: Number(bridge.score?.(id) || 0),
+        canRun: !!bridge.canRun?.(id),
+        href: location.href,
+        title: document.title
+      };
+    },
+    args: [workflowId]
+  });
+
+  let best = null;
+  for (const row of probes || []) {
+    const score = Number(row?.result?.score || 0);
+    if (!best || score > best.score) {
+      best = { frameId: row.frameId, score, ...row.result };
+    }
+  }
+
+  if (!best || best.score <= 0) {
+    const tip =
+      String(workflowId).startsWith("imprivata")
+        ? "Imprivata UI not found in this tab. Open Identity Governance (Users search), then try Ctrl+Alt+L again. If you just updated the extension, reload this page."
+        : "LOA fields not found. Open a Remedyforce LOA ticket with Description + Short Description visible.";
+    await toastInTopFrame(tabId, tip, "error");
+    return { handled: false, ok: false, toasted: true, probes };
+  }
+
+  const [runRow] = await chrome.scripting.executeScript({
+    target: { tabId, frameIds: [best.frameId] },
     world: "ISOLATED",
     func: async (id) => {
       const bridge = globalThis.PvhWorkflowBridge;
-      if (!bridge?.run) return { handled: false, error: "Workflow bridge missing." };
+      if (!bridge?.run) {
+        return { handled: false, error: "Workflow bridge missing — reload the tab." };
+      }
       return bridge.run(id);
     },
     args: [workflowId]
   });
 
-  const handled = (results || [])
-    .map((row) => row?.result)
-    .find((r) => r && r.handled);
-  return handled || { handled: false, ok: false };
+  const result = runRow?.result || { handled: false, ok: false };
+  if (!result.handled) {
+    const tip =
+      result.error ||
+      (String(workflowId).startsWith("imprivata")
+        ? "Imprivata workflow did not start in this frame. Reload the page and try again."
+        : "LOA workflow did not start. Reload the ticket and try again.");
+    await toastInTopFrame(tabId, tip, "error");
+    return { ...result, toasted: true, frameId: best.frameId, score: best.score };
+  }
+  return { ...result, frameId: best.frameId, score: best.score };
 }
 
 async function activeTabId() {
