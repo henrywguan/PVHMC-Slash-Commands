@@ -332,7 +332,7 @@ function recognizeOverPort({ imageKey, dataUrl }) {
 
 function isTransientOcrStartError(err) {
   const msg = err?.message || String(err || "");
-  return /did not accept|disconnected unexpectedly|ping failed|failed to start|Receiving end does not exist|Could not establish/i.test(
+  return /did not accept|disconnected unexpectedly|ping failed|failed to start|not delivered|Receiving end does not exist|Could not establish/i.test(
     msg
   );
 }
