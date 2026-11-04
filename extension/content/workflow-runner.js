@@ -88,9 +88,12 @@
     return "";
   }
 
+  /** Exact / prefix label match — never "Short Description" for want "Description". */
   function labelMatches(text, wanted) {
     const t = normalizeText(text).toLowerCase().replace(/:$/, "");
-    return wanted.some((w) => t === w || t.startsWith(w + " ") || t.includes(w));
+    return wanted.some(
+      (w) => t === w || t.startsWith(w + " ") || t.startsWith(w + "\n")
+    );
   }
 
   function findByLabel(labels, root = document) {
@@ -103,16 +106,15 @@
     ).filter(visible);
 
     for (const el of candidates) {
-      const label = labelForControl(el).toLowerCase();
-      const name = accessibleName(el).toLowerCase();
-      if (wanted.some((w) => label === w || label.includes(w) || name === w)) {
+      const label = labelForControl(el);
+      const name = accessibleName(el);
+      if (labelMatches(label, wanted) || labelMatches(name, wanted)) {
         return el;
       }
     }
 
     for (const labelEl of queryAll("label", root)) {
-      const text = normalizeText(labelEl.textContent).toLowerCase();
-      if (!wanted.some((w) => text === w || text.includes(w))) continue;
+      if (!labelMatches(labelEl.textContent, wanted)) continue;
       if (labelEl.control && visible(labelEl.control)) return labelEl.control;
       const nested = labelEl.querySelector(
         "input, textarea, select, [contenteditable='true']"
