@@ -3,7 +3,7 @@
   "name": "PVHMC Slash Commands",
   "short_name": "PVHMC Slash",
   "description": "Slash commands, form fields, on-device OCR, and service-desk workflow hotkeys for Remedyforce / Imprivata. Author: Henry Guan. Contact: Henry.guan@pvhmc.org",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "homepage_url": "https://github.com/henrywguan/PVHMC-Slash-Commands",
   "minimum_chrome_version": "114",
   "icons": {
@@ -29,35 +29,19 @@
   },
   "commands": {
     "imprivata-suspend": {
-      "suggested_key": {
-        "default": "Ctrl+Alt+I",
-        "mac": "MacCtrl+Alt+I"
-      },
-      "description": "Imprivata: Suspend user"
+      "description": "Imprivata: Suspend user (page hotkey Ctrl+Alt+I; Chrome forbids Ctrl+Alt as a suggested shortcut)"
     },
     "imprivata-activate": {
-      "suggested_key": {
-        "default": "Ctrl+Alt+A",
-        "mac": "MacCtrl+Alt+A"
-      },
-      "description": "Imprivata: Activate user"
+      "description": "Imprivata: Activate user (page hotkey Ctrl+Alt+A)"
     },
     "imprivata-locate": {
-      "suggested_key": {
-        "default": "Ctrl+Alt+L",
-        "mac": "MacCtrl+Alt+L"
-      },
-      "description": "Imprivata: Locate user"
+      "description": "Imprivata: Locate user (page hotkey Ctrl+Alt+L)"
     },
     "loa-process": {
-      "suggested_key": {
-        "default": "Ctrl+Alt+T",
-        "mac": "MacCtrl+Alt+T"
-      },
-      "description": "LOA: Process Remedyforce ticket"
+      "description": "LOA: Process Remedyforce ticket (page hotkey Ctrl+Alt+T)"
     },
     "loa-validate": {
-      "description": "LOA: Validate Remedyforce ticket (assign Ctrl+Alt+Shift+T in chrome://extensions/shortcuts)"
+      "description": "LOA: Validate Remedyforce ticket (page hotkey Ctrl+Alt+Shift+T)"
     }
   },
   "content_scripts": [
