@@ -1,6 +1,6 @@
 # User guide
 
-A short tour of shortcuts, form fields, OCR, and service-desk workflow hotkeys for **PVHMC Slash Commands** (v0.5.0).
+A short tour of shortcuts, form fields, OCR, and service-desk workflow hotkeys for **PVHMC Slash Commands** (v0.5.1).
 
 ## Shortcuts
 
@@ -141,8 +141,9 @@ Open the LOA ticket so Description and Short Description are visible (including 
 
 ### Chrome shortcut settings
 
-Suggested keys are registered in the extension. Remap anytime at `chrome://extensions/shortcuts`.  
-**Note:** Chrome only auto-suggests four shortcuts — assign **LOA Validate** (Ctrl+Alt+Shift+T) there if it is blank. Page-focused Ctrl+Alt+Shift+T still works via the content script.
+The **Ctrl+Alt+…** hotkeys run from the content script when the matching page/frame is focused (same combos as the old AHK scripts).
+
+Chrome’s `commands` API **rejects Ctrl+Alt** as a suggested shortcut (AltGr conflict), so those keys are not pre-bound in the manifest. Optional global shortcuts (work even when focus is in the address bar) can still be assigned manually at `chrome://extensions/shortcuts` using allowed combos such as **Ctrl+Shift+…**.
 
 ### Selector drift
 
