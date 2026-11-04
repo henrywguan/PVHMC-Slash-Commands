@@ -1,6 +1,6 @@
 # User guide
 
-A short tour of shortcuts, form fields, OCR, and service-desk workflow hotkeys for **PVHMC Slash Commands** (v0.5.13).
+A short tour of shortcuts, form fields, OCR, and service-desk workflow hotkeys for **PVHMC Slash Commands** (v0.5.14).
 
 ## Shortcuts
 

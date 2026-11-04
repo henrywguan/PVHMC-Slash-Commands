@@ -128,20 +128,45 @@
     const s = Sel();
     if (!el) return "";
     const candidates = [
-      r.accessibleName(el),
       r.readValue(el),
+      r.accessibleName(el),
       r.labelForControl(el),
       r.normalizeText(el.textContent)
     ];
     for (const raw of candidates) {
       const name = r.normalizeText(raw);
       if (!name) continue;
-      const hit = s.filterLabels.find(
-        (label) => name.toLowerCase() === String(label).toLowerCase()
+      const lower = name.toLowerCase();
+      // Exact match first (avoid "Employee Number" vs "Employee ID" confusion).
+      const exact = s.filterLabels.find(
+        (label) => lower === String(label).toLowerCase()
       );
-      if (hit) return hit;
+      if (exact) return exact;
+      // mat-select often appends icons / caret to the visible value.
+      const prefixed = s.filterLabels.find((label) => {
+        const l = String(label).toLowerCase();
+        return lower.startsWith(l + " ") || lower.startsWith(l + "\n");
+      });
+      if (prefixed) return prefixed;
     }
     return "";
+  }
+
+  function isFilterTrigger(el) {
+    const r = R();
+    if (!el || !r.visible(el)) return false;
+    const role = (el.getAttribute("role") || "").toLowerCase();
+    if (role === "option" || role === "menuitem" || role === "columnheader") {
+      return false;
+    }
+    if (
+      el.closest(
+        "thead, th, [role='columnheader'], [role='listbox'], .cdk-overlay-container, .cdk-overlay-pane, .mat-select-panel, .mat-mdc-select-panel, .ng-dropdown-panel, .user-link"
+      )
+    ) {
+      return false;
+    }
+    return true;
   }
 
   function getFilterControl() {
@@ -149,38 +174,111 @@
     const s = Sel();
     const searchBox = getSearchBox();
 
-    const pool = r
+    const preferred = r
       .queryAll(
-        "select, [role='combobox'], [role='listbox'], button, [role='button'], a, span, div, input"
+        "select, [role='combobox'], [aria-haspopup='listbox'], [aria-haspopup='true'], mat-select, .mat-select, .mat-mdc-select, ng-select, .ui-selectonemenu"
       )
-      .filter((node) => r.visible(node) && filterLabelOf(node));
+      .filter((node) => {
+        if (!isFilterTrigger(node)) return false;
+        if (filterLabelOf(node)) return true;
+        const name = r.accessibleName(node);
+        return /search|filter|criteria/i.test(name);
+      });
+
+    const labeled = r
+      .queryAll("button, [role='button'], a, span, div, input")
+      .filter((node) => {
+        if (!isFilterTrigger(node)) return false;
+        if (!filterLabelOf(node)) return false;
+        // Avoid giant containers that merely contain the label somewhere.
+        const text = r.normalizeText(node.textContent);
+        return text.length > 0 && text.length < 48;
+      });
+
+    const pool = [...preferred, ...labeled].filter(
+      (node, i, arr) => arr.indexOf(node) === i
+    );
 
     if (!pool.length) {
       for (const label of s.filterLabels) {
         const byLabel = r.findByLabel([label]);
-        if (byLabel) return byLabel;
+        if (byLabel && isFilterTrigger(byLabel)) return byLabel;
       }
       return null;
     }
 
-    // Prefer the control nearest the search box (same toolbar).
-    if (searchBox) {
-      const sRect = searchBox.getBoundingClientRect();
-      pool.sort((a, b) => {
-        const ar = a.getBoundingClientRect();
-        const br = b.getBoundingClientRect();
-        const ada =
-          Math.abs(ar.top - sRect.top) + Math.abs(ar.left - sRect.left);
-        const bda =
-          Math.abs(br.top - sRect.top) + Math.abs(br.left - sRect.left);
-        return ada - bda;
-      });
-    }
+    const scoreNode = (node) => {
+      let score = 0;
+      const tag = node.tagName;
+      const role = (node.getAttribute("role") || "").toLowerCase();
+      if (tag === "SELECT" || tag === "MAT-SELECT" || tag === "NG-SELECT") {
+        score += 80;
+      }
+      if (role === "combobox") score += 70;
+      if (node.getAttribute("aria-haspopup")) score += 40;
+      if (filterLabelOf(node)) score += 30;
+      if (searchBox) {
+        const sRect = searchBox.getBoundingClientRect();
+        const nRect = node.getBoundingClientRect();
+        const dist =
+          Math.abs(nRect.top - sRect.top) + Math.abs(nRect.left - sRect.left);
+        score += Math.max(0, 120 - dist);
+      }
+      return score;
+    };
+
+    pool.sort((a, b) => scoreNode(b) - scoreNode(a));
     return pool[0];
   }
 
-  async function readCurrentFilter() {
+  function readCurrentFilter() {
     return filterLabelOf(getFilterControl()) || lastFilter || "";
+  }
+
+  /**
+   * Find a visible dropdown option with an exact filter label.
+   * Angular Material / ng-select render options in overlay panes — synthetic
+   * Arrow keys are ignored, so we must click a real node.
+   */
+  function findFilterOption(label, control) {
+    const r = R();
+    const want = String(label).toLowerCase();
+    const overlayRoots = r
+      .queryAll(
+        ".cdk-overlay-pane, .mat-select-panel, .mat-mdc-select-panel, .ng-dropdown-panel, .ui-selectonemenu-panel, [role='listbox']"
+      )
+      .filter(r.visible);
+    const roots = overlayRoots.length ? overlayRoots : [document];
+
+    /** @type {Element[]} */
+    const matches = [];
+    for (const root of roots) {
+      const nodes = r.queryAll(
+        "mat-option, .mat-option, .mat-mdc-option, [role='option'], [role='menuitem'], .ng-option, .ui-selectonemenu-item, li, span, div, button, a",
+        root
+      );
+      for (const el of nodes) {
+        if (!r.visible(el)) continue;
+        if (el === control || (control && control.contains(el))) continue;
+        if (el.closest("thead, th, [role='columnheader'], .user-link")) continue;
+        if (r.normalizeText(el.textContent).toLowerCase() !== want) continue;
+        if (control) {
+          const a = el.getBoundingClientRect();
+          const b = control.getBoundingClientRect();
+          if (a.top + 40 < b.top) continue;
+          if (a.top > b.bottom + 520) continue;
+        }
+        matches.push(el);
+      }
+    }
+    if (!matches.length) return null;
+    // Prefer the smallest (leaf-most) hit so we click the option, not a wrapper.
+    matches.sort((a, b) => {
+      const ar = a.getBoundingClientRect();
+      const br = b.getBoundingClientRect();
+      return ar.width * ar.height - br.width * br.height;
+    });
+    return matches[0];
   }
 
   async function selectFilter(target) {
@@ -188,7 +286,7 @@
     const s = Sel();
     const want = String(target).toLowerCase();
 
-    for (let attempt = 0; attempt < 3; attempt++) {
+    for (let attempt = 0; attempt < 4; attempt++) {
       const control = getFilterControl();
       if (!control) {
         throw new Error("Imprivata search filter dropdown not found.");
@@ -200,27 +298,48 @@
         return true;
       }
 
-      // Same ordered list the AHK script used (Down/Up from current position).
-      await r.selectNamedOption(control, target, document, {
-        orderedLabels: s.filterLabels,
-        currentLabel: current || lastFilter || s.filterLabels[0]
-      });
-      await r.sleep(400);
+      // Dismiss a stuck overlay before retrying.
+      if (attempt > 0) {
+        r.fireKey(document.activeElement || document.body, "Escape", "Escape");
+        await r.sleep(180);
+      }
 
-      const after = await readCurrentFilter();
+      r.click(control);
+      await r.sleep(320);
+
+      // Click the real option node (Angular ignores synthetic ArrowDown).
+      let option = findFilterOption(target, control);
+      if (!option) {
+        // Wait briefly for the overlay to paint.
+        const deadline = Date.now() + 1600;
+        while (Date.now() < deadline && !option) {
+          await r.sleep(50);
+          option = findFilterOption(target, control);
+        }
+      }
+
+      if (option) {
+        r.click(option);
+        await r.sleep(350);
+      } else {
+        // Fallback: generic helper (may still fail on IG — verification below).
+        await r.selectNamedOption(control, target, document, {
+          orderedLabels: s.filterLabels,
+          currentLabel: current || lastFilter || s.filterLabels[0]
+        });
+        await r.sleep(350);
+      }
+
+      const after = readCurrentFilter();
       if (after && after.toLowerCase() === want) {
         lastFilter = target;
         return true;
       }
-
-      // Close a stuck menu, then retry — never type into the wrong filter.
-      r.fireKey(getFilterControl() || control, "Escape", "Escape");
-      await r.sleep(220);
       if (after) lastFilter = after;
     }
 
     throw new Error(
-      `Failed selecting filter: ${target} (still on "${(await readCurrentFilter()) || "unknown"}")`
+      `Failed selecting filter: ${target} (still on "${readCurrentFilter() || "unknown"}"). Open the filter dropdown and confirm it shows First name / Last name / Employee Number.`
     );
   }
 
@@ -327,9 +446,18 @@
   async function runSearch(criteria) {
     const r = R();
     if (criteria.searchType === "FullName") {
-      // One filter switch only: Last name is more selective than First name.
-      // Previously we typed First→Search→Last; if Last failed to switch, the
-      // shared search box overwrote "Henry" with "guan" while still on First.
+      // Two-pass on the shared search box — only type after the filter
+      // label is verified so we never overwrite First name with Last name.
+      await selectFilter("First name");
+      await setSearchValue(criteria.firstName);
+      await clickSearch();
+      try {
+        await waitForUserResults(5000);
+      } catch {
+        // First-name-only can be empty; still refine by last name.
+      }
+      await r.sleep(450);
+
       await selectFilter("Last name");
       await setSearchValue(criteria.lastName);
       await clickSearch();
