@@ -519,6 +519,22 @@ async function toastInTopFrame(tabId, message, kind = "error") {
   }
 }
 
+async function workflowTipInTab(tabId, workflowId) {
+  try {
+    const [{ result }] = await chrome.scripting.executeScript({
+      target: { tabId, frameIds: [0] },
+      world: "ISOLATED",
+      func: (id) =>
+        globalThis.PvhWorkflowHotkeys?.tipFor?.(id) ||
+        "This workflow is not available on the current page.",
+      args: [workflowId]
+    });
+    return result;
+  } catch {
+    return null;
+  }
+}
+
 async function runWorkflowInTab(tabId, workflowId) {
   if (tabId == null) throw new Error("No active tab for workflow.");
   await ensureContentScripts(tabId);
@@ -540,7 +556,6 @@ async function runWorkflowInTab(tabId, workflowId) {
       }
       return {
         score: Number(bridge.score?.(id) || 0),
-        canRun: !!bridge.canRun?.(id),
         href: location.href,
         title: document.title
       };
@@ -558,11 +573,10 @@ async function runWorkflowInTab(tabId, workflowId) {
 
   if (!best || best.score <= 0) {
     const tip =
-      String(workflowId).startsWith("imprivata")
-        ? "Imprivata UI not found. Open Identity Governance (Users search), reload the tab if you just updated the extension, then try again."
-        : "LOA fields not found. Open a Remedyforce LOA ticket with Description + Short Description visible.";
+      (await workflowTipInTab(tabId, workflowId)) ||
+      "This workflow is not available on the current page.";
     await toastInTopFrame(tabId, tip, "error");
-    return { handled: false, ok: false, toasted: true, probes };
+    return { handled: false, ok: false, toasted: true };
   }
 
   const [runRow] = await chrome.scripting.executeScript({
@@ -582,9 +596,8 @@ async function runWorkflowInTab(tabId, workflowId) {
   if (!result.handled) {
     const tip =
       result.error ||
-      (String(workflowId).startsWith("imprivata")
-        ? "Imprivata workflow did not start in this frame. Reload the page and try again."
-        : "LOA workflow did not start. Reload the ticket and try again.");
+      (await workflowTipInTab(tabId, workflowId)) ||
+      "This workflow is not available on the current page.";
     await toastInTopFrame(tabId, tip, "error");
     return { ...result, toasted: true, frameId: best.frameId, score: best.score };
   }
