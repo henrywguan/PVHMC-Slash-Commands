@@ -56,6 +56,12 @@ let offscreenCreating = null;
 /** True after the offscreen page has loaded and registered its port listener. */
 let offscreenReady = false;
 let offscreenReadyWaiters = [];
+/**
+ * In-memory OCR image park. Offscreen documents (and some content contexts)
+ * can have chrome.storage undefined/ partial — never rely on session alone
+ * for the SW → offscreen handoff.
+ */
+const ocrImageBag = new Map();
 
 async function loadSampleCommands() {
   const url = chrome.runtime.getURL("data/sample-commands.json");
@@ -219,7 +225,7 @@ async function ensureOffscreen() {
   await waitOffscreenReady();
 }
 
-function recognizeOverPort({ imageKey }) {
+function recognizeOverPort({ imageKey, dataUrl }) {
   return new Promise((resolve, reject) => {
     let settled = false;
     let gotAck = false;
@@ -233,11 +239,13 @@ function recognizeOverPort({ imageKey }) {
       settled = true;
       if (ackTimer) clearTimeout(ackTimer);
       if (jobTimer) clearTimeout(jobTimer);
-      try {
-        // Ask offscreen to terminate Tesseract before we drop the port.
-        port.postMessage({ type: "abort", id });
-      } catch {
-        /* ignore */
+      if (killHost) {
+        try {
+          // Ask offscreen to terminate Tesseract before we drop the port.
+          port.postMessage({ type: "abort", id });
+        } catch {
+          /* ignore */
+        }
       }
       try {
         port.disconnect();
@@ -272,6 +280,22 @@ function recognizeOverPort({ imageKey }) {
       if (msg.type === "ack") {
         gotAck = true;
         clearTimeout(ackTimer);
+        // Push the image after the host is confirmed ready. Avoids
+        // chrome.storage.session in the offscreen page (can be undefined)
+        // and avoids huge payloads before the listener is up.
+        const payload = dataUrl || ocrImageBag.get(imageKey);
+        if (!payload) {
+          finish(
+            reject,
+            new Error("OCR image expired — snip again, then use From clipboard.")
+          );
+          return;
+        }
+        try {
+          port.postMessage({ type: "image", id, dataUrl: payload });
+        } catch (err) {
+          finish(reject, err instanceof Error ? err : new Error(String(err)));
+        }
         return;
       }
       if (msg.type === "result" || msg.ok === true || msg.ok === false) {
@@ -290,8 +314,7 @@ function recognizeOverPort({ imageKey }) {
     });
 
     try {
-      // Pass only the session key — large dataUrls over the port hang or drop.
-      port.postMessage({ type: "recognize", id, imageKey });
+      port.postMessage({ type: "recognize", id, imageKey: imageKey || null });
     } catch (err) {
       finish(reject, err instanceof Error ? err : new Error(String(err)));
     }
@@ -305,16 +328,59 @@ function isTransientOcrStartError(err) {
   );
 }
 
+async function readSessionKey(imageKey) {
+  if (!imageKey || !chrome.storage?.session) return null;
+  try {
+    const bag = await chrome.storage.session.get(imageKey);
+    return bag[imageKey] || null;
+  } catch {
+    return null;
+  }
+}
+
+async function writeSessionKey(imageKey, dataUrl) {
+  if (!imageKey || !dataUrl || !chrome.storage?.session) return false;
+  try {
+    await chrome.storage.session.set({ [imageKey]: dataUrl });
+    return true;
+  } catch (err) {
+    console.warn("[PVHMC Slash] session write failed", err);
+    return false;
+  }
+}
+
+async function removeSessionKey(imageKey) {
+  if (!imageKey || !chrome.storage?.session) return;
+  try {
+    await chrome.storage.session.remove(imageKey);
+  } catch {
+    /* ignore */
+  }
+}
+
 async function parkOcrImage(dataUrl, existingKey) {
-  if (existingKey && !dataUrl) return existingKey;
-  if (!dataUrl) {
+  let url = dataUrl || null;
+  let imageKey = existingKey || null;
+
+  if (!url && imageKey) {
+    url = ocrImageBag.get(imageKey) || (await readSessionKey(imageKey));
+  }
+  if (!url) {
     throw new Error("OCR image missing — try the snip again.");
   }
-  const imageKey =
-    existingKey ||
+
+  imageKey =
+    imageKey ||
     `ocr-img-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-  await chrome.storage.session.set({ [imageKey]: dataUrl });
-  return imageKey;
+  ocrImageBag.set(imageKey, url);
+  await writeSessionKey(imageKey, url);
+  return { imageKey, dataUrl: url };
+}
+
+function forgetOcrImage(imageKey) {
+  if (!imageKey) return;
+  ocrImageBag.delete(imageKey);
+  void removeSessionKey(imageKey);
 }
 
 async function runOffscreenRecognize({ dataUrl, imageKey }) {
@@ -322,21 +388,23 @@ async function runOffscreenRecognize({ dataUrl, imageKey }) {
     throw new Error("OCR image missing — try the snip again.");
   }
 
-  // Always hand the image via session storage so the port stays small.
-  const key = await parkOcrImage(dataUrl, imageKey);
+  const parked = await parkOcrImage(dataUrl, imageKey);
   let lastErr;
 
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       await ensureOffscreen();
-      return await recognizeOverPort({ imageKey: key });
+      const result = await recognizeOverPort({
+        imageKey: parked.imageKey,
+        dataUrl: parked.dataUrl
+      });
+      forgetOcrImage(parked.imageKey);
+      return result;
     } catch (err) {
       lastErr = err;
-      // Image may still be in session (offscreen removes it after read).
-      const stillThere = await chrome.storage.session.get(key);
-      if (!stillThere[key] && dataUrl) {
-        await chrome.storage.session.set({ [key]: dataUrl });
-      }
+      // Keep memory park for retries; refresh session copy if possible.
+      ocrImageBag.set(parked.imageKey, parked.dataUrl);
+      await writeSessionKey(parked.imageKey, parked.dataUrl);
       if (!isTransientOcrStartError(err) && attempt === 0) {
         // One recovery: tear down a stuck offscreen host, then retry once.
         await closeOffscreen();
@@ -349,11 +417,7 @@ async function runOffscreenRecognize({ dataUrl, imageKey }) {
     }
   }
 
-  try {
-    await chrome.storage.session.remove(key);
-  } catch {
-    /* ignore */
-  }
+  forgetOcrImage(parked.imageKey);
   throw lastErr || new Error("OCR worker failed to start.");
 }
 
@@ -458,7 +522,13 @@ async function openOcrInTab(tabId, payload = {}) {
       // Fallback for oversized clipboard payloads: park in session, open access.
       const imageKey = `ocr-img-${Date.now()}-${Math.random().toString(16).slice(2)}`;
       try {
-        await chrome.storage.session.set({ [imageKey]: payload.imageSource });
+        ocrImageBag.set(imageKey, payload.imageSource);
+        const parked = await writeSessionKey(imageKey, payload.imageSource);
+        if (!parked) {
+          throw new Error(
+            "Clipboard image is too large to hand off to this tab. Open OCR on the page and use From clipboard."
+          );
+        }
         const res = await chrome.tabs.sendMessage(
           tabId,
           {
@@ -470,12 +540,12 @@ async function openOcrInTab(tabId, payload = {}) {
           { frameId: 0 }
         );
         if (!res?.ok) {
-          await chrome.storage.session.remove(imageKey).catch(() => {});
+          forgetOcrImage(imageKey);
           throw new Error(res?.error || "Could not open OCR on this page.");
         }
         return res;
       } catch (inner) {
-        await chrome.storage.session.remove(imageKey).catch(() => {});
+        forgetOcrImage(imageKey);
         throw new Error(
           inner?.message ||
             "Screenshot is too large to pass into OCR. Try a smaller Win+Shift+S snip, or use Capture region on page."

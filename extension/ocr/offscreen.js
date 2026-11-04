@@ -2,17 +2,23 @@
  * Offscreen OCR host — Tesseract worker runs in the extension origin.
  * Talks to the service worker over a named port (avoids nested sendMessage).
  *
- * Important: if the SW disconnects or a job times out, we terminate the
- * Tesseract worker. Leaving recognize() running after the UI gives up pegs
- * CPU and makes other Chrome tabs show “Page Unresponsive”.
+ * Images arrive over the port after ack (not chrome.storage.session — that
+ * API can be undefined in offscreen documents and was throwing
+ * "Cannot read properties of undefined (reading 'session')").
+ *
+ * If the SW disconnects or a job times out, we terminate the Tesseract
+ * worker so leftover recognize() does not freeze other Chrome tabs.
  */
 (() => {
   let workerPromise = null;
   let activePort = null;
   let activeJobId = null;
   let jobEpoch = 0;
+  /** @type {Map<string, (dataUrl: string) => void>} */
+  const pendingImages = new Map();
   const WORKER_BOOT_MS = 45000;
   const RECOGNIZE_MS = 60000;
+  const IMAGE_WAIT_MS = 15000;
 
   function extensionUrl(path) {
     return chrome.runtime.getURL(path);
@@ -50,6 +56,7 @@
     jobEpoch += 1;
     activeJobId = null;
     activePort = null;
+    pendingImages.clear();
     await killWorker();
     return reason;
   }
@@ -108,24 +115,16 @@
     };
   }
 
-  /** Image parked in session storage by the trusted service worker. */
-  async function recognizeFromKey(imageKey, epoch) {
-    if (!imageKey) {
-      throw new Error("OCR image missing — try the snip again.");
-    }
-    const bag = await chrome.storage.session.get(imageKey);
-    const dataUrl = bag[imageKey];
-    if (!dataUrl) {
-      throw new Error("OCR image expired — snip again, then use From clipboard.");
-    }
-    // Leave the key until recognize succeeds so the SW can retry on transient fails.
-    const result = await recognizeDataUrl(dataUrl, epoch);
-    try {
-      await chrome.storage.session.remove(imageKey);
-    } catch {
-      /* ignore */
-    }
-    return result;
+  function waitForImage(id) {
+    return withTimeout(
+      new Promise((resolve) => {
+        pendingImages.set(id, resolve);
+      }),
+      IMAGE_WAIT_MS,
+      "OCR image was not delivered to the worker. Try From clipboard again."
+    ).finally(() => {
+      pendingImages.delete(id);
+    });
   }
 
   function reply(port, payload) {
@@ -156,6 +155,11 @@
         reply(port, { type: "aborted", id: msg.id });
         return;
       }
+      if (msg?.type === "image") {
+        const deliver = pendingImages.get(msg.id);
+        if (deliver) deliver(msg.dataUrl);
+        return;
+      }
       if (msg?.type !== "recognize") return;
 
       const id = msg.id;
@@ -169,15 +173,15 @@
         reply(port, { type: "ack", id });
 
         try {
-          const result = msg.imageKey
-            ? await recognizeFromKey(msg.imageKey, epoch)
-            : await recognizeDataUrl(msg.dataUrl, epoch);
+          // Prefer inline dataUrl (legacy); otherwise wait for SW image push.
+          const dataUrl = msg.dataUrl || (await waitForImage(id));
+          const result = await recognizeDataUrl(dataUrl, epoch);
           if (epoch !== jobEpoch || activeJobId !== id) return;
           reply(port, { type: "result", id, ok: true, result });
         } catch (err) {
           if (epoch !== jobEpoch || activeJobId !== id) return;
           // Timed-out recognize often leaves the worker wedged — kill it.
-          if (/timed out|failed to load|canceled/i.test(err?.message || "")) {
+          if (/timed out|failed to load|canceled|not delivered/i.test(err?.message || "")) {
             await killWorker();
           }
           reply(port, {
