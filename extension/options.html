@@ -264,22 +264,18 @@
         <section class="settings-hotkeys" aria-label="Workflow hotkeys">
           <h3>Workflow hotkeys (Imprivata / LOA)</h3>
           <p class="field-hint">
-            Set <strong>Ctrl</strong>, <strong>Alt</strong>, and/or
-            <strong>Shift</strong> plus a letter — <strong>Ctrl+Alt+letter is
-            supported here</strong> (same as AHK). Or click
-            <strong>Record</strong> and press the full combo (Escape cancels).
-          </p>
-          <div id="workflow-hotkey-list" class="workflow-hotkey-list"></div>
-          <p class="field-hint">
+            Same bindings as
             <button type="button" class="linkish" id="open-chrome-shortcuts">
               chrome://extensions/shortcuts
             </button>
-            is optional for address-bar focus only. Chrome’s page
-            <em>cannot</em> assign Ctrl+Alt together (AltGr conflict) — use the
-            checkboxes above for Ctrl+Alt+letter.
+            — defaults <strong>Alt+L</strong>, <strong>Alt+I</strong>,
+            <strong>Alt+A</strong>, <strong>Alt+T</strong>, and
+            <strong>Alt+Shift+T</strong> (validate must be assigned there once;
+            Chrome only suggests four keys on install).
           </p>
-          <button type="button" class="btn-cancel" id="reset-workflow-hotkeys">
-            Reset workflow hotkeys to defaults
+          <div id="workflow-hotkey-list" class="workflow-hotkey-list"></div>
+          <button type="button" class="btn-cancel" id="refresh-workflow-hotkeys">
+            Refresh from Chrome shortcuts
           </button>
         </section>
 

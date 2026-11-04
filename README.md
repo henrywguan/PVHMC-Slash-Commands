@@ -12,7 +12,7 @@ Built for PVHMC’s Remedyforce / Salesforce workflows. Runs entirely in Chrome 
 |---|---|
 | **Author** | Henry Guan |
 | **Contact** | [Henry.guan@pvhmc.org](mailto:Henry.guan@pvhmc.org) |
-| **Version** | 0.5.11 |
+| **Version** | 0.5.12 |
 | **Chrome** | Manifest V3 · Chrome 114+ |
 | **Distribution** | Internal — load unpacked (or from a local/shared server folder) |
 
@@ -83,9 +83,9 @@ Ported from AHK/UIAutomation into Chrome DOM actions:
 
 | Hotkey | Slash | What it does |
 |--------|-------|----------------|
-| Ctrl+Alt+L / I / A | `/ilocate` `/isuspend` `/iactivate` | Imprivata locate / suspend / activate |
-| Ctrl+Alt+T | `/loafill` | Fill LOA Remedyforce fields from Description |
-| Ctrl+Alt+Shift+T | `/loacheck` | Validate LOA ticket only |
+| Alt+L / I / A | `/ilocate` `/isuspend` `/iactivate` | Imprivata locate / suspend / activate |
+| Alt+T | `/loafill` | Fill LOA Remedyforce fields from Description |
+| Alt+Shift+T | `/loacheck` | Validate LOA ticket only |
 
 Details: [docs/guide.md](docs/guide.md#service-desk-workflow-hotkeys).
 

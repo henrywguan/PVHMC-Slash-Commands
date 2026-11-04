@@ -3,8 +3,7 @@ import {
   saveCommands,
   upsertCommand,
   deleteCommand,
-  getSettings,
-  saveSettings
+  getSettings
 } from "./lib/storage.js";
 
 const FF = globalThis.PvhSlashFormFields;
@@ -26,9 +25,6 @@ let commands = [];
 let selectedId = null;
 let settings = { trigger: "/", enabled: true };
 let selectedDateFormat = "MM/dd/yyyy";
-/** @type {Record<string, {ctrl:boolean,alt:boolean,shift:boolean,key:string}>} */
-let draftHotkeys = {};
-let recordingHotkeyId = null;
 
 function uuid() {
   return crypto.randomUUID
@@ -241,127 +237,34 @@ document.getElementById("import-file").addEventListener("change", async (e) => {
   }
 });
 
-function cloneHotkeyMap(saved) {
-  const merged = Hotkeys.mergeBindings(saved);
-  const map = {};
-  merged.forEach((row) => {
-    map[row.id] = {
-      ctrl: !!row.ctrl,
-      alt: !!row.alt,
-      shift: !!row.shift,
-      key: row.key
-    };
-  });
-  return map;
-}
-
-function ensureDraftHotkey(id) {
-  if (!draftHotkeys[id]) {
-    const row = Hotkeys.mergeBindings(draftHotkeys).find((r) => r.id === id);
-    draftHotkeys[id] = {
-      ctrl: !!row?.ctrl,
-      alt: !!row?.alt,
-      shift: !!row?.shift,
-      key: row?.key || ""
-    };
-  }
-  return draftHotkeys[id];
-}
-
-function renderWorkflowHotkeys() {
+async function renderWorkflowHotkeys() {
   if (!hotkeyListEl || !Hotkeys) return;
-  const rows = Hotkeys.mergeBindings(draftHotkeys);
+  let commandList = [];
+  try {
+    commandList = (await chrome.commands.getAll()) || [];
+  } catch {
+    commandList = [];
+  }
+  const rows = Hotkeys.mergeChromeCommands(commandList);
   hotkeyListEl.innerHTML = rows
     .map((row) => {
-      const recording = recordingHotkeyId === row.id;
-      const combo = Hotkeys.formatBinding(row);
+      const combo = row.assigned ? row.shortcut : row.suggested;
+      const unset = !row.assigned;
       return `<div class="workflow-hotkey-row" data-id="${escape(row.id)}">
         <div class="workflow-hotkey-label">${escape(row.label)}</div>
-        <div class="workflow-hotkey-editors" role="group" aria-label="${escape(
-          row.label
-        )} modifiers">
-          <label class="workflow-hotkey-mod"><input type="checkbox" data-mod="ctrl" data-id="${escape(
-            row.id
-          )}" ${row.ctrl ? "checked" : ""} /> Ctrl</label>
-          <label class="workflow-hotkey-mod"><input type="checkbox" data-mod="alt" data-id="${escape(
-            row.id
-          )}" ${row.alt ? "checked" : ""} /> Alt</label>
-          <label class="workflow-hotkey-mod"><input type="checkbox" data-mod="shift" data-id="${escape(
-            row.id
-          )}" ${row.shift ? "checked" : ""} /> Shift</label>
-          <input
-            type="text"
-            class="workflow-hotkey-key"
-            data-id="${escape(row.id)}"
-            maxlength="1"
-            value="${escape((row.key || "").toUpperCase())}"
-            aria-label="Letter key"
-            placeholder="Key"
-          />
-        </div>
-        <code class="workflow-hotkey-combo${recording ? " is-recording" : ""}">${
-          recording ? "Press Ctrl+Alt+letter…" : escape(combo)
-        }</code>
-        <button type="button" class="btn-cancel workflow-hotkey-change" data-id="${escape(
-          row.id
-        )}">${recording ? "Listening…" : "Record"}</button>
+        <code class="workflow-hotkey-combo${unset ? " is-unset" : ""}">${escape(
+          combo
+        )}${unset ? " (set in Chrome shortcuts)" : ""}</code>
       </div>`;
     })
     .join("");
-}
-
-function stopHotkeyRecording() {
-  recordingHotkeyId = null;
-  renderWorkflowHotkeys();
-}
-
-function onHotkeyCapture(e) {
-  if (!recordingHotkeyId) return;
-  if (e.key === "Escape") {
-    e.preventDefault();
-    e.stopPropagation();
-    stopHotkeyRecording();
-    return;
-  }
-  // Ignore bare modifier presses; wait for the letter while Ctrl/Alt may both be held.
-  if (!e.ctrlKey && !e.altKey) return;
-  const key = Hotkeys?.keyFromEvent?.(e) || "";
-  if (!key) {
-    // Live preview of held modifiers before the letter arrives.
-    const comboEl = hotkeyListEl?.querySelector(
-      `.workflow-hotkey-row[data-id="${CSS.escape(recordingHotkeyId)}"] .workflow-hotkey-combo`
-    );
-    if (comboEl) {
-      const parts = [];
-      if (e.ctrlKey) parts.push("Ctrl");
-      if (e.altKey) parts.push("Alt");
-      if (e.shiftKey) parts.push("Shift");
-      parts.push("…");
-      comboEl.textContent = parts.join("+");
-    }
-    return;
-  }
-
-  e.preventDefault();
-  e.stopPropagation();
-  // Explicitly keep BOTH Ctrl and Alt when held (Chrome shortcuts page cannot).
-  draftHotkeys[recordingHotkeyId] = {
-    ctrl: !!e.ctrlKey,
-    alt: !!e.altKey,
-    shift: !!e.shiftKey,
-    key
-  };
-  recordingHotkeyId = null;
-  renderWorkflowHotkeys();
 }
 
 document.getElementById("open-settings").addEventListener("click", async () => {
   const s = await getSettings();
   document.getElementById("set-enabled").checked = s.enabled !== false;
   document.getElementById("set-trigger").value = s.trigger || "/";
-  draftHotkeys = cloneHotkeyMap(s.workflowHotkeys);
-  recordingHotkeyId = null;
-  renderWorkflowHotkeys();
+  await renderWorkflowHotkeys();
   settingsDialog.showModal();
 });
 
@@ -370,66 +273,26 @@ document.getElementById("settings-form").addEventListener("submit", async (e) =>
   if (submitter?.value === "cancel") return;
   e.preventDefault();
   const trigger = (document.getElementById("set-trigger").value || "/").slice(0, 3);
-  settings = await saveSettings({
+  const next = {
+    ...(await getSettings()),
     enabled: document.getElementById("set-enabled").checked,
-    trigger,
-    workflowHotkeys: draftHotkeys
-  });
-  recordingHotkeyId = null;
+    trigger
+  };
+  // Drop legacy in-page Ctrl+Alt overrides (chrome.commands is the source of truth).
+  delete next.workflowHotkeys;
+  await chrome.storage.local.set({ settings: next });
+  settings = next;
   settingsDialog.close();
 });
 
-hotkeyListEl?.addEventListener("click", (e) => {
-  const btn = e.target.closest?.(".workflow-hotkey-change");
-  if (!btn) return;
-  recordingHotkeyId = btn.getAttribute("data-id");
-  renderWorkflowHotkeys();
-});
-
-hotkeyListEl?.addEventListener("change", (e) => {
-  const mod = e.target?.dataset?.mod;
-  const id = e.target?.dataset?.id;
-  if (!mod || !id || e.target.type !== "checkbox") return;
-  const binding = ensureDraftHotkey(id);
-  binding[mod] = !!e.target.checked;
-  // Require at least one of Ctrl/Alt so the combo stays usable.
-  if (!binding.ctrl && !binding.alt) {
-    binding.ctrl = true;
-  }
-  recordingHotkeyId = null;
-  renderWorkflowHotkeys();
-});
-
-hotkeyListEl?.addEventListener("input", (e) => {
-  const input = e.target?.classList?.contains("workflow-hotkey-key")
-    ? e.target
-    : null;
-  if (!input) return;
-  const id = input.dataset.id;
-  if (!id) return;
-  const binding = ensureDraftHotkey(id);
-  const key = Hotkeys.normalizeKey(input.value);
-  binding.key = key;
-  input.value = key ? key.toUpperCase() : "";
-  // Keep combo preview in sync without full re-render (preserves focus).
-  const comboEl = input
-    .closest(".workflow-hotkey-row")
-    ?.querySelector(".workflow-hotkey-combo");
-  if (comboEl) comboEl.textContent = Hotkeys.formatBinding(binding);
-});
-
-document.getElementById("reset-workflow-hotkeys")?.addEventListener("click", () => {
-  draftHotkeys = cloneHotkeyMap(null);
-  recordingHotkeyId = null;
-  renderWorkflowHotkeys();
+document.getElementById("refresh-workflow-hotkeys")?.addEventListener("click", () => {
+  void renderWorkflowHotkeys();
 });
 
 document.getElementById("open-chrome-shortcuts")?.addEventListener("click", () => {
   // chrome:// URLs cannot be opened via <a>; use tabs API.
   chrome.tabs.create({ url: "chrome://extensions/shortcuts" });
 });
-
-document.addEventListener("keydown", onHotkeyCapture, true);
 
 function insertAtCursor(textarea, text) {
   Expand.insertAtCaret(textarea, text, 0);

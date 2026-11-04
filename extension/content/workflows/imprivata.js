@@ -106,7 +106,7 @@
   }
 
   function canRunHere() {
-    // Prefer real UI; also allow known IG hosts so Ctrl+Alt+L is never silent.
+    // Prefer real UI; also allow known IG hosts so Alt+L is never silent.
     if (isImprivataHost() || titleLooksLikeImprivata()) return true;
     return hasSearchUi();
   }
