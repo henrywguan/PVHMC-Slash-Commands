@@ -143,9 +143,9 @@ Open the LOA ticket so Description and Short Description are visible (including 
 
 The **Ctrl+Alt+…** hotkeys are handled in-page (same combos as the old AHK scripts). Focus can be on the Salesforce shell — the extension asks every frame to run the workflow so Imprivata iframes still respond.
 
-**Change the macros:** Options → gear → **Workflow hotkeys** → **Change**, then press a new combo (must include Ctrl or Alt). Reset restores the AHK defaults.
+**Change the macros:** Options → gear → **Workflow hotkeys**. Check **Ctrl** and **Alt** (and Shift if needed), type the letter, or use **Record**. **Ctrl+Alt+letter is fully supported** in this editor. Reset restores the AHK defaults.
 
-Chrome’s `commands` API **rejects Ctrl+Alt** as a suggested shortcut (AltGr conflict), so those keys are not pre-bound in the manifest. Optional global shortcuts (work even when focus is in the address bar) can still be assigned manually at `chrome://extensions/shortcuts` using allowed combos such as **Ctrl+Shift+…**.
+`chrome://extensions/shortcuts` is only for optional *global* shortcuts (address bar focused). Chrome’s UI **cannot** bind Ctrl+Alt together (AltGr conflict) — that is a browser limit, not ours. Use Options checkboxes for Ctrl+Alt+letter page hotkeys.
 
 ### Selector drift
 
