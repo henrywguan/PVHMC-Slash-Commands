@@ -1,6 +1,6 @@
 # User guide
 
-A short tour of shortcuts, form fields, and on-device OCR for **PVHMC Slash Commands** (v0.4.6).
+A short tour of shortcuts, form fields, OCR, and service-desk workflow hotkeys for **PVHMC Slash Commands** (v0.5.0).
 
 ## Shortcuts
 
@@ -116,13 +116,50 @@ If a field is not visible in the image, it is marked **Missing**.
 
 ---
 
+## Service-desk workflow hotkeys
+
+Chrome-only ports of the old AHK + UIAutomation scripts. They click and fill **page DOM** (not Windows UI). Hotkeys only fire when the matching UI is present in the tab.
+
+### Imprivata Identity Governance
+
+| Hotkey | Slash | Action |
+|--------|-------|--------|
+| Ctrl+Alt+L | `/ilocate` | Search → locate / pick user |
+| Ctrl+Alt+I | `/isuspend` | Search → Suspend |
+| Ctrl+Alt+A | `/iactivate` | Search → Activate |
+
+Prompts ask Full Name vs Employee ID, then run the same search + action flow as the AHK script.
+
+### Remedyforce LOA ticket
+
+| Hotkey | Slash | Action |
+|--------|-------|--------|
+| Ctrl+Alt+T | `/loafill` | Parse Description, validate Short Description, fill Best Contact / Status / Request Definition / Urgency |
+| Ctrl+Alt+Shift+T | `/loacheck` | Validate only (no field writes) |
+
+Open the LOA ticket so Description and Short Description are visible (including inside iframes).
+
+### Chrome shortcut settings
+
+Suggested keys are registered in the extension. Remap anytime at `chrome://extensions/shortcuts`.  
+**Note:** Chrome only auto-suggests four shortcuts — assign **LOA Validate** (Ctrl+Alt+Shift+T) there if it is blank. Page-focused Ctrl+Alt+Shift+T still works via the content script.
+
+### Selector drift
+
+Remedyforce Visualforce field ids (`j_id…`) can change when the page layout changes. Selectors live in `extension/content/workflows/selectors.js`. If a workflow cannot find a field, update the ids there (DevTools → inspect the input → copy `id`) and reload the extension.
+
+Existing text snippets `/loa` and `/roa` are unchanged — they only insert ticket notes.
+
+---
+
 ## Tips for Remedyforce
 
 - Keep Messages ticket-ready: greeting, facts, next steps, signature.  
 - Use dropdowns for priority / category so wording stays consistent.  
 - Pair `/ocr` with a triage or intake shortcut when you start from a screenshot.  
 - Exact short shortcuts (`/hg`, `/sd`, `/u`) are ideal for signatures and stock phrases — they fire as soon as you finish typing them.  
-- Export your library before major Chrome profile changes.
+- Export your library before major Chrome profile changes.  
+- Use `/loafill` / Ctrl+Alt+T on LOA tickets after the description is filled in.
 
 ---
 

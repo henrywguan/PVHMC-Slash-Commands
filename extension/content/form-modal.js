@@ -4,10 +4,16 @@
  */
 (function (root) {
   /**
-   * @param {{ name: string, fields: Array }} opts
+   * @param {{ name: string, fields: Array, subtitle?: string, submitLabel?: string, cancelLabel?: string }} opts
    * @returns {Promise<Record<string, string|boolean>|null>}
    */
-  function promptFormFields({ name, fields }) {
+  function promptFormFields({
+    name,
+    fields,
+    subtitle = "Complete the fields, then insert into the ticket.",
+    submitLabel = "Insert",
+    cancelLabel = "Cancel"
+  }) {
     return new Promise((resolve) => {
       const overlay = document.createElement("div");
       overlay.className = "pvh-slash-overlay";
@@ -16,11 +22,15 @@
       const modal = document.createElement("div");
       modal.className = "pvh-slash-modal";
       modal.innerHTML = `<h2>${escape(name || "Fill fields")}</h2>
-        <p class="sub">Complete the fields, then insert into the ticket.</p>
+        <p class="sub">${escape(subtitle)}</p>
         <form class="pvh-slash-form"></form>
         <div class="pvh-slash-actions">
-          <button type="button" class="pvh-slash-cancel">Cancel</button>
-          <button type="button" class="pvh-slash-insert">Insert</button>
+          <button type="button" class="pvh-slash-cancel">${escape(
+            cancelLabel
+          )}</button>
+          <button type="button" class="pvh-slash-insert">${escape(
+            submitLabel
+          )}</button>
         </div>`;
 
       const form = modal.querySelector("form");

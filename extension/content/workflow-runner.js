@@ -1,0 +1,348 @@
+/**
+ * DOM helpers for Chrome-only service-desk workflows.
+ */
+(function (root) {
+  function sleep(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  function visible(el) {
+    if (!el || el.nodeType !== 1) return false;
+    const style = window.getComputedStyle(el);
+    if (style.display === "none" || style.visibility === "hidden") return false;
+    if (Number(style.opacity) === 0) return false;
+    const rect = el.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0;
+  }
+
+  function normalizeText(s) {
+    return String(s || "")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function accessibleName(el) {
+    if (!el) return "";
+    return normalizeText(
+      el.getAttribute("aria-label") ||
+        el.getAttribute("title") ||
+        el.getAttribute("placeholder") ||
+        el.getAttribute("name") ||
+        el.value ||
+        el.textContent
+    );
+  }
+
+  function queryAll(selector, root = document) {
+    try {
+      return Array.from(root.querySelectorAll(selector));
+    } catch {
+      return [];
+    }
+  }
+
+  function findById(id, root = document) {
+    if (!id) return null;
+    const escaped =
+      typeof CSS !== "undefined" && CSS.escape ? CSS.escape(id) : id;
+    return (
+      root.getElementById(id) ||
+      root.querySelector(`#${escaped}`) ||
+      root.querySelector(`[id="${id.replace(/"/g, '\\"')}"]`)
+    );
+  }
+
+  function findByIds(ids, root = document) {
+    for (const id of ids || []) {
+      const el = findById(id, root);
+      if (el) return el;
+    }
+    return null;
+  }
+
+  function findBySelectors(selectors, root = document) {
+    for (const sel of selectors || []) {
+      const el = queryAll(sel, root).find(visible);
+      if (el) return el;
+    }
+    return null;
+  }
+
+  function labelForControl(el) {
+    if (!el) return "";
+    if (el.id) {
+      const byFor = document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
+      if (byFor) return normalizeText(byFor.textContent);
+    }
+    const wrap = el.closest("label");
+    if (wrap) return normalizeText(wrap.textContent);
+    const prev = el.previousElementSibling;
+    if (prev && /label|span|div|td|th/i.test(prev.tagName)) {
+      return normalizeText(prev.textContent);
+    }
+    const cell = el.closest("td, th, .slds-form-element, .form-element");
+    if (cell) {
+      const lab = cell.querySelector("label, .slds-form-element__label");
+      if (lab) return normalizeText(lab.textContent);
+    }
+    return "";
+  }
+
+  function findByLabel(labels, root = document) {
+    const wanted = (labels || []).map((l) => normalizeText(l).toLowerCase());
+    if (!wanted.length) return null;
+
+    const candidates = queryAll(
+      "input, textarea, select, [contenteditable='true'], [role='combobox'], [role='textbox']",
+      root
+    ).filter(visible);
+
+    for (const el of candidates) {
+      const label = labelForControl(el).toLowerCase();
+      const name = accessibleName(el).toLowerCase();
+      if (wanted.some((w) => label === w || label.includes(w) || name === w)) {
+        return el;
+      }
+    }
+
+    for (const labelEl of queryAll("label", root)) {
+      const text = normalizeText(labelEl.textContent).toLowerCase();
+      if (!wanted.some((w) => text === w || text.includes(w))) continue;
+      if (labelEl.control && visible(labelEl.control)) return labelEl.control;
+      const nested = labelEl.querySelector(
+        "input, textarea, select, [contenteditable='true']"
+      );
+      if (nested && visible(nested)) return nested;
+    }
+    return null;
+  }
+
+  function findButtonByName(names, root = document) {
+    const wanted = (names || []).map((n) => normalizeText(n).toLowerCase());
+    const nodes = queryAll(
+      "button, input[type='button'], input[type='submit'], [role='button'], a.button, .btn",
+      root
+    );
+    for (const el of nodes) {
+      if (!visible(el)) continue;
+      const name = accessibleName(el).toLowerCase();
+      const value = normalizeText(el.value).toLowerCase();
+      if (wanted.some((w) => name === w || value === w || name.includes(w))) {
+        return el;
+      }
+    }
+    return null;
+  }
+
+  function setNativeValue(el, value) {
+    if (!el) return false;
+    const tag = el.tagName;
+    const str = String(value ?? "");
+
+    if (tag === "SELECT") {
+      const opts = Array.from(el.options);
+      let match = opts.find(
+        (o) => normalizeText(o.text).toLowerCase() === str.toLowerCase()
+      );
+      if (!match) {
+        match = opts.find((o) =>
+          normalizeText(o.text).toLowerCase().includes(str.toLowerCase())
+        );
+      }
+      if (!match) {
+        match = opts.find(
+          (o) => normalizeText(o.value).toLowerCase() === str.toLowerCase()
+        );
+      }
+      if (!match) return false;
+      el.value = match.value;
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+      return true;
+    }
+
+    if (tag === "INPUT" || tag === "TEXTAREA") {
+      const proto =
+        tag === "TEXTAREA"
+          ? window.HTMLTextAreaElement.prototype
+          : window.HTMLInputElement.prototype;
+      const desc = Object.getOwnPropertyDescriptor(proto, "value");
+      if (desc?.set) desc.set.call(el, str);
+      else el.value = str;
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+      return true;
+    }
+
+    if (el.isContentEditable) {
+      el.focus();
+      el.textContent = str;
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      return true;
+    }
+
+    if ("value" in el) {
+      el.value = str;
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+      return true;
+    }
+    return false;
+  }
+
+  function click(el) {
+    if (!el) return false;
+    el.scrollIntoView({ block: "center", inline: "nearest" });
+    el.focus?.();
+    el.dispatchEvent(
+      new MouseEvent("mousedown", { bubbles: true, cancelable: true, view: window })
+    );
+    el.dispatchEvent(
+      new MouseEvent("mouseup", { bubbles: true, cancelable: true, view: window })
+    );
+    el.click();
+    return true;
+  }
+
+  function highlight(el, ms = 1600) {
+    if (!el) return;
+    const prev = el.style.outline;
+    const prevOffset = el.style.outlineOffset;
+    el.style.outline = "3px solid #a33d5c";
+    el.style.outlineOffset = "2px";
+    setTimeout(() => {
+      el.style.outline = prev;
+      el.style.outlineOffset = prevOffset;
+    }, ms);
+  }
+
+  async function waitFor(fn, timeout = 5000, interval = 50) {
+    const start = Date.now();
+    let lastErr;
+    while (Date.now() - start < timeout) {
+      try {
+        const result = await fn();
+        if (result) return result;
+      } catch (err) {
+        lastErr = err;
+      }
+      await sleep(interval);
+    }
+    if (lastErr) throw lastErr;
+    throw new Error("Timed out waiting for page element.");
+  }
+
+  async function waitForSelector(selector, timeout = 5000, root = document) {
+    return waitFor(() => {
+      const el = queryAll(selector, root).find(visible);
+      return el || null;
+    }, timeout);
+  }
+
+  async function dismissOkDialogs(names, count = 3, root = document) {
+    const labels = names || ["OK", "Ok", "Confirm", "Yes"];
+    for (let i = 0; i < count; i++) {
+      try {
+        const btn = await waitFor(
+          () => findButtonByName(labels, root),
+          2500,
+          100
+        );
+        click(btn);
+        await sleep(400);
+      } catch {
+        break;
+      }
+    }
+  }
+
+  /**
+   * Try to select a filter / combobox option by visible label.
+   * Supports native <select>, listbox roles, and clickable menu items.
+   */
+  async function selectNamedOption(currentControl, targetLabel, root = document) {
+    const target = normalizeText(targetLabel);
+    if (!currentControl) return false;
+
+    if (currentControl.tagName === "SELECT") {
+      return setNativeValue(currentControl, target);
+    }
+
+    click(currentControl);
+    await sleep(200);
+
+    const optionSelectors = [
+      '[role="option"]',
+      '[role="menuitem"]',
+      '[role="listbox"] [role="option"]',
+      "li",
+      ".select2-result",
+      ".slds-listbox__option",
+      "option"
+    ];
+
+    for (const sel of optionSelectors) {
+      const opts = queryAll(sel, root).filter(visible);
+      const match = opts.find(
+        (o) =>
+          normalizeText(o.textContent).toLowerCase() === target.toLowerCase()
+      );
+      if (match) {
+        click(match);
+        await sleep(200);
+        return true;
+      }
+    }
+
+    // Fallback: type the label into a focused combobox input.
+    const active = document.activeElement;
+    if (active && (active.tagName === "INPUT" || active.isContentEditable)) {
+      setNativeValue(active, target);
+      await sleep(150);
+      active.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "Enter",
+          code: "Enter",
+          bubbles: true,
+          cancelable: true
+        })
+      );
+      await sleep(200);
+      return true;
+    }
+
+    return false;
+  }
+
+  function readValue(el) {
+    if (!el) return "";
+    if (el.tagName === "SELECT") {
+      const opt = el.selectedOptions?.[0];
+      return normalizeText(opt?.text || el.value);
+    }
+    if ("value" in el && el.value != null) return String(el.value);
+    return normalizeText(el.textContent);
+  }
+
+  root.PvhWorkflowRunner = {
+    sleep,
+    visible,
+    normalizeText,
+    accessibleName,
+    queryAll,
+    findById,
+    findByIds,
+    findBySelectors,
+    findByLabel,
+    findButtonByName,
+    setNativeValue,
+    click,
+    highlight,
+    waitFor,
+    waitForSelector,
+    dismissOkDialogs,
+    selectNamedOption,
+    readValue,
+    labelForControl
+  };
+})(typeof globalThis !== "undefined" ? globalThis : self);

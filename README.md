@@ -1,6 +1,6 @@
 # PVHMC Slash Commands
 
-Type `/` in any text field → exact shortcuts run instantly → otherwise pick from the menu and insert ticket-ready text.
+Type `/` in any text field → exact shortcuts run instantly → otherwise pick from the menu and insert ticket-ready text. Service-desk hotkeys automate Imprivata and LOA ticket fields in-page.
 
 Built for PVHMC’s Remedyforce / Salesforce workflows. Runs entirely in Chrome — no cloud API, no Chrome Web Store publish. Load it unpacked and you’re set.
 
@@ -12,7 +12,7 @@ Built for PVHMC’s Remedyforce / Salesforce workflows. Runs entirely in Chrome 
 |---|---|
 | **Author** | Henry Guan |
 | **Contact** | [Henry.guan@pvhmc.org](mailto:Henry.guan@pvhmc.org) |
-| **Version** | 0.4.6 |
+| **Version** | 0.5.0 |
 | **Chrome** | Manifest V3 · Chrome 114+ |
 | **Distribution** | Internal — load unpacked (or from a local/shared server folder) |
 
@@ -78,6 +78,17 @@ One shortcut can ask for caller name, priority, impact, and more before it inser
 
 **Guide:** [docs/form-fields.md](docs/form-fields.md) · also **Options → Form fields guide**
 
+### Workflow hotkeys (Imprivata + LOA)
+Ported from AHK/UIAutomation into Chrome DOM actions:
+
+| Hotkey | Slash | What it does |
+|--------|-------|----------------|
+| Ctrl+Alt+L / I / A | `/ilocate` `/isuspend` `/iactivate` | Imprivata locate / suspend / activate |
+| Ctrl+Alt+T | `/loafill` | Fill LOA Remedyforce fields from Description |
+| Ctrl+Alt+Shift+T | `/loacheck` | Validate LOA ticket only |
+
+Details: [docs/guide.md](docs/guide.md#service-desk-workflow-hotkeys).
+
 ### On-device OCR
 Start from `/ocr`, the toolbar popup (drop image or capture region), or the Options Message toolbar (insert plain text into a shortcut). Recognition is local (Tesseract). Intake mode produces:
 
@@ -133,11 +144,13 @@ Seeded from `extension/data/sample-commands.json` (Service Desk library):
 | `/em` | Emailed Ticket - Service Desk |
 | `/report` | Reporting |
 | `/power` | Powerchart |
-| `/loa` | Inactivate User |
-| `/roa` | Activate User |
+| `/loa` | Inactivate User (ticket note) |
+| `/roa` | Activate User (ticket note) |
 | `/create` | New Office Staff User |
 | `/extend` | Office Staff Extension |
 | `/ocr` | Built-in OCR intake checklist |
+| `/ilocate` `/isuspend` `/iactivate` | Imprivata UI workflows |
+| `/loafill` `/loacheck` | LOA ticket fill / validate |
 
 Export / import your library anytime from the options page (JSON). Your personal shortcuts survive extension updates.
 

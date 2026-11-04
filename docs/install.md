@@ -21,7 +21,7 @@ PVHMC Slash Commands is an **unpacked** Chrome extension. You load the `extensio
 
 1. Open any webpage with a text box (or a Remedyforce ticket).
 2. Click into the field and type `/`.
-3. You should see seeded shortcuts such as `/hg`, `/prapi`, `/sd`, `/apr`, and the built-in `/ocr`.
+3. You should see seeded shortcuts such as `/hg`, `/prapi`, `/sd`, `/apr`, and builtins like `/ocr`, `/ilocate`, `/loafill`.
 
 If the menu does not appear:
 
