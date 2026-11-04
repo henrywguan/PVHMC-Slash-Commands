@@ -146,13 +146,22 @@
       return;
     }
     await loadTemplate();
-    setStatus("Recognizing text (on-device)…");
+    setStatus("Preparing image…");
     try {
       lastResult = await Engine.recognize(imageSource, {
         threshold: template?.confidenceThreshold || 70,
         onProgress: (m) => {
-          if (m?.status === "recognizing text" && m.progress != null) {
-            setStatus(`Recognizing… ${Math.round(m.progress * 100)}%`);
+          const status = m?.status || "";
+          if (status === "preparing image") {
+            setStatus("Preparing image…");
+          } else if (status === "starting OCR") {
+            setStatus("Starting OCR engine…");
+          } else if (status === "recognizing text") {
+            if (m.progress != null && m.progress > 0 && m.progress < 1) {
+              setStatus(`Recognizing… ${Math.round(m.progress * 100)}%`);
+            } else {
+              setStatus("Recognizing text (on-device)…");
+            }
           }
         }
       });

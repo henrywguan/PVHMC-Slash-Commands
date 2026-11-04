@@ -6,6 +6,7 @@
  * Images are sent to the service worker as data URLs (not written from
  * content scripts into chrome.storage.session — that API is blocked in
  * untrusted contexts by default and was misreported as "too large").
+ * The service worker parks the image and hands the offscreen host a key.
  */
 (function (root) {
   const DEFAULT_THRESHOLD = 70;
@@ -91,16 +92,21 @@
     return html;
   }
 
+  function notifyProgress(options, status, progress) {
+    if (typeof options.onProgress === "function") {
+      options.onProgress({ status, progress });
+    }
+  }
+
   async function recognize(imageSource, options = {}) {
     const threshold = options.threshold ?? DEFAULT_THRESHOLD;
-    if (typeof options.onProgress === "function") {
-      options.onProgress({ status: "recognizing text", progress: 0 });
-    }
 
+    notifyProgress(options, "preparing image", null);
     const canvas = await prepareImage(imageSource, options.maxSide || 1600);
     // JPEG keeps message size down vs PNG for full-tab crops.
     const dataUrl = canvas.toDataURL("image/jpeg", 0.92);
 
+    notifyProgress(options, "starting OCR", null);
     const res = await chrome.runtime.sendMessage({
       type: "pvh-ocr-recognize",
       dataUrl
@@ -112,9 +118,7 @@
 
     const raw = res.result || {};
     const words = wordsFromRaw(raw.words, threshold);
-    if (typeof options.onProgress === "function") {
-      options.onProgress({ status: "recognizing text", progress: 1 });
-    }
+    notifyProgress(options, "recognizing text", 1);
     return {
       text: (raw.text || "").trim(),
       confidence: Number(raw.confidence) || 0,
