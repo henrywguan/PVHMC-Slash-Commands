@@ -35,6 +35,7 @@
     }
   }
 
+  /** @param {string|null} hintText precomputed innerText, or null to read body; skip body when "". */
   function hasFilterControl(hintText) {
     const r = R();
     const s = Sel();
@@ -51,6 +52,7 @@
         );
       if (named) return true;
     }
+    if (hintText === "") return false;
     const text = (hintText ?? bodyHintText()).toLowerCase();
     return s.filterLabels.some((label) =>
       text.includes(String(label).toLowerCase())

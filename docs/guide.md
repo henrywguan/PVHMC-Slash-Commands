@@ -118,7 +118,7 @@ If a field is not visible in the image, it is marked **Missing**.
 
 ## Service-desk workflow hotkeys
 
-Chrome-only ports of the old AHK + UIAutomation scripts. They click and fill **page DOM** (not Windows UI). On PVHMC Imprivata (`pvhvpwidgapp.pvhmc.org`) the hotkeys are always eligible; you should see a short “starting workflow…” toast, then the search prompt (or a clear error).
+Chrome-only ports of the old AHK + UIAutomation scripts. They click and fill **page DOM** (not Windows UI). On PVHMC Imprivata (`pvhvpwidgapp.pvhmc.org`) the hotkeys are always eligible — you should get the search prompt, or a clear error toast if the UI isn’t found.
 
 ### Imprivata Identity Governance
 
