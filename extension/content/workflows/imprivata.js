@@ -179,31 +179,49 @@
     return pool[0];
   }
 
+  async function readCurrentFilter() {
+    return filterLabelOf(getFilterControl()) || lastFilter || "";
+  }
+
   async function selectFilter(target) {
     const r = R();
     const s = Sel();
-    const control = getFilterControl();
-    if (!control) throw new Error("Imprivata search filter dropdown not found.");
+    const want = String(target).toLowerCase();
 
-    const current = filterLabelOf(control) || lastFilter;
-    if (
-      current &&
-      current.toLowerCase() === String(target).toLowerCase()
-    ) {
-      lastFilter = target;
-      return true;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const control = getFilterControl();
+      if (!control) {
+        throw new Error("Imprivata search filter dropdown not found.");
+      }
+
+      const current = filterLabelOf(control) || lastFilter;
+      if (current && current.toLowerCase() === want) {
+        lastFilter = target;
+        return true;
+      }
+
+      // Same ordered list the AHK script used (Down/Up from current position).
+      await r.selectNamedOption(control, target, document, {
+        orderedLabels: s.filterLabels,
+        currentLabel: current || lastFilter || s.filterLabels[0]
+      });
+      await r.sleep(400);
+
+      const after = await readCurrentFilter();
+      if (after && after.toLowerCase() === want) {
+        lastFilter = target;
+        return true;
+      }
+
+      // Close a stuck menu, then retry — never type into the wrong filter.
+      r.fireKey(getFilterControl() || control, "Escape", "Escape");
+      await r.sleep(220);
+      if (after) lastFilter = after;
     }
 
-    // Same ordered list the AHK script used (Down/Up from current position).
-    const ok = await r.selectNamedOption(control, target, document, {
-      orderedLabels: s.filterLabels,
-      currentLabel: current || s.filterLabels[0]
-    });
-    if (!ok) throw new Error(`Failed selecting filter: ${target}`);
-
-    lastFilter = target;
-    await r.sleep(350);
-    return true;
+    throw new Error(
+      `Failed selecting filter: ${target} (still on "${(await readCurrentFilter()) || "unknown"}")`
+    );
   }
 
   async function setSearchValue(value) {
@@ -309,21 +327,20 @@
   async function runSearch(criteria) {
     const r = R();
     if (criteria.searchType === "FullName") {
-      await selectFilter("First name");
-      await setSearchValue(criteria.firstName);
-      await clickSearch();
-      try {
-        await waitForUserResults(6000);
-      } catch {
-        // Still continue to last-name refine — first-name-only can be empty.
-      }
-      await r.sleep(400);
-
+      // One filter switch only: Last name is more selective than First name.
+      // Previously we typed First→Search→Last; if Last failed to switch, the
+      // shared search box overwrote "Henry" with "guan" while still on First.
       await selectFilter("Last name");
       await setSearchValue(criteria.lastName);
       await clickSearch();
       await r.sleep(80);
-      return waitForUserResults(6000);
+      const links = await waitForUserResults(6000);
+      const first = String(criteria.firstName || "").toLowerCase();
+      if (!first || !links?.length) return links;
+      const refined = links.filter((el) =>
+        r.normalizeText(el.textContent).toLowerCase().includes(first)
+      );
+      return refined.length ? refined : links;
     }
 
     await selectFilter("Employee Number");
