@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "PVHMC Slash Commands",
   "short_name": "PVHMC Slash",
-  "description": "Slash commands, form fields, and on-device OCR for Remedyforce / Chrome text fields. Author: Henry Guan. Contact: Henry.guan@pvhmc.org",
-  "version": "0.4.6",
+  "description": "Slash commands, form fields, on-device OCR, and service-desk workflow hotkeys for Remedyforce / Imprivata. Author: Henry Guan. Contact: Henry.guan@pvhmc.org",
+  "version": "0.5.0",
   "homepage_url": "https://github.com/henrywguan/PVHMC-Slash-Commands",
   "minimum_chrome_version": "114",
   "icons": {
@@ -27,6 +27,39 @@
     "service_worker": "background.js",
     "type": "module"
   },
+  "commands": {
+    "imprivata-suspend": {
+      "suggested_key": {
+        "default": "Ctrl+Alt+I",
+        "mac": "MacCtrl+Alt+I"
+      },
+      "description": "Imprivata: Suspend user"
+    },
+    "imprivata-activate": {
+      "suggested_key": {
+        "default": "Ctrl+Alt+A",
+        "mac": "MacCtrl+Alt+A"
+      },
+      "description": "Imprivata: Activate user"
+    },
+    "imprivata-locate": {
+      "suggested_key": {
+        "default": "Ctrl+Alt+L",
+        "mac": "MacCtrl+Alt+L"
+      },
+      "description": "Imprivata: Locate user"
+    },
+    "loa-process": {
+      "suggested_key": {
+        "default": "Ctrl+Alt+T",
+        "mac": "MacCtrl+Alt+T"
+      },
+      "description": "LOA: Process Remedyforce ticket"
+    },
+    "loa-validate": {
+      "description": "LOA: Validate Remedyforce ticket (assign Ctrl+Alt+Shift+T in chrome://extensions/shortcuts)"
+    }
+  },
   "content_scripts": [
     {
       "matches": ["<all_urls>"],
@@ -34,11 +67,18 @@
         "lib/form-fields.js",
         "lib/expand.js",
         "content/form-modal.js",
+        "content/workflow-ui.js",
+        "content/workflow-runner.js",
+        "content/workflows/selectors.js",
+        "content/workflows/imprivata.js",
+        "content/workflows/loa.js",
+        "content/workflow-bridge.js",
         "content/content.js"
       ],
       "css": [
         "content/content.css",
         "content/form-modal.css",
+        "content/workflow.css",
         "content/ocr-panel.css"
       ],
       "all_frames": true,

@@ -9,14 +9,29 @@ const CONTENT_JS = [
   "lib/form-fields.js",
   "lib/expand.js",
   "content/form-modal.js",
+  "content/workflow-ui.js",
+  "content/workflow-runner.js",
+  "content/workflows/selectors.js",
+  "content/workflows/imprivata.js",
+  "content/workflows/loa.js",
+  "content/workflow-bridge.js",
   "content/content.js"
 ];
 
 const CONTENT_CSS = [
   "content/content.css",
   "content/form-modal.css",
+  "content/workflow.css",
   "content/ocr-panel.css"
 ];
+
+const WORKFLOW_COMMANDS = {
+  "imprivata-locate": "imprivata-locate",
+  "imprivata-suspend": "imprivata-suspend",
+  "imprivata-activate": "imprivata-activate",
+  "loa-process": "loa-process",
+  "loa-validate": "loa-validate"
+};
 
 /**
  * Injected into the page isolated world. Tesseract itself runs offscreen —
@@ -165,19 +180,27 @@ async function runOffscreenRecognize(imageKey) {
 async function ensureContentScripts(tabId) {
   if (tabId == null) throw new Error("No tab for content scripts");
 
-  const [{ result: already }] = await chrome.scripting.executeScript({
-    target: { tabId, frameIds: [0] },
+  // Inject into every frame that does not already have the slash stack
+  // (Remedyforce / Salesforce often host ticket fields in iframes).
+  const checks = await chrome.scripting.executeScript({
+    target: { tabId, allFrames: true },
     world: "ISOLATED",
     func: () => !!globalThis.__pvhSlashCommandsLoaded
   });
-  if (already) return;
+
+  const missingFrameIds = (checks || [])
+    .filter((row) => !row?.result)
+    .map((row) => row.frameId)
+    .filter((id) => typeof id === "number");
+
+  if (!missingFrameIds.length) return;
 
   await chrome.scripting.insertCSS({
-    target: { tabId, frameIds: [0] },
+    target: { tabId, frameIds: missingFrameIds },
     files: CONTENT_CSS
   });
   await chrome.scripting.executeScript({
-    target: { tabId, frameIds: [0] },
+    target: { tabId, frameIds: missingFrameIds },
     world: "ISOLATED",
     files: CONTENT_JS
   });
@@ -260,6 +283,54 @@ chrome.runtime.onInstalled.addListener(async () => {
     console.error("[PVHMC Slash] seed failed", err);
   }
 });
+
+async function runWorkflowInTab(tabId, workflowId) {
+  if (tabId == null) throw new Error("No active tab for workflow.");
+  await ensureContentScripts(tabId);
+
+  // Run in every frame; only the frame that owns the target UI handles it.
+  const results = await chrome.scripting.executeScript({
+    target: { tabId, allFrames: true },
+    world: "ISOLATED",
+    func: async (id) => {
+      const bridge = globalThis.PvhWorkflowBridge;
+      if (!bridge?.run) return { handled: false, error: "Workflow bridge missing." };
+      return bridge.run(id);
+    },
+    args: [workflowId]
+  });
+
+  const handled = (results || [])
+    .map((row) => row?.result)
+    .find((r) => r && r.handled);
+  return handled || { handled: false, ok: false };
+}
+
+async function activeTabId() {
+  const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+  return tabs[0]?.id ?? null;
+}
+
+if (chrome.commands?.onCommand) {
+  chrome.commands.onCommand.addListener((command) => {
+    const workflowId = WORKFLOW_COMMANDS[command];
+    if (!workflowId) return;
+    (async () => {
+      try {
+        const tabId = await activeTabId();
+        const result = await runWorkflowInTab(tabId, workflowId);
+        if (!result?.handled) {
+          console.info(
+            "[PVHMC Slash] workflow not applicable on this page:",
+            workflowId
+          );
+        }
+      } catch (err) {
+        console.error("[PVHMC Slash] workflow command failed", command, err);
+      }
+    })();
+  });
+}
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg?.type === "pvh-ensure-ocr") {

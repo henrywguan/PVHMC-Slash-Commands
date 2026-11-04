@@ -18,8 +18,46 @@
       name: "OCR intake checklist",
       shortcut: "/ocr",
       builtin: "ocr"
+    },
+    {
+      id: "builtin-imprivata-locate",
+      name: "Imprivata Locate User",
+      shortcut: "/ilocate",
+      builtin: "imprivata-locate"
+    },
+    {
+      id: "builtin-imprivata-suspend",
+      name: "Imprivata Suspend User",
+      shortcut: "/isuspend",
+      builtin: "imprivata-suspend"
+    },
+    {
+      id: "builtin-imprivata-activate",
+      name: "Imprivata Activate User",
+      shortcut: "/iactivate",
+      builtin: "imprivata-activate"
+    },
+    {
+      id: "builtin-loa-process",
+      name: "LOA Process Ticket",
+      shortcut: "/loafill",
+      builtin: "loa-process"
+    },
+    {
+      id: "builtin-loa-validate",
+      name: "LOA Validate Ticket",
+      shortcut: "/loacheck",
+      builtin: "loa-validate"
     }
   ];
+
+  const WORKFLOW_BUILTINS = new Set([
+    "imprivata-locate",
+    "imprivata-suspend",
+    "imprivata-activate",
+    "loa-process",
+    "loa-validate"
+  ]);
 
   let userCommands = [];
   let settings = { trigger: "/", enabled: true };
@@ -28,6 +66,7 @@
   let query = "";
   let selectedIndex = 0;
   let ocrLoadPromise = null;
+  let workflowBusy = false;
 
   function allCommands() {
     const shortcuts = new Set(
@@ -228,10 +267,54 @@
     }
   }
 
-  async function runCommand(cmd) {
-    const el = activeEditable;
+  async function runWorkflow(workflowId, { fromSlash = false } = {}) {
+    const Bridge = globalThis.PvhWorkflowBridge;
+    if (!Bridge?.run) {
+      return { handled: false, error: "Workflow bridge not loaded." };
+    }
+    if (workflowBusy) {
+      globalThis.PvhWorkflowUi?.toast?.(
+        "A workflow is already running.",
+        "info"
+      );
+      return { handled: true, ok: false };
+    }
+    workflowBusy = true;
+    try {
+      return await Bridge.run(workflowId);
+    } finally {
+      workflowBusy = false;
+    }
+  }
+
+  /**
+   * @param {object} cmd
+   * @param {{ requireTrigger?: boolean }} [opts]
+   *   requireTrigger=false allows hotkey / chrome.commands invocation
+   *   without a focused slash token.
+   */
+  async function runCommand(cmd, opts = {}) {
+    const requireTrigger = opts.requireTrigger !== false;
+    const el = activeEditable || Expand.deepestEditable(document.activeElement);
     const match = el ? getTriggerMatch(el) : null;
     hideMenu();
+
+    if (WORKFLOW_BUILTINS.has(cmd.builtin)) {
+      if (requireTrigger) {
+        if (!el || !match) return;
+        Expand.insertAtCaret(el, "", match.replaceLength);
+      }
+      const result = await runWorkflow(cmd.builtin, { fromSlash: requireTrigger });
+      if (requireTrigger && result && result.handled === false) {
+        const tip =
+          cmd.builtin.startsWith("imprivata")
+            ? "Open the Imprivata Identity Governance page first."
+            : "Open a Remedyforce LOA ticket with Description + Short Description visible.";
+        globalThis.PvhWorkflowUi?.toast?.(tip, "error");
+      }
+      return;
+    }
+
     if (!el || !match) return;
 
     // OCR only works in the top frame — keep the typed trigger if we bail out.
@@ -345,6 +428,27 @@
 
   function onKeyDown(e) {
     if (!settings.enabled) return;
+
+    // Workflow hotkeys (Ctrl+Alt+…) — only steal the key on matching pages.
+    const Bridge = globalThis.PvhWorkflowBridge;
+    const workflowId = Bridge?.resolveHotkey?.(e);
+    if (workflowId && Bridge.canRun?.(workflowId)) {
+      const t = e.target;
+      if (
+        t &&
+        typeof t.closest === "function" &&
+        t.closest(
+          "[data-pvh-slash='modal'], [data-pvh-slash='workflow-alert'], [data-pvh-slash='workflow-picker']"
+        )
+      ) {
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      void runWorkflow(workflowId);
+      return;
+    }
+
     const el = Expand.deepestEditable(e.target);
     if (!el) return;
     activeEditable = el;
@@ -412,6 +516,21 @@
    * frames do not answer first with a false error (all_frames content scripts).
    */
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+    if (msg?.type === "pvh-run-workflow") {
+      (async () => {
+        if (!settings.enabled) {
+          sendResponse({ ok: false, handled: false, error: "Extension disabled." });
+          return;
+        }
+        const result = await runWorkflow(msg.id);
+        sendResponse({
+          ok: !!result?.ok || !!result?.handled,
+          ...result
+        });
+      })();
+      return true;
+    }
+
     if (msg?.type !== "pvh-open-ocr") return;
     if (window !== window.top) return;
     (async () => {
