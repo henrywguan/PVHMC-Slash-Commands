@@ -1,6 +1,6 @@
 # User guide
 
-A short tour of shortcuts, form fields, OCR, and service-desk workflow hotkeys for **PVHMC Slash Commands** (v0.5.5).
+A short tour of shortcuts, form fields, OCR, and service-desk workflow hotkeys for **PVHMC Slash Commands** (v0.5.12).
 
 ## Shortcuts
 
@@ -124,9 +124,9 @@ Chrome-only ports of the old AHK + UIAutomation scripts. They click and fill **p
 
 | Hotkey | Slash | Action |
 |--------|-------|--------|
-| Ctrl+Alt+L | `/ilocate` | Search → locate / pick user |
-| Ctrl+Alt+I | `/isuspend` | Search → Suspend |
-| Ctrl+Alt+A | `/iactivate` | Search → Activate |
+| Alt+L | `/ilocate` | Search → locate / pick user |
+| Alt+I | `/isuspend` | Search → Suspend |
+| Alt+A | `/iactivate` | Search → Activate |
 
 Prompts ask Full Name vs Employee ID, then run the same search + action flow as the AHK script. After updating the extension, **reload the IG tab** so content scripts refresh.
 
@@ -134,18 +134,16 @@ Prompts ask Full Name vs Employee ID, then run the same search + action flow as 
 
 | Hotkey | Slash | Action |
 |--------|-------|--------|
-| Ctrl+Alt+T | `/loafill` | Parse Description, validate Short Description, fill Best Contact / Status / Request Definition / Urgency |
-| Ctrl+Alt+Shift+T | `/loacheck` | Validate only (no field writes) |
+| Alt+T | `/loafill` | Parse Description, validate Short Description, fill Best Contact / Status / Request Definition / Urgency |
+| Alt+Shift+T | `/loacheck` | Validate only (no field writes) |
 
 Open the LOA ticket so Description and Short Description are visible (including inside iframes).
 
 ### Chrome shortcut settings
 
-The **Ctrl+Alt+…** hotkeys are handled in-page (same combos as the old AHK scripts). Focus can be on the Salesforce shell — the extension asks every frame to run the workflow so Imprivata iframes still respond.
+These macros are **Chrome extension commands** (`chrome.commands`). Defaults: **Alt+L / I / A / T**. Assign **Alt+Shift+T** for validate once in `chrome://extensions/shortcuts` (Chrome only suggests four keys on install).
 
-**Change the macros:** Options → gear → **Workflow hotkeys**. Check **Ctrl** and **Alt** (and Shift if needed), type the letter, or use **Record**. **Ctrl+Alt+letter is fully supported** in this editor. Reset restores the AHK defaults.
-
-`chrome://extensions/shortcuts` is only for optional *global* shortcuts (address bar focused). Chrome’s UI **cannot** bind Ctrl+Alt together (AltGr conflict) — that is a browser limit, not ours. Use Options checkboxes for Ctrl+Alt+letter page hotkeys.
+Options → gear → **Workflow hotkeys** mirrors whatever is set on the Chrome shortcuts page — same source of truth. Change bindings only in `chrome://extensions/shortcuts`.
 
 ### Selector drift
 
@@ -162,7 +160,7 @@ Existing text snippets `/loa` and `/roa` are unchanged — they only insert tick
 - Pair `/ocr` with a triage or intake shortcut when you start from a screenshot.  
 - Exact short shortcuts (`/hg`, `/sd`, `/u`) are ideal for signatures and stock phrases — they fire as soon as you finish typing them.  
 - Export your library before major Chrome profile changes.  
-- Use `/loafill` / Ctrl+Alt+T on LOA tickets after the description is filled in.
+- Use `/loafill` / Alt+T on LOA tickets after the description is filled in.
 
 ---
 

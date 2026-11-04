@@ -1,5 +1,5 @@
 /**
- * Dispatches Imprivata / LOA workflows from hotkeys, slash builtins, or SW.
+ * Dispatches Imprivata / LOA workflows from slash builtins or chrome.commands.
  */
 (function (root) {
   const WORKFLOWS = {
@@ -30,19 +30,6 @@
   /** @type {ReturnType<typeof setTimeout>|null} */
   let inFlightClearTimer = null;
 
-  /** Optional overrides from chrome.storage settings.workflowHotkeys */
-  let savedHotkeys = null;
-
-  function setHotkeyOverrides(saved) {
-    savedHotkeys = saved && typeof saved === "object" ? saved : null;
-  }
-
-  function resolveHotkey(e) {
-    const api = root.PvhWorkflowHotkeys;
-    if (!api?.resolveEvent) return null;
-    return api.resolveEvent(e, savedHotkeys);
-  }
-
   function canRun(workflowId) {
     if (String(workflowId).startsWith("imprivata")) {
       return !!root.PvhImprivataWorkflows?.canRunHere?.();
@@ -72,7 +59,7 @@
     // (background runs executeScript in every frame).
     if (!canRun(workflowId)) return { handled: false };
 
-    // Dedupe content-script hotkey + chrome.commands in the same frame.
+    // Dedupe rapid chrome.commands re-fire in the same frame.
     if (inFlightId === workflowId) {
       return { handled: true, ok: true, deduped: true };
     }
@@ -97,8 +84,6 @@
   }
 
   root.PvhWorkflowBridge = {
-    resolveHotkey,
-    setHotkeyOverrides,
     canRun,
     score,
     run

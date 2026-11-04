@@ -80,17 +80,10 @@
     ];
   }
 
-  function applyWorkflowHotkeys(settingsObj) {
-    globalThis.PvhWorkflowBridge?.setHotkeyOverrides?.(
-      settingsObj?.workflowHotkeys || null
-    );
-  }
-
   function loadState() {
     chrome.storage.local.get(["commands", "settings"], (data) => {
       userCommands = Array.isArray(data.commands) ? data.commands : [];
       settings = { trigger: "/", enabled: true, ...(data.settings || {}) };
-      applyWorkflowHotkeys(settings);
     });
   }
 
@@ -99,7 +92,6 @@
     if (changes.commands) userCommands = changes.commands.newValue || [];
     if (changes.settings) {
       settings = { trigger: "/", enabled: true, ...changes.settings.newValue };
-      applyWorkflowHotkeys(settings);
     }
   });
 
@@ -299,8 +291,8 @@
   /**
    * @param {object} cmd
    * @param {{ requireTrigger?: boolean }} [opts]
-   *   requireTrigger=false allows hotkey / chrome.commands invocation
-   *   without a focused slash token.
+   *   requireTrigger=false allows chrome.commands invocation without a
+   *   focused slash token.
    */
   async function runCommand(cmd, opts = {}) {
     const requireTrigger = opts.requireTrigger !== false;
@@ -435,58 +427,6 @@
   }
 
   function onKeyDown(e) {
-    // Workflow hotkeys — route via the service worker so the Imprivata/LOA
-    // iframe that owns the UI can run even if focus is on the shell.
-    const workflowId = globalThis.PvhWorkflowBridge?.resolveHotkey?.(e);
-    if (workflowId) {
-      const t = e.target;
-      if (
-        t &&
-        typeof t.closest === "function" &&
-        t.closest(
-          "[data-pvh-slash='modal'], [data-pvh-slash='workflow-alert'], [data-pvh-slash='workflow-picker']"
-        )
-      ) {
-        return;
-      }
-      e.preventDefault();
-      e.stopPropagation();
-
-      if (!chrome?.runtime?.id) {
-        globalThis.PvhWorkflowUi?.toast?.(
-          "Extension context invalidated — reload this tab.",
-          "error"
-        );
-        return;
-      }
-
-      chrome.runtime.sendMessage(
-        { type: "pvh-run-workflow", workflowId },
-        (res) => {
-          if (chrome.runtime.lastError) {
-            globalThis.PvhWorkflowUi?.toast?.(
-              chrome.runtime.lastError.message || "Workflow failed to start.",
-              "error"
-            );
-            return;
-          }
-          // Service worker toasts on the top frame when nothing handled.
-          if (res?.toasted) return;
-          if (!res?.handled) {
-            const tip =
-              globalThis.PvhWorkflowHotkeys?.tipFor?.(workflowId) ||
-              "Workflow not available on this page.";
-            globalThis.PvhWorkflowUi?.toast?.(tip, "error");
-            return;
-          }
-          if (res.ok === false && res.error) {
-            globalThis.PvhWorkflowUi?.toast?.(res.error, "error");
-          }
-        }
-      );
-      return;
-    }
-
     if (!settings.enabled) return;
 
     const el = Expand.deepestEditable(e.target);
