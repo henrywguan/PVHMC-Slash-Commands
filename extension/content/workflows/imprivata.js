@@ -9,6 +9,8 @@
   const Sel = () => root.PvhWorkflowSelectors.imprivata;
 
   let running = false;
+  /** Last successfully selected search filter (helps arrow-nav after UI refresh). */
+  let lastFilter = "";
 
   function isImprivataHost() {
     const host = String(location.hostname || "").toLowerCase();
@@ -106,48 +108,86 @@
     return R().findButtonByName(Sel().searchButtonNames);
   }
 
+  function filterLabelOf(el) {
+    const r = R();
+    const s = Sel();
+    if (!el) return "";
+    const candidates = [
+      r.accessibleName(el),
+      r.readValue(el),
+      r.labelForControl(el),
+      r.normalizeText(el.textContent)
+    ];
+    for (const raw of candidates) {
+      const name = r.normalizeText(raw);
+      if (!name) continue;
+      const hit = s.filterLabels.find(
+        (label) => name.toLowerCase() === String(label).toLowerCase()
+      );
+      if (hit) return hit;
+    }
+    return "";
+  }
+
   function getFilterControl() {
     const r = R();
     const s = Sel();
-    for (const label of s.filterLabels) {
-      const byLabel = r.findByLabel([label]);
-      if (byLabel) return byLabel;
-      const named = r
-        .queryAll(
-          "button, [role='button'], [role='combobox'], select, a, span, div"
-        )
-        .find((node) => {
-          if (!r.visible(node)) return false;
-          const name = r.normalizeText(r.accessibleName(node));
-          return name.toLowerCase() === label.toLowerCase();
-        });
-      if (named) return named;
+    const searchBox = getSearchBox();
+
+    const pool = r
+      .queryAll(
+        "select, [role='combobox'], [role='listbox'], button, [role='button'], a, span, div, input"
+      )
+      .filter((node) => r.visible(node) && filterLabelOf(node));
+
+    if (!pool.length) {
+      for (const label of s.filterLabels) {
+        const byLabel = r.findByLabel([label]);
+        if (byLabel) return byLabel;
+      }
+      return null;
     }
-    return null;
+
+    // Prefer the control nearest the search box (same toolbar).
+    if (searchBox) {
+      const sRect = searchBox.getBoundingClientRect();
+      pool.sort((a, b) => {
+        const ar = a.getBoundingClientRect();
+        const br = b.getBoundingClientRect();
+        const ada =
+          Math.abs(ar.top - sRect.top) + Math.abs(ar.left - sRect.left);
+        const bda =
+          Math.abs(br.top - sRect.top) + Math.abs(br.left - sRect.left);
+        return ada - bda;
+      });
+    }
+    return pool[0];
   }
 
   async function selectFilter(target) {
     const r = R();
+    const s = Sel();
     const control = getFilterControl();
     if (!control) throw new Error("Imprivata search filter dropdown not found.");
 
-    const current = r.normalizeText(
-      r.accessibleName(control) || r.readValue(control) || r.labelForControl(control)
-    );
-    if (current.toLowerCase() === String(target).toLowerCase()) return true;
-
-    const ok = await r.selectNamedOption(control, target);
-    if (!ok) throw new Error(`Failed selecting filter: ${target}`);
-
-    await r.sleep(250);
-    const after = getFilterControl();
-    const afterName = r.normalizeText(
-      r.accessibleName(after) || r.readValue(after) || ""
-    );
-    if (afterName && afterName.toLowerCase() !== String(target).toLowerCase()) {
-      // Some widgets keep a generic accessible name; continue if option click succeeded.
+    const current = filterLabelOf(control) || lastFilter;
+    if (
+      current &&
+      current.toLowerCase() === String(target).toLowerCase()
+    ) {
+      lastFilter = target;
       return true;
     }
+
+    // Same ordered list the AHK script used (Down/Up from current position).
+    const ok = await r.selectNamedOption(control, target, document, {
+      orderedLabels: s.filterLabels,
+      currentLabel: current || s.filterLabels[0]
+    });
+    if (!ok) throw new Error(`Failed selecting filter: ${target}`);
+
+    lastFilter = target;
+    await r.sleep(350);
     return true;
   }
 
@@ -257,20 +297,25 @@
       await selectFilter("First name");
       await setSearchValue(criteria.firstName);
       await clickSearch();
-      await waitForUserResults();
+      try {
+        await waitForUserResults(6000);
+      } catch {
+        // Still continue to last-name refine — first-name-only can be empty.
+      }
+      await r.sleep(400);
 
       await selectFilter("Last name");
       await setSearchValue(criteria.lastName);
       await clickSearch();
-      await r.sleep(50);
-      return waitForUserResults();
+      await r.sleep(80);
+      return waitForUserResults(6000);
     }
 
     await selectFilter("Employee Number");
     await setSearchValue(criteria.employeeID);
     await clickSearch();
     await r.sleep(50);
-    return waitForUserResults();
+    return waitForUserResults(6000);
   }
 
   async function pickUserLink(links) {
@@ -340,6 +385,7 @@
       return { handled: true };
     }
     running = true;
+    lastFilter = "";
     try {
       const criteria = await promptSearchCriteria("Imprivata Locate User");
       if (!criteria) return { handled: true };
@@ -372,6 +418,7 @@
       return { handled: true };
     }
     running = true;
+    lastFilter = "";
     try {
       const criteria = await promptSearchCriteria(`Imprivata ${actionName} User`);
       if (!criteria) return { handled: true };

@@ -256,11 +256,37 @@
     }
   }
 
+  function fireKey(el, key, code) {
+    const target = el || document.activeElement || document.body;
+    const opts = {
+      key,
+      code: code || key,
+      keyCode: key === "ArrowDown" ? 40 : key === "ArrowUp" ? 38 : key === "Enter" ? 13 : 0,
+      which: key === "ArrowDown" ? 40 : key === "ArrowUp" ? 38 : key === "Enter" ? 13 : 0,
+      bubbles: true,
+      cancelable: true,
+      view: window
+    };
+    target.dispatchEvent(new KeyboardEvent("keydown", opts));
+    target.dispatchEvent(new KeyboardEvent("keyup", opts));
+  }
+
   /**
    * Try to select a filter / combobox option by visible label.
-   * Supports native <select>, listbox roles, and clickable menu items.
+   * Supports native <select>, listbox roles, clickable menu items, and
+   * ordered arrow-key navigation (Imprivata AHK style).
+   *
+   * @param {Element} currentControl
+   * @param {string} targetLabel
+   * @param {ParentNode} [root]
+   * @param {{ orderedLabels?: string[], currentLabel?: string }} [opts]
    */
-  async function selectNamedOption(currentControl, targetLabel, root = document) {
+  async function selectNamedOption(
+    currentControl,
+    targetLabel,
+    root = document,
+    opts = {}
+  ) {
     const target = normalizeText(targetLabel);
     if (!currentControl) return false;
 
@@ -269,29 +295,75 @@
     }
 
     click(currentControl);
-    await sleep(200);
+    await sleep(300);
 
     const optionSelectors = [
       '[role="option"]',
       '[role="menuitem"]',
       '[role="listbox"] [role="option"]',
+      "mat-option",
+      "md-option",
+      ".mat-option",
+      ".md-option",
       "li",
       ".select2-result",
       ".slds-listbox__option",
+      ".dropdown-item",
+      ".ui-menu-item",
       "option"
     ];
 
-    for (const sel of optionSelectors) {
-      const opts = queryAll(sel, root).filter(visible);
-      const match = opts.find(
-        (o) =>
-          normalizeText(o.textContent).toLowerCase() === target.toLowerCase()
-      );
-      if (match) {
-        click(match);
-        await sleep(200);
-        return true;
+    // Wait briefly for a popup list to appear (Angular/Material portals).
+    let match = null;
+    const deadline = Date.now() + 1500;
+    while (Date.now() < deadline && !match) {
+      for (const sel of optionSelectors) {
+        const optsEls = queryAll(sel, document).filter(visible);
+        match =
+          optsEls.find(
+            (o) =>
+              normalizeText(o.textContent).toLowerCase() === target.toLowerCase()
+          ) ||
+          optsEls.find((o) =>
+            normalizeText(o.textContent)
+              .toLowerCase()
+              .includes(target.toLowerCase())
+          );
+        if (match) break;
       }
+      if (!match) await sleep(50);
+    }
+
+    if (match) {
+      click(match);
+      await sleep(250);
+      return true;
+    }
+
+    // AHK-style ordered arrow navigation when option nodes aren't findable.
+    const ordered = (opts.orderedLabels || []).map((l) => normalizeText(l));
+    const currentLabel = normalizeText(
+      opts.currentLabel ||
+        accessibleName(currentControl) ||
+        readValue(currentControl)
+    );
+    const currentPos = ordered.findIndex(
+      (l) => l.toLowerCase() === currentLabel.toLowerCase()
+    );
+    const targetPos = ordered.findIndex(
+      (l) => l.toLowerCase() === target.toLowerCase()
+    );
+    if (currentPos >= 0 && targetPos >= 0 && currentPos !== targetPos) {
+      const moves = targetPos - currentPos;
+      const key = moves > 0 ? "ArrowDown" : "ArrowUp";
+      const code = moves > 0 ? "ArrowDown" : "ArrowUp";
+      for (let i = 0; i < Math.abs(moves); i++) {
+        fireKey(currentControl, key, code);
+        await sleep(80);
+      }
+      fireKey(currentControl, "Enter", "Enter");
+      await sleep(250);
+      return true;
     }
 
     // Fallback: type the label into a focused combobox input.
@@ -299,14 +371,7 @@
     if (active && (active.tagName === "INPUT" || active.isContentEditable)) {
       setNativeValue(active, target);
       await sleep(150);
-      active.dispatchEvent(
-        new KeyboardEvent("keydown", {
-          key: "Enter",
-          code: "Enter",
-          bubbles: true,
-          cancelable: true
-        })
-      );
+      fireKey(active, "Enter", "Enter");
       await sleep(200);
       return true;
     }
@@ -342,6 +407,7 @@
     waitForSelector,
     dismissOkDialogs,
     selectNamedOption,
+    fireKey,
     readValue,
     labelForControl
   };
