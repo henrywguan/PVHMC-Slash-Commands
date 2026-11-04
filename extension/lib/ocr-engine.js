@@ -107,10 +107,20 @@
     const dataUrl = canvas.toDataURL("image/jpeg", 0.92);
 
     notifyProgress(options, "starting OCR", null);
-    const res = await chrome.runtime.sendMessage({
-      type: "pvh-ocr-recognize",
-      dataUrl
-    });
+    // Keep the UI honest while the offscreen worker boots / recognizes
+    // (sendMessage is one-shot — we cannot stream real % from Tesseract).
+    const bootHint = setTimeout(() => {
+      notifyProgress(options, "loading OCR model", null);
+    }, 1200);
+    let res;
+    try {
+      res = await chrome.runtime.sendMessage({
+        type: "pvh-ocr-recognize",
+        dataUrl
+      });
+    } finally {
+      clearTimeout(bootHint);
+    }
 
     if (!res?.ok) {
       throw new Error(res?.error || "OCR recognition failed.");

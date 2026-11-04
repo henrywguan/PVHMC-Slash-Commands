@@ -156,6 +156,8 @@
             setStatus("Preparing image…");
           } else if (status === "starting OCR") {
             setStatus("Starting OCR engine…");
+          } else if (status === "loading OCR model") {
+            setStatus("Loading OCR language model (first run can take a bit)…");
           } else if (status === "recognizing text") {
             if (m.progress != null && m.progress > 0 && m.progress < 1) {
               setStatus(`Recognizing… ${Math.round(m.progress * 100)}%`);

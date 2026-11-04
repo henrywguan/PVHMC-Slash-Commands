@@ -280,26 +280,27 @@ function recognizeOverPort({ imageKey, dataUrl }) {
       if (msg.type === "ack") {
         gotAck = true;
         clearTimeout(ackTimer);
-        // Push the image after the host is confirmed ready. Avoids
-        // chrome.storage.session in the offscreen page (can be undefined)
-        // and avoids huge payloads before the listener is up.
-        const payload = dataUrl || ocrImageBag.get(imageKey);
-        if (!payload) {
-          finish(
-            reject,
-            new Error("OCR image expired — snip again, then use From clipboard.")
-          );
-          return;
-        }
-        try {
-          port.postMessage({ type: "image", id, dataUrl: payload });
-        } catch (err) {
-          finish(reject, err instanceof Error ? err : new Error(String(err)));
+        // Fallback push if the recognize message had no inline image
+        // (should be rare — we send dataUrl with recognize below).
+        if (!dataUrl) {
+          const payload = ocrImageBag.get(imageKey);
+          if (!payload) {
+            finish(
+              reject,
+              new Error("OCR image expired — snip again, then use From clipboard.")
+            );
+            return;
+          }
+          try {
+            port.postMessage({ type: "image", id, dataUrl: payload });
+          } catch (err) {
+            finish(reject, err instanceof Error ? err : new Error(String(err)));
+          }
         }
         return;
       }
       if (msg.type === "result" || msg.ok === true || msg.ok === false) {
-        if (msg.ok) finish(resolve, msg.result);
+        if (msg.ok) finish(resolve, msg.result, { killHost: false });
         else finish(reject, new Error(msg.error || "OCR failed."));
       }
     });
@@ -314,7 +315,15 @@ function recognizeOverPort({ imageKey, dataUrl }) {
     });
 
     try {
-      port.postMessage({ type: "recognize", id, imageKey: imageKey || null });
+      // Host is already ready (ensureOffscreen). Send the image with the
+      // recognize message so we cannot lose a follow-up push to a race.
+      const payload = dataUrl || ocrImageBag.get(imageKey) || null;
+      port.postMessage({
+        type: "recognize",
+        id,
+        imageKey: imageKey || null,
+        dataUrl: payload
+      });
     } catch (err) {
       finish(reject, err instanceof Error ? err : new Error(String(err)));
     }
