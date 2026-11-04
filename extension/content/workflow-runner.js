@@ -328,26 +328,32 @@
       /* ignore */
     }
     click(currentControl);
-    await sleep(200);
-    // Open list if click alone toggled focus without expanding.
-    fireKey(currentControl, "ArrowDown", "ArrowDown");
-    await sleep(200);
+    await sleep(280);
 
-    // Prefer semantic option selectors; avoid bare `li` (huge on Salesforce).
+    // Prefer semantic option selectors + overlay panes (Angular Material).
     const primarySelectors = [
+      ".cdk-overlay-pane mat-option",
+      ".cdk-overlay-pane [role='option']",
+      ".mat-select-panel mat-option",
+      ".mat-mdc-select-panel mat-option",
+      ".ng-dropdown-panel .ng-option",
       '[role="option"]',
       '[role="menuitem"]',
       '[role="listbox"] [role="option"]',
       "mat-option",
       "md-option",
       ".mat-option",
+      ".mat-mdc-option",
       ".md-option",
       ".select2-result",
       ".slds-listbox__option",
       ".dropdown-item",
-      ".ui-menu-item"
+      ".ui-menu-item",
+      ".ng-option"
     ];
     const fallbackSelectors = [
+      ".cdk-overlay-pane span",
+      ".cdk-overlay-pane div",
       '[role="listbox"] li',
       ".ui-selectonemenu-items li",
       "select option"
@@ -356,10 +362,10 @@
     // Wait briefly for a popup list to appear (Angular/Material portals).
     let match = null;
     const want = target.toLowerCase();
-    const deadline = Date.now() + 1800;
+    const deadline = Date.now() + 2000;
     while (Date.now() < deadline && !match) {
       const selectors =
-        Date.now() + 700 < deadline
+        Date.now() + 900 < deadline
           ? primarySelectors
           : primarySelectors.concat(fallbackSelectors);
       for (const sel of selectors) {
@@ -381,7 +387,7 @@
       return true;
     }
 
-    // AHK-style ordered arrow navigation when option nodes aren't findable.
+    // Last resort: synthetic arrows (often ignored by Angular — prefer click).
     const ordered = (opts.orderedLabels || []).map((l) => normalizeText(l));
     const currentLabel = normalizeText(
       opts.currentLabel ||
