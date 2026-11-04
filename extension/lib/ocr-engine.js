@@ -2,6 +2,10 @@
  * OCR client — recognition runs in an extension offscreen document so
  * Tesseract Workers are not blocked by the host page origin / CSP
  * (e.g. https://xd.pvhmc.org).
+ *
+ * Images are sent to the service worker as data URLs (not written from
+ * content scripts into chrome.storage.session — that API is blocked in
+ * untrusted contexts by default and was misreported as "too large").
  */
 (function (root) {
   const DEFAULT_THRESHOLD = 70;
@@ -94,23 +98,12 @@
     }
 
     const canvas = await prepareImage(imageSource, options.maxSide || 1600);
-    const dataUrl = canvas.toDataURL("image/png");
-    const imageKey = `ocr-run-${Date.now()}-${Math.random()
-      .toString(16)
-      .slice(2)}`;
-
-    try {
-      await chrome.storage.session.set({ [imageKey]: dataUrl });
-    } catch {
-      throw new Error(
-        "Screenshot is too large for OCR. Try a smaller snip or region."
-      );
-    }
+    // JPEG keeps message size down vs PNG for full-tab crops.
+    const dataUrl = canvas.toDataURL("image/jpeg", 0.92);
 
     const res = await chrome.runtime.sendMessage({
       type: "pvh-ocr-recognize",
-      imageKey,
-      maxSide: options.maxSide || 1600
+      dataUrl
     });
 
     if (!res?.ok) {

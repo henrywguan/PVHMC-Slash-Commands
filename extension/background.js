@@ -111,7 +111,7 @@ async function ensureOffscreen() {
   await offscreenCreating;
 }
 
-function recognizeOverPort(imageKey) {
+function recognizeOverPort({ dataUrl, imageKey }) {
   return new Promise((resolve, reject) => {
     let settled = false;
     const port = chrome.runtime.connect({ name: "pvh-ocr" });
@@ -155,26 +155,45 @@ function recognizeOverPort(imageKey) {
     });
 
     try {
-      port.postMessage({ type: "recognize", id, imageKey });
+      port.postMessage({ type: "recognize", id, dataUrl, imageKey });
     } catch (err) {
       finish(reject, err instanceof Error ? err : new Error(String(err)));
     }
   });
 }
 
-async function runOffscreenRecognize(imageKey) {
+async function runOffscreenRecognize({ dataUrl, imageKey }) {
+  if (!dataUrl && !imageKey) {
+    throw new Error("OCR image missing — try the snip again.");
+  }
   await ensureOffscreen();
   let lastErr;
   // Retry while the offscreen document finishes loading its scripts.
   for (let attempt = 0; attempt < 6; attempt++) {
     try {
-      return await recognizeOverPort(imageKey);
+      return await recognizeOverPort({ dataUrl, imageKey });
     } catch (err) {
       lastErr = err;
       await new Promise((r) => setTimeout(r, 75 * (attempt + 1)));
     }
   }
   throw lastErr || new Error("OCR worker failed to start.");
+}
+
+/**
+ * Session storage defaults to extension pages only. Content scripts need
+ * TRUSTED_AND_UNTRUSTED_CONTEXTS to read clipboard images parked for OCR.
+ */
+async function allowSessionStorageInContentScripts() {
+  try {
+    if (chrome.storage?.session?.setAccessLevel) {
+      await chrome.storage.session.setAccessLevel({
+        accessLevel: "TRUSTED_AND_UNTRUSTED_CONTEXTS"
+      });
+    }
+  } catch (err) {
+    console.warn("[PVHMC Slash] session access level", err);
+  }
 }
 
 async function ensureContentScripts(tabId) {
@@ -231,43 +250,60 @@ async function ensureOcrInjected(tabId) {
 async function openOcrInTab(tabId, payload = {}) {
   if (tabId == null) throw new Error("No active tab found.");
 
-  let imageKey = null;
-  if (payload.imageSource) {
-    imageKey = `ocr-img-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-    try {
-      await chrome.storage.session.set({ [imageKey]: payload.imageSource });
-    } catch {
-      throw new Error(
-        "Screenshot is too large to pass into OCR. Try a smaller Win+Shift+S snip, or use Capture region on page."
-      );
-    }
-  }
-
+  // Pass the image inline when possible so content scripts do not need
+  // storage.session (blocked in page contexts unless access level is opened).
   const message = {
     type: "pvh-open-ocr",
     startRegion: !!payload.startRegion,
     fromClipboard: !!payload.fromClipboard,
-    imageKey
+    imageSource: payload.imageSource || null
   };
 
   try {
+    await allowSessionStorageInContentScripts();
     await ensureContentScripts(tabId);
     await ensureOcrInjected(tabId);
     // Warm the offscreen OCR host so the first recognize is faster.
     void ensureOffscreen().catch(() => {});
     const res = await chrome.tabs.sendMessage(tabId, message, { frameId: 0 });
     if (!res?.ok) {
-      if (imageKey) await chrome.storage.session.remove(imageKey).catch(() => {});
       throw new Error(res?.error || "Could not open OCR on this page.");
     }
     return res;
   } catch (err) {
-    if (imageKey) await chrome.storage.session.remove(imageKey).catch(() => {});
     const raw = err?.message || String(err);
     if (/receiving end does not exist|could not establish connection/i.test(raw)) {
       throw new Error(
         "This tab is not ready for the extension yet. Refresh the page, then try again."
       );
+    }
+    if (/message.*length|too long|quota/i.test(raw) && payload.imageSource) {
+      // Fallback for oversized clipboard payloads: park in session, open access.
+      const imageKey = `ocr-img-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+      try {
+        await chrome.storage.session.set({ [imageKey]: payload.imageSource });
+        const res = await chrome.tabs.sendMessage(
+          tabId,
+          {
+            type: "pvh-open-ocr",
+            startRegion: false,
+            fromClipboard: false,
+            imageKey
+          },
+          { frameId: 0 }
+        );
+        if (!res?.ok) {
+          await chrome.storage.session.remove(imageKey).catch(() => {});
+          throw new Error(res?.error || "Could not open OCR on this page.");
+        }
+        return res;
+      } catch (inner) {
+        await chrome.storage.session.remove(imageKey).catch(() => {});
+        throw new Error(
+          inner?.message ||
+            "Screenshot is too large to pass into OCR. Try a smaller Win+Shift+S snip, or use Capture region on page."
+        );
+      }
     }
     throw err instanceof Error ? err : new Error(raw);
   }
@@ -275,6 +311,7 @@ async function openOcrInTab(tabId, payload = {}) {
 
 chrome.runtime.onInstalled.addListener(async () => {
   try {
+    await allowSessionStorageInContentScripts();
     await chrome.storage.local.remove(["updateCheck", "githubUpdateToken"]);
     const samples = await loadSampleCommands();
     await seedIfEmpty(samples);
@@ -283,6 +320,10 @@ chrome.runtime.onInstalled.addListener(async () => {
     console.error("[PVHMC Slash] seed failed", err);
   }
 });
+
+// Service worker restarts also need the session access level.
+void allowSessionStorageInContentScripts();
+
 
 async function runWorkflowInTab(tabId, workflowId) {
   if (tabId == null) throw new Error("No active tab for workflow.");
@@ -355,7 +396,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
 
   if (msg?.type === "pvh-ocr-recognize") {
-    runOffscreenRecognize(msg.imageKey)
+    runOffscreenRecognize({ dataUrl: msg.dataUrl, imageKey: msg.imageKey })
       .then((result) => sendResponse({ ok: true, result }))
       .catch((err) =>
         sendResponse({ ok: false, error: err?.message || String(err) })

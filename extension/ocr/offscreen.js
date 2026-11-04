@@ -30,15 +30,11 @@
     }
   }
 
-  async function recognizeFromKey(imageKey) {
-    const bag = await chrome.storage.session.get(imageKey);
-    const dataUrl = bag[imageKey];
-    await chrome.storage.session.remove(imageKey);
+  async function recognizeDataUrl(dataUrl) {
     if (!dataUrl) {
       throw new Error("OCR image missing — try the snip again.");
     }
     const worker = await getWorker();
-    // Content script already downscaled; Tesseract accepts data URLs here.
     const result = await worker.recognize(dataUrl);
     const words = (result?.data?.words || []).map((w) => ({
       text: w.text || "",
@@ -52,11 +48,22 @@
     };
   }
 
+  /** Legacy path: image parked in session storage by a trusted context. */
+  async function recognizeFromKey(imageKey) {
+    const bag = await chrome.storage.session.get(imageKey);
+    const dataUrl = bag[imageKey];
+    await chrome.storage.session.remove(imageKey);
+    return recognizeDataUrl(dataUrl);
+  }
+
   chrome.runtime.onConnect.addListener((port) => {
     if (port.name !== "pvh-ocr") return;
     port.onMessage.addListener((msg) => {
       if (msg?.type !== "recognize") return;
-      recognizeFromKey(msg.imageKey)
+      const work = msg.dataUrl
+        ? recognizeDataUrl(msg.dataUrl)
+        : recognizeFromKey(msg.imageKey);
+      work
         .then((result) => port.postMessage({ id: msg.id, ok: true, result }))
         .catch((err) =>
           port.postMessage({

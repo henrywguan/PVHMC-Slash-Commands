@@ -47,9 +47,12 @@ async function openOcrStandalone(payload = {}) {
     imageKey = `ocr-img-${Date.now()}-${Math.random().toString(16).slice(2)}`;
     try {
       await chrome.storage.session.set({ [imageKey]: payload.imageSource });
-    } catch {
+    } catch (err) {
+      const raw = err?.message || String(err);
       setOcrStatus(
-        "Screenshot is too large. Try a smaller Win+Shift+S snip.",
+        /quota|too large|bytes/i.test(raw)
+          ? "Screenshot is too large. Try a smaller Win+Shift+S snip."
+          : raw || "Could not prepare the screenshot for OCR.",
         true
       );
       return false;
