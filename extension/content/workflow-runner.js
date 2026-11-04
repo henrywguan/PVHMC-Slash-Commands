@@ -249,25 +249,60 @@
     }
   }
 
+  function keyCodes(key) {
+    if (key === "ArrowDown") return 40;
+    if (key === "ArrowUp") return 38;
+    if (key === "Enter") return 13;
+    if (key === "Escape") return 27;
+    if (key === " " || key === "Space") return 32;
+    return 0;
+  }
+
   function fireKey(el, key, code) {
     const target = el || document.activeElement || document.body;
+    const kc = keyCodes(key === "Space" ? " " : key);
     const opts = {
-      key,
-      code: code || key,
-      keyCode: key === "ArrowDown" ? 40 : key === "ArrowUp" ? 38 : key === "Enter" ? 13 : 0,
-      which: key === "ArrowDown" ? 40 : key === "ArrowUp" ? 38 : key === "Enter" ? 13 : 0,
+      key: key === "Space" ? " " : key,
+      code: code || (key === "Space" ? "Space" : key),
+      keyCode: kc,
+      which: kc,
       bubbles: true,
       cancelable: true,
       view: window
     };
-    target.dispatchEvent(new KeyboardEvent("keydown", opts));
-    target.dispatchEvent(new KeyboardEvent("keyup", opts));
+    try {
+      target.focus?.();
+    } catch {
+      /* ignore */
+    }
+    for (const type of ["keydown", "keypress", "keyup"]) {
+      if (type === "keypress" && kc >= 37 && kc <= 40) continue;
+      target.dispatchEvent(new KeyboardEvent(type, opts));
+    }
+  }
+
+  /** Skip result-grid headers / user rows when hunting dropdown options. */
+  function isPlausibleOption(el, control) {
+    if (!visible(el)) return false;
+    if (el.closest("thead, th, [role='columnheader'], .user-link")) return false;
+    if (control) {
+      const a = el.getBoundingClientRect();
+      const b = control.getBoundingClientRect();
+      // Options open near the control — reject distant table cells.
+      if (a.top + 40 < b.top) return false;
+      if (a.top > b.bottom + 480) return false;
+      if (Math.abs(a.left - b.left) > 640) return false;
+    }
+    return true;
   }
 
   /**
    * Try to select a filter / combobox option by visible label.
    * Supports native <select>, listbox roles, clickable menu items, and
    * ordered arrow-key navigation (Imprivata AHK style).
+   *
+   * Success here only means "we attempted a selection" — callers that can
+   * read the control label should verify it actually changed.
    *
    * @param {Element} currentControl
    * @param {string} targetLabel
@@ -287,8 +322,16 @@
       return setNativeValue(currentControl, target);
     }
 
+    try {
+      currentControl.focus?.();
+    } catch {
+      /* ignore */
+    }
     click(currentControl);
-    await sleep(300);
+    await sleep(200);
+    // Open list if click alone toggled focus without expanding.
+    fireKey(currentControl, "ArrowDown", "ArrowDown");
+    await sleep(200);
 
     // Prefer semantic option selectors; avoid bare `li` (huge on Salesforce).
     const primarySelectors = [
@@ -313,19 +356,20 @@
     // Wait briefly for a popup list to appear (Angular/Material portals).
     let match = null;
     const want = target.toLowerCase();
-    const deadline = Date.now() + 1500;
+    const deadline = Date.now() + 1800;
     while (Date.now() < deadline && !match) {
       const selectors =
-        Date.now() + 600 < deadline ? primarySelectors : primarySelectors.concat(fallbackSelectors);
+        Date.now() + 700 < deadline
+          ? primarySelectors
+          : primarySelectors.concat(fallbackSelectors);
       for (const sel of selectors) {
-        const optsEls = queryAll(sel, document).filter(visible);
-        match =
-          optsEls.find(
-            (o) => normalizeText(o.textContent).toLowerCase() === want
-          ) ||
-          optsEls.find((o) =>
-            normalizeText(o.textContent).toLowerCase().includes(want)
-          );
+        const optsEls = queryAll(sel, document).filter((o) =>
+          isPlausibleOption(o, currentControl)
+        );
+        // Exact label only — includes() was matching result-grid noise.
+        match = optsEls.find(
+          (o) => normalizeText(o.textContent).toLowerCase() === want
+        );
         if (match) break;
       }
       if (!match) await sleep(50);
@@ -333,7 +377,7 @@
 
     if (match) {
       click(match);
-      await sleep(250);
+      await sleep(280);
       return true;
     }
 
@@ -356,10 +400,10 @@
       const code = moves > 0 ? "ArrowDown" : "ArrowUp";
       for (let i = 0; i < Math.abs(moves); i++) {
         fireKey(currentControl, key, code);
-        await sleep(80);
+        await sleep(100);
       }
       fireKey(currentControl, "Enter", "Enter");
-      await sleep(250);
+      await sleep(280);
       return true;
     }
 
