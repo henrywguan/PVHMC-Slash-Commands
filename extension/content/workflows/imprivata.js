@@ -178,7 +178,12 @@
       .queryAll(
         "select, [role='combobox'], [aria-haspopup='listbox'], [aria-haspopup='true'], mat-select, .mat-select, .mat-mdc-select, ng-select, .ui-selectonemenu"
       )
-      .filter(isFilterTrigger);
+      .filter((node) => {
+        if (!isFilterTrigger(node)) return false;
+        if (filterLabelOf(node)) return true;
+        const name = r.accessibleName(node);
+        return /search|filter|criteria/i.test(name);
+      });
 
     const labeled = r
       .queryAll("button, [role='button'], a, span, div, input")

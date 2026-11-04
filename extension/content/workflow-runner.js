@@ -193,14 +193,36 @@
   function click(el) {
     if (!el) return false;
     el.scrollIntoView({ block: "center", inline: "nearest" });
-    el.focus?.();
-    el.dispatchEvent(
-      new MouseEvent("mousedown", { bubbles: true, cancelable: true, view: window })
-    );
-    el.dispatchEvent(
-      new MouseEvent("mouseup", { bubbles: true, cancelable: true, view: window })
-    );
-    el.click();
+    try {
+      el.focus?.();
+    } catch {
+      /* ignore */
+    }
+    const rect = el.getBoundingClientRect();
+    const opts = {
+      bubbles: true,
+      cancelable: true,
+      view: window,
+      clientX: rect.left + Math.min(rect.width / 2, 12),
+      clientY: rect.top + Math.min(rect.height / 2, 12),
+      button: 0,
+      buttons: 1
+    };
+    // Pointer events first — Angular Material selects listen to these.
+    try {
+      el.dispatchEvent(new PointerEvent("pointerdown", opts));
+      el.dispatchEvent(new PointerEvent("pointerup", opts));
+    } catch {
+      /* PointerEvent may be limited in older environments */
+    }
+    el.dispatchEvent(new MouseEvent("mousedown", opts));
+    el.dispatchEvent(new MouseEvent("mouseup", opts));
+    el.dispatchEvent(new MouseEvent("click", opts));
+    try {
+      el.click();
+    } catch {
+      /* ignore */
+    }
     return true;
   }
 
