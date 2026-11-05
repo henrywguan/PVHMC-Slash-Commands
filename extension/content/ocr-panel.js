@@ -149,7 +149,7 @@
       <div class="pvh-ocr-backdrop" data-ocr-backdrop></div>
       <div class="pvh-ocr-dialog" role="dialog" aria-modal="true" aria-labelledby="pvh-ocr-title">
         <div class="pvh-ocr-head">
-          <strong id="pvh-ocr-title">OCR results</strong>
+          <strong id="pvh-ocr-title">OCR results (English)</strong>
           <button type="button" data-ocr-close title="Close">×</button>
         </div>
         <div class="pvh-ocr-body">
@@ -159,7 +159,7 @@
             <button type="button" class="secondary" data-ocr-clipboard>From clipboard</button>
           </div>
           <input type="file" accept="image/*" data-ocr-file hidden />
-          <div class="pvh-ocr-status" data-ocr-status>Snip with Win+Shift+S, then From clipboard — or select / upload.</div>
+          <div class="pvh-ocr-status" data-ocr-status>English documents only · Snip with Win+Shift+S, then From clipboard — or select / upload.</div>
 
           <div class="pvh-ocr-results" data-ocr-results hidden>
             <section class="pvh-ocr-section">
