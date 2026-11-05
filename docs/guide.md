@@ -1,6 +1,6 @@
 # User guide
 
-A short tour of shortcuts, form fields, OCR, and service-desk workflow hotkeys for **PVHMC Slash Commands** (v0.5.15).
+A short tour of shortcuts, form fields, OCR, and service-desk workflow hotkeys for **PVHMC Slash Commands** (v0.5.16).
 
 ## Shortcuts
 
@@ -128,7 +128,7 @@ Chrome-only ports of the old AHK + UIAutomation scripts. They click and fill **p
 | Alt+I | `/isuspend` | Search → Suspend |
 | Alt+A | `/iactivate` | Search → Activate |
 
-Prompts ask Full Name vs Employee ID, then run the same search + action flow as the AHK script. After updating the extension, **reload the IG tab** so content scripts refresh.
+Prompts ask Full Name vs Employee ID, then run the same search + action flow as the AHK script. Full Name searches **Last name** first (then refines by first name in the results). If the filter dropdown won’t switch automatically, a prompt asks you to set it once. After updating the extension, **reload the IG tab** so content scripts refresh.
 
 ### Remedyforce LOA ticket
 
