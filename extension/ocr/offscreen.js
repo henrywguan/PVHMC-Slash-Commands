@@ -6,8 +6,9 @@
  * message is supported as a fallback (waiter is registered BEFORE ack so
  * the SW push cannot race past us).
  *
- * If the SW disconnects or a job times out, we terminate the Tesseract
- * worker so leftover recognize() does not freeze other Chrome tabs.
+ * The Tesseract worker is reused across jobs. Killing it on every recognize
+ * forced a full language-model reload and made OCR look stuck on
+ * "Loading OCR language model…". Only terminate on abort/timeout.
  */
 (() => {
   let workerPromise = null;
@@ -18,7 +19,7 @@
   const pendingImages = new Map();
   /** Early image pushes that arrived before the waiter was registered. */
   const earlyImages = new Map();
-  const WORKER_BOOT_MS = 45000;
+  const WORKER_BOOT_MS = 60000;
   const RECOGNIZE_MS = 60000;
   const IMAGE_WAIT_MS = 10000;
 
@@ -54,16 +55,19 @@
     }
   }
 
-  function abortActive(reason) {
+  /** Cancel the in-flight job without tearing down a healthy worker. */
+  function cancelJob() {
     jobEpoch += 1;
     activeJobId = null;
     activePort = null;
     pendingImages.clear();
     earlyImages.clear();
-    // Do not await killWorker — awaiting a hung createWorker blocks ack
-    // past the service worker's accept timeout.
+  }
+
+  /** Cancel job AND terminate worker (timeout / explicit abort only). */
+  function abortHard() {
+    cancelJob();
     void killWorker();
-    return reason;
   }
 
   async function getWorker() {
@@ -72,13 +76,26 @@
       if (!globalThis.Tesseract) {
         throw new Error("Tesseract failed to load in the OCR offscreen page.");
       }
-      return globalThis.Tesseract.createWorker("eng", 1, {
+      // OEM 1 = LSTM only. Point corePath at the non-SIMD build — SIMD
+      // feature detection inside extension Workers is flaky and can hang.
+      // cacheMethod "none" avoids IndexedDB in offscreen docs (also hangs).
+      const worker = await globalThis.Tesseract.createWorker("eng", 1, {
         workerPath: extensionUrl("ocr/vendor/worker.min.js"),
-        corePath: extensionUrl("ocr/vendor/"),
-        langPath: extensionUrl("ocr/vendor/lang"),
-        // Required in extension pages — blob Workers are blocked.
-        workerBlobURL: false
+        corePath: extensionUrl("ocr/vendor/tesseract-core-lstm.wasm.js"),
+        langPath: extensionUrl("ocr/vendor/lang/"),
+        workerBlobURL: false,
+        cacheMethod: "none",
+        gzip: true,
+        logger: (m) => {
+          if (m?.status) {
+            console.info("[PVHMC OCR]", m.status, m.progress ?? "");
+          }
+        },
+        errorHandler: (err) => {
+          console.error("[PVHMC OCR] worker error", err);
+        }
       });
+      return worker;
     })();
     try {
       return await withTimeout(
@@ -161,7 +178,8 @@
 
     port.onDisconnect.addListener(() => {
       if (activePort === port) {
-        abortActive("disconnected");
+        // Soft cancel — keep the warmed language model for the next snip.
+        cancelJob();
       }
     });
 
@@ -171,7 +189,7 @@
         return;
       }
       if (msg?.type === "abort") {
-        abortActive("abort");
+        abortHard();
         reply(port, { type: "aborted", id: msg.id });
         return;
       }
@@ -183,13 +201,12 @@
 
       const id = msg.id;
       void (async () => {
-        abortActive("replaced");
+        // Soft-cancel any previous job; keep the worker/language model warm.
+        cancelJob();
         const epoch = jobEpoch;
         activePort = port;
         activeJobId = id;
 
-        // Inline dataUrl is preferred. Otherwise wait for a follow-up image
-        // push — register the waiter BEFORE ack so the SW cannot win the race.
         const imagePromise = msg.dataUrl
           ? Promise.resolve(msg.dataUrl)
           : waitForImage(id);
@@ -202,7 +219,7 @@
           reply(port, { type: "result", id, ok: true, result });
         } catch (err) {
           if (epoch !== jobEpoch || activeJobId !== id) return;
-          if (/timed out|failed to load|canceled|not delivered/i.test(err?.message || "")) {
+          if (/timed out|failed to load/i.test(err?.message || "")) {
             void killWorker();
           }
           reply(port, {
@@ -221,6 +238,8 @@
     });
   });
 
+  // Signal ready, then warm the language model in the background so the
+  // first From-clipboard click does not sit on "Loading OCR language model…".
   try {
     chrome.runtime.sendMessage({ type: "pvh-ocr-offscreen-ready" }, () => {
       void chrome.runtime.lastError;
@@ -228,4 +247,7 @@
   } catch {
     /* SW may be restarting — ping path covers this */
   }
+  void getWorker().catch((err) => {
+    console.warn("[PVHMC OCR] preload failed", err);
+  });
 })();
