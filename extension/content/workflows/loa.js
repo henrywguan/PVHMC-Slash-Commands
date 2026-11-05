@@ -51,10 +51,33 @@
     return null;
   }
 
-  function pickBestCandidate(candidates) {
+  function workspaceRoot(el) {
+    let n = el;
+    while (n && n.nodeType === 1) {
+      const role = (n.getAttribute?.("role") || "").toLowerCase();
+      if (role === "tabpanel") return n;
+      const cls = String(n.className || "");
+      if (/tabContent|oneWorkspace|workspaceTab|navexWorkspace/i.test(cls)) {
+        return n;
+      }
+      n = n.parentElement;
+    }
+    return el?.ownerDocument || document;
+  }
+
+  function sameWorkspace(a, b) {
+    if (!a || !b) return false;
+    return workspaceRoot(a) === workspaceRoot(b);
+  }
+
+  function pickBestCandidate(candidates, nearEl = null) {
     const r = R();
-    const list = (candidates || []).filter(Boolean);
+    let list = (candidates || []).filter(Boolean);
     if (!list.length) return null;
+    if (nearEl) {
+      const same = list.filter((el) => sameWorkspace(nearEl, el));
+      if (same.length) list = same;
+    }
     if (list.length === 1) return list[0];
     list.sort(
       (a, b) =>
@@ -82,9 +105,10 @@
     return out;
   }
 
-  function findField(ids, labels, suffixes, opts = {}) {
+  function findField(ids, labels, suffixes, opts = {}, nearEl = null) {
     return pickBestCandidate(
-      collectFieldCandidates(ids, labels, suffixes, opts)
+      collectFieldCandidates(ids, labels, suffixes, opts),
+      nearEl
     );
   }
 
@@ -139,26 +163,33 @@
         s.shortDescriptionIds,
         s.shortDescriptionLabels,
         s.shortDescriptionIdSuffixes,
-        { preferTextarea: true }
+        { preferTextarea: true },
+        desc
       ) || findShortDescriptionByContent(desc)
     );
   }
 
   function getBestContactField() {
     const s = Sel();
+    const desc = getDescriptionField();
     return findField(
       s.bestContactIds,
       s.bestContactLabels,
-      s.bestContactIdSuffixes
+      s.bestContactIdSuffixes,
+      {},
+      desc
     );
   }
 
   function getRequestDefinitionField() {
     const s = Sel();
+    const desc = getDescriptionField();
     return findField(
       s.requestDefinitionIds,
       s.requestDefinitionLabels,
-      s.requestDefinitionIdSuffixes
+      s.requestDefinitionIdSuffixes,
+      {},
+      desc
     );
   }
 
