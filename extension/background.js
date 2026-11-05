@@ -1,5 +1,5 @@
 /**
- * MV3 service worker — seed samples, inject OCR UI, offscreen Tesseract,
+ * MV3 service worker — seed samples, inject OCR UI, on-device Tesseract host,
  * tab capture, and popup → tab OCR open.
  */
 
@@ -20,8 +20,9 @@ const CONTENT_CSS = [
 ];
 
 /**
- * Injected into the page isolated world. Tesseract itself runs offscreen —
- * never in the host page (Workers are blocked on xd.pvhmc.org / Salesforce).
+ * Injected into the page isolated world. Tesseract itself runs in the
+ * extension OCR host — never in the host page (Workers are blocked on
+ * xd.pvhmc.org / Salesforce).
  */
 const OCR_FILES = [
   "lib/ocr-template.js",
@@ -30,20 +31,25 @@ const OCR_FILES = [
   "content/ocr-panel.js"
 ];
 
+/** Primary host: normal extension page (reliable Workers + Wasm). */
+const ENGINE_URL = "ocr/engine.html";
+/** Legacy fallback if the engine window cannot be created. */
 const OFFSCREEN_URL = "ocr/offscreen.html";
-const OCR_READY_TIMEOUT_MS = 10000;
+const OCR_READY_TIMEOUT_MS = 15000;
 const OCR_ACK_TIMEOUT_MS = 8000;
 const OCR_JOB_TIMEOUT_MS = 90000;
 
 let intakeTemplatePromise = null;
-let offscreenCreating = null;
-/** True after the offscreen page has loaded and registered its port listener. */
-let offscreenReady = false;
-let offscreenReadyWaiters = [];
+let hostCreating = null;
+/** True after the OCR host has registered its port listener. */
+let hostReady = false;
+let hostReadyWaiters = [];
+/** @type {'engine'|'offscreen'|null} */
+let hostMode = null;
+let engineWindowId = null;
 /**
- * In-memory OCR image park. Offscreen documents (and some content contexts)
- * can have chrome.storage undefined/ partial — never rely on session alone
- * for the SW → offscreen handoff.
+ * In-memory OCR image park. Content contexts cannot always use
+ * chrome.storage.session — never rely on session alone for handoff.
  */
 const ocrImageBag = new Map();
 
@@ -70,25 +76,10 @@ async function loadIntakeTemplate() {
   }
 }
 
-async function hasOffscreenDocument() {
-  if (chrome.runtime.getContexts) {
-    const contexts = await chrome.runtime.getContexts({
-      contextTypes: ["OFFSCREEN_DOCUMENT"],
-      documentUrls: [chrome.runtime.getURL(OFFSCREEN_URL)]
-    });
-    return contexts.length > 0;
-  }
-  // Chrome 114–115 fallback
-  if (chrome.offscreen.hasDocument) {
-    return chrome.offscreen.hasDocument();
-  }
-  return false;
-}
-
-function markOffscreenReady() {
-  offscreenReady = true;
-  const waiters = offscreenReadyWaiters;
-  offscreenReadyWaiters = [];
+function markHostReady() {
+  hostReady = true;
+  const waiters = hostReadyWaiters;
+  hostReadyWaiters = [];
   waiters.forEach((fn) => {
     try {
       fn();
@@ -98,11 +89,11 @@ function markOffscreenReady() {
   });
 }
 
-function waitOffscreenReady(timeoutMs = OCR_READY_TIMEOUT_MS) {
-  if (offscreenReady) return Promise.resolve();
+function waitHostReady(timeoutMs = OCR_READY_TIMEOUT_MS) {
+  if (hostReady) return Promise.resolve();
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
-      offscreenReadyWaiters = offscreenReadyWaiters.filter((fn) => fn !== onReady);
+      hostReadyWaiters = hostReadyWaiters.filter((fn) => fn !== onReady);
       reject(
         new Error(
           "OCR engine failed to start. Reload the extension (chrome://extensions) and try again."
@@ -113,12 +104,53 @@ function waitOffscreenReady(timeoutMs = OCR_READY_TIMEOUT_MS) {
       clearTimeout(timer);
       resolve();
     };
-    offscreenReadyWaiters.push(onReady);
+    hostReadyWaiters.push(onReady);
   });
 }
 
-async function closeOffscreen() {
-  offscreenReady = false;
+async function hasOffscreenDocument() {
+  if (chrome.runtime.getContexts) {
+    const contexts = await chrome.runtime.getContexts({
+      contextTypes: ["OFFSCREEN_DOCUMENT"],
+      documentUrls: [chrome.runtime.getURL(OFFSCREEN_URL)]
+    });
+    return contexts.length > 0;
+  }
+  if (chrome.offscreen?.hasDocument) {
+    return chrome.offscreen.hasDocument();
+  }
+  return false;
+}
+
+async function findEngineTab() {
+  const url = chrome.runtime.getURL(ENGINE_URL);
+  try {
+    const tabs = await chrome.tabs.query({ url });
+    return tabs.find((t) => t.id != null) || null;
+  } catch {
+    return null;
+  }
+}
+
+async function closeOcrHost() {
+  hostReady = false;
+  const mode = hostMode;
+  hostMode = null;
+  try {
+    if (mode === "engine" || engineWindowId != null) {
+      if (engineWindowId != null) {
+        await chrome.windows.remove(engineWindowId).catch(() => {});
+        engineWindowId = null;
+      } else {
+        const tab = await findEngineTab();
+        if (tab?.windowId != null) {
+          await chrome.windows.remove(tab.windowId).catch(() => {});
+        }
+      }
+    }
+  } catch {
+    /* ignore */
+  }
   try {
     if (await hasOffscreenDocument()) {
       await chrome.offscreen.closeDocument();
@@ -128,11 +160,7 @@ async function closeOffscreen() {
   }
 }
 
-/**
- * Ask a live offscreen document to confirm its listener is up.
- * Used after SW restart when the document may still exist but ready was lost.
- */
-function pingOffscreen() {
+function pingOcrHost() {
   return new Promise((resolve, reject) => {
     let settled = false;
     let timer = null;
@@ -152,7 +180,7 @@ function pingOffscreen() {
     };
 
     timer = setTimeout(() => {
-      finish(reject, new Error("OCR offscreen did not respond to ping."));
+      finish(reject, new Error("OCR host did not respond to ping."));
     }, 2500);
 
     port.onMessage.addListener((msg) => {
@@ -160,7 +188,10 @@ function pingOffscreen() {
     });
     port.onDisconnect.addListener(() => {
       if (settled) return;
-      finish(reject, new Error(chrome.runtime.lastError?.message || "OCR ping failed."));
+      finish(
+        reject,
+        new Error(chrome.runtime.lastError?.message || "OCR ping failed.")
+      );
     });
     try {
       port.postMessage({ type: "ping", id });
@@ -170,46 +201,109 @@ function pingOffscreen() {
   });
 }
 
-async function ensureOffscreen() {
-  if (await hasOffscreenDocument()) {
-    if (offscreenReady) return;
+async function openEngineWindow() {
+  const existing = await findEngineTab();
+  if (existing?.windowId != null) {
+    engineWindowId = existing.windowId;
+    hostMode = "engine";
     try {
-      await pingOffscreen();
-      markOffscreenReady();
-      return;
+      await chrome.windows.update(existing.windowId, { focused: false });
     } catch {
-      // Stale / half-loaded document — recreate.
-      await closeOffscreen();
+      /* ignore */
     }
-  }
-
-  if (offscreenCreating) {
-    await offscreenCreating;
-    if (!offscreenReady) await waitOffscreenReady();
     return;
   }
 
-  offscreenReady = false;
-  offscreenCreating = (async () => {
+  const win = await chrome.windows.create({
+    url: chrome.runtime.getURL(ENGINE_URL),
+    type: "popup",
+    focused: false,
+    width: 420,
+    height: 260,
+    top: 40,
+    left: 40
+  });
+  engineWindowId = win?.id ?? null;
+  hostMode = "engine";
+}
+
+async function openOffscreenFallback() {
+  try {
+    await chrome.offscreen.createDocument({
+      url: OFFSCREEN_URL,
+      reasons: ["WORKERS", "BLOBS"],
+      justification:
+        "Fallback on-device Tesseract OCR when the engine window cannot open."
+    });
+    hostMode = "offscreen";
+  } catch (err) {
+    const msg = err?.message || String(err);
+    if (/already exists|only a single offscreen/i.test(msg)) {
+      hostMode = "offscreen";
+      return;
+    }
+    throw err;
+  }
+}
+
+/**
+ * Prefer a normal extension page for Tesseract (Workers/Wasm are reliable).
+ * Fall back to offscreen only if the engine window cannot be created.
+ */
+async function ensureOcrHost() {
+  if (hostReady) {
     try {
-      await chrome.offscreen.createDocument({
-        url: OFFSCREEN_URL,
-        // BLOBS: Tesseract builds its Worker from a blob URL (workerBlobURL).
-        // WORKERS: wasm OCR thread. Both are required — WORKERS alone hangs
-        // on language-model load in many Chrome builds.
-        reasons: ["WORKERS", "BLOBS"],
-        justification:
-          "Run on-device Tesseract OCR in the extension origin; host pages block extension Workers and blob Workers need the BLOBS reason."
-      });
+      await pingOcrHost();
+      return;
+    } catch {
+      hostReady = false;
+    }
+  }
+
+  // Alive host but SW lost ready flag (service worker restart).
+  const engineTab = await findEngineTab();
+  if (engineTab) {
+    hostMode = "engine";
+    engineWindowId = engineTab.windowId ?? engineWindowId;
+    try {
+      await pingOcrHost();
+      markHostReady();
+      return;
+    } catch {
+      await closeOcrHost();
+    }
+  } else if (await hasOffscreenDocument()) {
+    hostMode = "offscreen";
+    try {
+      await pingOcrHost();
+      markHostReady();
+      return;
+    } catch {
+      await closeOcrHost();
+    }
+  }
+
+  if (hostCreating) {
+    await hostCreating;
+    if (!hostReady) await waitHostReady();
+    return;
+  }
+
+  hostReady = false;
+  hostCreating = (async () => {
+    try {
+      await openEngineWindow();
     } catch (err) {
-      const msg = err?.message || String(err);
-      if (!/already exists|only a single offscreen/i.test(msg)) throw err;
-    } finally {
-      offscreenCreating = null;
+      console.warn("[PVHMC Slash] OCR engine window failed; trying offscreen", err);
+      await openOffscreenFallback();
     }
   })();
-  await offscreenCreating;
-  await waitOffscreenReady();
+  try {
+    await hostCreating;
+    await waitHostReady();
+  } finally {
+    hostCreating = null;
+  }
 }
 
 function recognizeOverPort({ imageKey, dataUrl }) {
@@ -228,7 +322,6 @@ function recognizeOverPort({ imageKey, dataUrl }) {
       if (jobTimer) clearTimeout(jobTimer);
       if (killHost) {
         try {
-          // Ask offscreen to terminate Tesseract before we drop the port.
           port.postMessage({ type: "abort", id });
         } catch {
           /* ignore */
@@ -240,9 +333,8 @@ function recognizeOverPort({ imageKey, dataUrl }) {
         /* ignore */
       }
       if (killHost) {
-        // Nuclear option: closing the offscreen doc kills hung wasm Workers
-        // that otherwise freeze other Chrome tabs (Page Unresponsive).
-        void closeOffscreen();
+        // Tear down a wedged host so the next attempt gets a clean boot.
+        void closeOcrHost();
       }
       fn(value);
     };
@@ -302,8 +394,8 @@ function recognizeOverPort({ imageKey, dataUrl }) {
     });
 
     try {
-      // Host is already ready (ensureOffscreen). Send the image with the
-      // recognize message so we cannot lose a follow-up push to a race.
+      // Host is already ready (ensureOcrHost). Send the image with recognize
+      // so we cannot lose a follow-up push to a race.
       const payload = dataUrl || ocrImageBag.get(imageKey) || null;
       port.postMessage({
         type: "recognize",
@@ -379,7 +471,7 @@ function forgetOcrImage(imageKey) {
   void removeSessionKey(imageKey);
 }
 
-async function runOffscreenRecognize({ dataUrl, imageKey }) {
+async function runOcrRecognize({ dataUrl, imageKey }) {
   if (!dataUrl && !imageKey) {
     throw new Error("OCR image missing — try the snip again.");
   }
@@ -389,7 +481,7 @@ async function runOffscreenRecognize({ dataUrl, imageKey }) {
 
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      await ensureOffscreen();
+      await ensureOcrHost();
       const result = await recognizeOverPort({
         imageKey: parked.imageKey,
         dataUrl: parked.dataUrl
@@ -398,17 +490,15 @@ async function runOffscreenRecognize({ dataUrl, imageKey }) {
       return result;
     } catch (err) {
       lastErr = err;
-      // Keep memory park for retries; refresh session copy if possible.
       ocrImageBag.set(parked.imageKey, parked.dataUrl);
       await writeSessionKey(parked.imageKey, parked.dataUrl);
       if (!isTransientOcrStartError(err) && attempt === 0) {
-        // One recovery: tear down a stuck offscreen host, then retry once.
-        await closeOffscreen();
+        await closeOcrHost();
         await new Promise((r) => setTimeout(r, 150));
         continue;
       }
       if (!isTransientOcrStartError(err)) break;
-      await closeOffscreen();
+      await closeOcrHost();
       await new Promise((r) => setTimeout(r, 100 * (attempt + 1)));
     }
   }
@@ -500,8 +590,8 @@ async function openOcrInTab(tabId, payload = {}) {
     await allowSessionStorageInContentScripts();
     await ensureContentScripts(tabId);
     await ensureOcrInjected(tabId);
-    // Warm the offscreen OCR host so the first recognize is faster.
-    void ensureOffscreen().catch(() => {});
+    // Warm the on-device OCR host so the first recognize is faster.
+    void ensureOcrHost().catch(() => {});
     const res = await chrome.tabs.sendMessage(tabId, message, { frameId: 0 });
     if (!res?.ok) {
       throw new Error(res?.error || "Could not open OCR on this page.");
@@ -559,17 +649,24 @@ chrome.runtime.onInstalled.addListener(async () => {
     const samples = await loadSampleCommands();
     await seedIfEmpty(samples);
     console.info("[PVHMC Slash] seeded sample commands");
+    void ensureOcrHost().catch((err) =>
+      console.warn("[PVHMC Slash] OCR host warm failed", err)
+    );
   } catch (err) {
     console.error("[PVHMC Slash] seed failed", err);
   }
+});
+
+chrome.runtime.onStartup?.addListener?.(() => {
+  void ensureOcrHost().catch(() => {});
 });
 
 // Service worker restarts also need the session access level.
 void allowSessionStorageInContentScripts();
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-  if (msg?.type === "pvh-ocr-offscreen-ready") {
-    markOffscreenReady();
+  if (msg?.type === "pvh-ocr-host-ready" || msg?.type === "pvh-ocr-offscreen-ready") {
+    markHostReady();
     sendResponse({ ok: true });
     return false;
   }
@@ -578,7 +675,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg?.type === "pvh-ensure-ocr") {
     ensureOcrInjected(sender?.tab?.id)
       .then(() => {
-        void ensureOffscreen().catch(() => {});
+        void ensureOcrHost().catch(() => {});
         sendResponse({ ok: true });
       })
       .catch((err) =>
@@ -597,7 +694,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
 
   if (msg?.type === "pvh-ocr-recognize") {
-    runOffscreenRecognize({ dataUrl: msg.dataUrl, imageKey: msg.imageKey })
+    runOcrRecognize({ dataUrl: msg.dataUrl, imageKey: msg.imageKey })
       .then((result) => sendResponse({ ok: true, result }))
       .catch((err) =>
         sendResponse({ ok: false, error: err?.message || String(err) })
