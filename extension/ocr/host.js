@@ -1,10 +1,9 @@
 /**
- * Offscreen OCR host — Tesseract worker runs in the extension origin.
+ * On-device OCR host (extension page or offscreen).
+ * Speaks the pvh-ocr port protocol with the service worker.
  *
- * Critical: every await of the shared workerPromise MUST use withTimeout.
- * Returning the raw createWorker promise to a second caller (recognize while
- * preload is in flight) waited forever when boot hung — UI stuck on
- * "Loading OCR language model…".
+ * Runs in a normal chrome-extension:// document so Workers + Wasm work
+ * without the offscreen BLOBS/WORKERS footguns.
  */
 (() => {
   let workerPromise = null;
@@ -17,6 +16,13 @@
   const WORKER_BOOT_MS = 45000;
   const RECOGNIZE_MS = 60000;
   const IMAGE_WAIT_MS = 10000;
+
+  const statusEl = document.getElementById("ocr-host-status");
+
+  function setStatus(text) {
+    if (statusEl) statusEl.textContent = text;
+    console.info("[PVHMC OCR]", text);
+  }
 
   function extensionUrl(path) {
     return chrome.runtime.getURL(path);
@@ -70,6 +76,7 @@
   function abortHard() {
     cancelJob();
     void killWorker();
+    setStatus("OCR canceled — waiting for next snip.");
   }
 
   async function probeAssets() {
@@ -80,10 +87,11 @@
       "ocr/vendor/lang/eng.traineddata"
     ];
     for (const path of paths) {
-      const url = extensionUrl(path);
-      const res = await fetch(url);
+      const res = await fetch(extensionUrl(path));
       if (!res.ok) {
-        throw new Error(`OCR asset missing (${path}: ${res.status}). Reload the extension.`);
+        throw new Error(
+          `OCR asset missing (${path}: ${res.status}). Reload the extension.`
+        );
       }
     }
   }
@@ -91,12 +99,11 @@
   function bootWorker() {
     return (async () => {
       if (!globalThis.Tesseract) {
-        throw new Error("Tesseract failed to load in the OCR offscreen page.");
+        throw new Error("Tesseract failed to load in the OCR host page.");
       }
+      setStatus("Checking OCR assets…");
       await probeAssets();
-      // BLOBS offscreen reason + workerBlobURL true lets Tesseract build its
-      // Worker from a blob (chrome-extension:// Worker URLs hang in some offscreen contexts).
-      // Ungzipped eng.traineddata + gzip:false avoids worker-side DecompressionStream hangs.
+      setStatus("Loading English language model (on-device)…");
       return globalThis.Tesseract.createWorker("eng", 1, {
         workerPath: extensionUrl("ocr/vendor/worker.min.js"),
         corePath: extensionUrl("ocr/vendor/tesseract-core-lstm.wasm.js"),
@@ -105,7 +112,14 @@
         cacheMethod: "none",
         gzip: false,
         logger: (m) => {
-          if (m?.status) console.info("[PVHMC OCR]", m.status, m.progress ?? "");
+          if (!m?.status) return;
+          if (m.status === "loading language traineddata") {
+            setStatus("Loading English language model (on-device)…");
+          } else if (m.status === "initializing api" || m.status === "initialized api") {
+            setStatus("Initializing OCR engine…");
+          } else if (m.status === "recognizing text" && m.progress != null) {
+            setStatus(`Recognizing… ${Math.round(m.progress * 100)}%`);
+          }
         },
         errorHandler: (err) => {
           console.error("[PVHMC OCR] worker error", err);
@@ -122,7 +136,6 @@
       });
     }
     try {
-      // Always wrap — callers must not await the raw boot promise.
       return await withTimeout(
         workerPromise,
         WORKER_BOOT_MS,
@@ -141,17 +154,14 @@
       throw new Error("OCR image missing — try the snip again.");
     }
     const worker = await getWorker();
-    if (epoch !== jobEpoch) {
-      throw new Error("OCR canceled.");
-    }
+    if (epoch !== jobEpoch) throw new Error("OCR canceled.");
+    setStatus("Recognizing text (on-device)…");
     const result = await withTimeout(
       worker.recognize(dataUrl),
       RECOGNIZE_MS,
       "OCR timed out while reading the image. Try a smaller snip."
     );
-    if (epoch !== jobEpoch) {
-      throw new Error("OCR canceled.");
-    }
+    if (epoch !== jobEpoch) throw new Error("OCR canceled.");
     const words = (result?.data?.words || []).map((w) => ({
       text: w.text || "",
       confidence: Number(w.confidence) || 0,
@@ -200,6 +210,16 @@
     }
   }
 
+  function signalReady() {
+    try {
+      chrome.runtime.sendMessage({ type: "pvh-ocr-host-ready" }, () => {
+        void chrome.runtime.lastError;
+      });
+    } catch {
+      /* ignore */
+    }
+  }
+
   chrome.runtime.onConnect.addListener((port) => {
     if (port.name !== "pvh-ocr") return;
 
@@ -239,7 +259,6 @@
           const dataUrl = await imagePromise;
           const result = await recognizeDataUrl(dataUrl, epoch);
           if (epoch !== jobEpoch || activeJobId !== id) {
-            // Still tell the SW — silent drops left the UI spinning.
             reply(port, {
               type: "result",
               id,
@@ -248,11 +267,13 @@
             });
             return;
           }
+          setStatus("Ready — on-device OCR idle.");
           reply(port, { type: "result", id, ok: true, result });
         } catch (err) {
           if (/timed out|failed to load|asset missing/i.test(err?.message || "")) {
             void killWorker();
           }
+          setStatus(err?.message || "OCR failed.");
           reply(port, {
             type: "result",
             id,
@@ -269,14 +290,15 @@
     });
   });
 
-  try {
-    chrome.runtime.sendMessage({ type: "pvh-ocr-offscreen-ready" }, () => {
-      void chrome.runtime.lastError;
+  signalReady();
+  setStatus("Starting on-device OCR engine…");
+  void getWorker()
+    .then(() => {
+      setStatus("Ready — on-device OCR idle. You can leave this window open.");
+      signalReady();
+    })
+    .catch((err) => {
+      setStatus(err?.message || "OCR engine failed to start.");
+      console.warn("[PVHMC OCR] preload failed", err);
     });
-  } catch {
-    /* ignore */
-  }
-  void getWorker().catch((err) => {
-    console.warn("[PVHMC OCR] preload failed", err);
-  });
 })();

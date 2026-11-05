@@ -1,12 +1,11 @@
 /**
- * OCR client — recognition runs in an extension offscreen document so
+ * OCR client — recognition runs in the extension OCR host page so
  * Tesseract Workers are not blocked by the host page origin / CSP
  * (e.g. https://xd.pvhmc.org).
  *
  * Images are sent to the service worker as data URLs (not written from
  * content scripts into chrome.storage.session — that API is blocked in
  * untrusted contexts by default and was misreported as "too large").
- * The service worker parks the image and hands the offscreen host a key.
  */
 (function (root) {
   const DEFAULT_THRESHOLD = 70;

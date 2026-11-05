@@ -2,15 +2,14 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <title>PVHMC OCR</title>
+    <title>PVHMC OCR (legacy offscreen)</title>
   </head>
   <body>
     <!--
-      Runs Tesseract in the extension origin so Workers are allowed.
-      Content scripts on xd.pvhmc.org / Salesforce cannot construct
-      chrome-extension:// Workers (page origin mismatch + CSP).
+      Kept as a silent fallback host. Primary path is ocr/engine.html
+      (normal extension page — Workers/Wasm are more reliable there).
     -->
     <script src="vendor/tesseract.min.js"></script>
-    <script src="offscreen.js"></script>
+    <script src="host.js"></script>
   </body>
 </html>
