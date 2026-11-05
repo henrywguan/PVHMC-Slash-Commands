@@ -1,6 +1,6 @@
 # User guide
 
-A short tour of shortcuts, form fields, and on-device OCR for **PVHMC Slash Commands** (v0.6.0).
+A short tour of shortcuts, form fields, and on-device OCR for **PVHMC Slash Commands** (v0.7.0).
 
 ## Shortcuts
 
@@ -72,7 +72,7 @@ Also available in the extension: Options → **Form fields guide**.
 
 ## OCR
 
-OCR runs entirely on your machine (bundled Tesseract). Nothing is uploaded.
+OCR runs entirely on your machine (PP-OCR primary, Tesseract fallback). Nothing is uploaded. Pick an engine in **Options → Settings → OCR engine**.
 **English documents only** — snips should be English text (forms, tickets, dialogs).
 
 ### Ways to start OCR

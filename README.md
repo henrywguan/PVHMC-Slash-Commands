@@ -12,7 +12,7 @@ Built for PVHMC’s Remedyforce / Salesforce work. Runs entirely in Chrome — n
 |---|---|
 | **Author** | Henry Guan |
 | **Contact** | [Henry.guan@pvhmc.org](mailto:Henry.guan@pvhmc.org) |
-| **Version** | 0.6.4 |
+| **Version** | 0.7.0 |
 | **Chrome** | Manifest V3 · Chrome 114+ |
 | **Distribution** | Internal — load unpacked (or from a local/shared server folder) |
 
@@ -79,7 +79,7 @@ One shortcut can ask for caller name, priority, impact, and more before it inser
 **Guide:** [docs/form-fields.md](docs/form-fields.md) · also **Options → Form fields guide**
 
 ### On-device OCR
-Start from `/ocr`, the toolbar popup (drop image or capture region), or the Options Message toolbar (insert plain text into a shortcut). Recognition is local (Tesseract). Intake mode produces:
+Start from `/ocr`, the toolbar popup (drop image or capture region), or the Options Message toolbar (insert plain text into a shortcut). Recognition is local — **PP-OCR** (English ONNX) by default, with **Tesseract** as fallback. Change engines in **Options → Settings → OCR engine**. Nothing leaves your PC. Intake mode produces:
 
 - Structured fields  
 - Discrepancies (Missing / Review Required)  
@@ -87,7 +87,7 @@ Start from `/ocr`, the toolbar popup (drop image or capture region), or the Opti
 - One-line normalized summary  
 - Copy per section or copy the full report  
 
-Nothing leaves your machine. No compare mode. No remote OCR service.
+No compare mode. No remote OCR service. To rebuild the vendored PP-OCR models/WASM after cloning: `npm install && npm run vendor:ppocr`.
 
 ---
 
