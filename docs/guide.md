@@ -73,6 +73,7 @@ Also available in the extension: Options → **Form fields guide**.
 ## OCR
 
 OCR runs entirely on your machine (bundled Tesseract). Nothing is uploaded.
+**English documents only** — snips should be English text (forms, tickets, dialogs).
 
 ### Ways to start OCR
 
@@ -109,6 +110,7 @@ Your snip runs through the same on-device OCR results modal.
 ### What OCR will not do
 
 - Call a cloud API  
+- Transcribe non-English documents  
 - Guess missing values  
 - Run a side-by-side “compare” mode  
 

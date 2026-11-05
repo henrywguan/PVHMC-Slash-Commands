@@ -3,26 +3,61 @@
  * Tesseract Workers are not blocked by the host page origin / CSP
  * (e.g. https://xd.pvhmc.org).
  *
- * Images are sent to the service worker as data URLs (not written from
- * content scripts into chrome.storage.session — that API is blocked in
- * untrusted contexts by default and was misreported as "too large").
+ * English documents only. Images are sent to the service worker as data
+ * URLs (not written from content scripts into chrome.storage.session).
  */
 (function (root) {
   const DEFAULT_THRESHOLD = 70;
+  /** Soft floor for the short side before OCR (helps 1× UI snips). */
+  const MIN_SHORT_SIDE = 900;
+  /** Hard cap on the long side after any upscale. */
+  const MAX_LONG_SIDE = 2000;
 
-  /** Downscale large images for speed while keeping form text readable. */
-  async function prepareImage(sourceCanvasOrUrl, maxSide = 1600) {
+  /**
+   * Prepare a snip for English Tesseract: optional upscale for small crops,
+   * white matte, grayscale. Skip invert — Tesseract retries that itself.
+   */
+  async function prepareImage(sourceCanvasOrUrl, maxSide = MAX_LONG_SIDE) {
     const img = await loadImage(sourceCanvasOrUrl);
-    const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+    const maxDim = Math.max(img.width, img.height);
+    const minDim = Math.min(img.width, img.height);
+
+    let scale = 1;
+    if (minDim > 0 && minDim < MIN_SHORT_SIDE) {
+      scale = Math.min(2.5, MIN_SHORT_SIDE / minDim);
+    }
+    const cap = Math.min(maxSide, MAX_LONG_SIDE);
+    if (maxDim * scale > cap) {
+      scale = cap / maxDim;
+    }
+
     const w = Math.max(1, Math.round(img.width * scale));
     const h = Math.max(1, Math.round(img.height * scale));
     const canvas = document.createElement("canvas");
     canvas.width = w;
     canvas.height = h;
-    const ctx = canvas.getContext("2d");
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
     ctx.fillStyle = "#fff";
     ctx.fillRect(0, 0, w, h);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
     ctx.drawImage(img, 0, 0, w, h);
+
+    // Grayscale — reduces chroma noise from UI screenshots.
+    try {
+      const imageData = ctx.getImageData(0, 0, w, h);
+      const d = imageData.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const g = (d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114) | 0;
+        d[i] = g;
+        d[i + 1] = g;
+        d[i + 2] = g;
+      }
+      ctx.putImageData(imageData, 0, 0);
+    } catch {
+      /* tainted canvas — skip grayscale */
+    }
+
     return canvas;
   }
 
@@ -101,13 +136,11 @@
     const threshold = options.threshold ?? DEFAULT_THRESHOLD;
 
     notifyProgress(options, "preparing image", null);
-    const canvas = await prepareImage(imageSource, options.maxSide || 1600);
-    // JPEG keeps message size down vs PNG for full-tab crops.
-    const dataUrl = canvas.toDataURL("image/jpeg", 0.92);
+    const canvas = await prepareImage(imageSource, options.maxSide || MAX_LONG_SIDE);
+    // Slightly higher quality for small snips after upscale.
+    const dataUrl = canvas.toDataURL("image/jpeg", 0.94);
 
     notifyProgress(options, "starting OCR", null);
-    // Keep the UI honest while the offscreen worker boots / recognizes
-    // (sendMessage is one-shot — we cannot stream real % from Tesseract).
     const bootHint = setTimeout(() => {
       notifyProgress(options, "loading OCR model", null);
     }, 1200);
@@ -137,5 +170,10 @@
     };
   }
 
-  root.PvhOcrEngine = { DEFAULT_THRESHOLD, recognize };
+  root.PvhOcrEngine = {
+    DEFAULT_THRESHOLD,
+    LANGUAGE: "eng",
+    LANGUAGE_LABEL: "English",
+    recognize
+  };
 })(typeof globalThis !== "undefined" ? globalThis : self);

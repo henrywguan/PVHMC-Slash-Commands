@@ -104,7 +104,8 @@
       setStatus("Checking OCR assets…");
       await probeAssets();
       setStatus("Loading English language model (on-device)…");
-      return globalThis.Tesseract.createWorker("eng", 1, {
+      // English documents only — LSTM OEM, no Legacy / no other langs.
+      const worker = await globalThis.Tesseract.createWorker("eng", 1, {
         workerPath: extensionUrl("ocr/vendor/worker.min.js"),
         corePath: extensionUrl("ocr/vendor/tesseract-core-lstm.wasm.js"),
         langPath: extensionUrl("ocr/vendor/lang/"),
@@ -125,6 +126,13 @@
           console.error("[PVHMC OCR] worker error", err);
         }
       });
+      // PSM 6 = single uniform block — best default for form / ticket snips.
+      await worker.setParameters({
+        tessedit_pageseg_mode: "6",
+        preserve_interword_spaces: "1",
+        user_defined_dpi: "300"
+      });
+      return worker;
     })();
   }
 
