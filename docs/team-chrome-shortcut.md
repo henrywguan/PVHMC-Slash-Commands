@@ -2,14 +2,6 @@
 
 Use one desktop shortcut so everyone loads PVHMC Slash Commands from the shared drive. When the shared copy is updated, the team picks up the new files the next time they quit Chrome and reopen from that shortcut — no one needs to reinstall or click “update” themselves.
 
-For AHK/UIA macros on the same share, see [ahk-bridge.md](ahk-bridge.md). Canonical share folder (with spaces):
-
-```text
-\\pvhmc\shares\Helpdesk\Service Desk\PVHMC-Slash-Commands\
-```
-
-Keep `--load-extension=` pointed at that tree’s `extension\` folder once you standardize on this path.
-
 ## Shortcut target
 
 Create a Chrome shortcut with this **exact** Target:

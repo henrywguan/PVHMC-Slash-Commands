@@ -1,6 +1,6 @@
 # User guide
 
-A short tour of shortcuts, form fields, OCR, and service-desk workflow hotkeys for **PVHMC Slash Commands** (v0.5.17).
+A short tour of shortcuts, form fields, and on-device OCR for **PVHMC Slash Commands** (v0.6.0).
 
 ## Shortcuts
 
@@ -116,43 +116,6 @@ If a field is not visible in the image, it is marked **Missing**.
 
 ---
 
-## Service-desk workflow hotkeys
-
-Chrome-only ports of the old AHK + UIAutomation scripts. They click and fill **page DOM** (not Windows UI). On PVHMC Imprivata (`pvhvpwidgapp.pvhmc.org`) the hotkeys are always eligible — you should get the search prompt, or a clear error toast if the UI isn’t found.
-
-### Imprivata Identity Governance
-
-| Hotkey | Slash | Action |
-|--------|-------|--------|
-| Alt+L | `/ilocate` | Search → locate / pick user |
-| Alt+I | `/isuspend` | Search → Suspend |
-| Alt+A | `/iactivate` | Search → Activate |
-
-Prompts ask Full Name vs Employee ID, then run the same search + action flow as the AHK script. Full Name searches **Last name** first (then refines by first name in the results). If the filter dropdown won’t switch automatically, a prompt asks you to set it once. After updating the extension, **reload the IG tab** so content scripts refresh.
-
-### Remedyforce LOA ticket
-
-| Hotkey | Slash | Action |
-|--------|-------|--------|
-| Alt+T | `/loafill` | Parse Description, validate Short Description, fill Best Contact / Status / Request Definition / Urgency |
-| Alt+Shift+T | `/loacheck` | Validate only (no field writes) |
-
-Open the LOA ticket so Description and Short Description are visible (including inside iframes). With multiple Remedyforce tabs open, leave the ticket you want **selected/active** — Alt+T targets the active tab, not the first tab in the bar. Dates like `11/4/2026` or `11/04/2026` are accepted.
-
-### Chrome shortcut settings
-
-These macros are **Chrome extension commands** (`chrome.commands`). Defaults: **Alt+L / I / A / T**. Assign **Alt+Shift+T** for validate once in `chrome://extensions/shortcuts` (Chrome only suggests four keys on install).
-
-Options → gear → **Workflow hotkeys** mirrors whatever is set on the Chrome shortcuts page — same source of truth. Change bindings only in `chrome://extensions/shortcuts`.
-
-### Selector drift
-
-Remedyforce Visualforce field ids (`j_id…`) can change when the page layout changes. The extension also matches label text and id suffixes, and can locate Description by Emp# / Associate content. Selectors live in `extension/content/workflows/selectors.js`. If a workflow still cannot find a field, update the ids there (DevTools → inspect the input → copy `id`), reload the extension, then reload the ticket tab.
-
-Existing text snippets `/loa` and `/roa` are unchanged — they only insert ticket notes.
-
----
-
 ## Tips for Remedyforce
 
 - Keep Messages ticket-ready: greeting, facts, next steps, signature.  
@@ -160,7 +123,7 @@ Existing text snippets `/loa` and `/roa` are unchanged — they only insert tick
 - Pair `/ocr` with a triage or intake shortcut when you start from a screenshot.  
 - Exact short shortcuts (`/hg`, `/sd`, `/u`) are ideal for signatures and stock phrases — they fire as soon as you finish typing them.  
 - Export your library before major Chrome profile changes.  
-- Use `/loafill` / Alt+T on LOA tickets after the description is filled in.
+- Ticket-note snippets `/loa` and `/roa` only insert text — they do not automate Imprivata or LOA fields.
 
 ---
 

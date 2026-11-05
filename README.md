@@ -1,8 +1,8 @@
 # PVHMC Slash Commands
 
-Type `/` in any text field → exact shortcuts run instantly → otherwise pick from the menu and insert ticket-ready text. Service-desk hotkeys automate Imprivata and LOA ticket fields in-page.
+Type `/` in any text field → exact shortcuts run instantly → otherwise pick from the menu and insert ticket-ready text. On-device OCR fills intake checklists from screenshots.
 
-Built for PVHMC’s Remedyforce / Salesforce workflows. Runs entirely in Chrome — no cloud API, no Chrome Web Store publish. Load it unpacked and you’re set.
+Built for PVHMC’s Remedyforce / Salesforce work. Runs entirely in Chrome — no cloud API, no Chrome Web Store publish. Load it unpacked and you’re set.
 
 <p align="center">
   <img src="docs/logo.png" alt="PVHMC Slash Commands" width="128" height="128" />
@@ -12,7 +12,7 @@ Built for PVHMC’s Remedyforce / Salesforce workflows. Runs entirely in Chrome 
 |---|---|
 | **Author** | Henry Guan |
 | **Contact** | [Henry.guan@pvhmc.org](mailto:Henry.guan@pvhmc.org) |
-| **Version** | 0.5.17 |
+| **Version** | 0.6.0 |
 | **Chrome** | Manifest V3 · Chrome 114+ |
 | **Distribution** | Internal — load unpacked (or from a local/shared server folder) |
 
@@ -30,14 +30,6 @@ That’s it. Open any site, click a text field, type `/`, and shortcuts appear. 
 Need more detail? See [docs/install.md](docs/install.md).
 
 ---
-
-## Service Desk: AHK / UIA macros (sketch)
-
-Imprivata + LOA desk macros are moving back to **AutoHotkey v2 + UIA v2** on the Helpdesk share, started from Chrome via Native Messaging (more reliable than DOM automation for those apps).
-
-Share root: `\\pvhmc\shares\Helpdesk\Service Desk\PVHMC-Slash-Commands\`
-
-Sketch + install notes: **[docs/ahk-bridge.md](docs/ahk-bridge.md)** · [`ahk/`](ahk/) · [`native-host/`](native-host/)
 
 ## Service Desk: shared-drive Chrome shortcut
 
@@ -86,17 +78,6 @@ One shortcut can ask for caller name, priority, impact, and more before it inser
 
 **Guide:** [docs/form-fields.md](docs/form-fields.md) · also **Options → Form fields guide**
 
-### Workflow hotkeys (Imprivata + LOA)
-Ported from AHK/UIAutomation into Chrome DOM actions:
-
-| Hotkey | Slash | What it does |
-|--------|-------|----------------|
-| Alt+L / I / A | `/ilocate` `/isuspend` `/iactivate` | Imprivata locate / suspend / activate |
-| Alt+T | `/loafill` | Fill LOA Remedyforce fields from Description |
-| Alt+Shift+T | `/loacheck` | Validate LOA ticket only |
-
-Details: [docs/guide.md](docs/guide.md#service-desk-workflow-hotkeys).
-
 ### On-device OCR
 Start from `/ocr`, the toolbar popup (drop image or capture region), or the Options Message toolbar (insert plain text into a shortcut). Recognition is local (Tesseract). Intake mode produces:
 
@@ -118,31 +99,15 @@ Nothing leaves your machine. No compare mode. No remote OCR service.
 | Manage the library | Toolbar popup → **Manage commands**, or right-click the icon → Options |
 | Add form fields | Options → Message toolbar (text, paragraph, dropdown, toggle, date, clipboard, OCR) |
 | Read the field guide | [docs/form-fields.md](docs/form-fields.md) or Options → Form fields guide |
-| OCR a screenshot | `/ocr`, popup drop/region/clipboard, or Options OCR button |
-| OCR a Win+Shift+S snip | Snip → open popup → **From clipboard** (or Ctrl+V) |
+| OCR a screenshot | `/ocr`, toolbar popup, or Options Message → OCR |
 | Update the extension | Publish to the shared drive; team relaunches via the [Chrome shortcut](docs/team-chrome-shortcut.md) |
 
-Full walkthrough: [docs/guide.md](docs/guide.md).
-
 ---
 
-## Docs
+## Seeded samples (first install)
 
-| Doc | What’s inside |
-|-----|----------------|
-| [Install](docs/install.md) | Load unpacked, update from a server folder, permissions |
-| [Team Chrome shortcut](docs/team-chrome-shortcut.md) | Shared-drive shortcut so the team stays current without reinstalling |
-| [User guide](docs/guide.md) | Shortcuts, exact match, OCR, Remedyforce tips |
-| [Form fields](docs/form-fields.md) | Full syntax, examples, modal screenshots, dialog keys, quick reference |
-
----
-
-## Sample shortcuts
-
-Seeded from `extension/data/sample-commands.json` (Service Desk library):
-
-| Shortcut | Purpose |
-|----------|---------|
+| Shortcut | Name |
+|----------|------|
 | `/hg` | Henry Guan |
 | `/prapi` | Password Reset - API |
 | `/sd` | Service Desk |
@@ -157,8 +122,6 @@ Seeded from `extension/data/sample-commands.json` (Service Desk library):
 | `/create` | New Office Staff User |
 | `/extend` | Office Staff Extension |
 | `/ocr` | Built-in OCR intake checklist |
-| `/ilocate` `/isuspend` `/iactivate` | Imprivata UI workflows |
-| `/loafill` `/loacheck` | LOA ticket fill / validate |
 
 Export / import your library anytime from the options page (JSON). Your personal shortcuts survive extension updates.
 
@@ -185,22 +148,18 @@ reference/          Internal engineering notes (not part of the UI)
 
 ---
 
-## Merging PRs (squash onto `main`)
+## Maintainer notes
 
-Default merge style is **squash into `main`**. When you ask the agent to merge/squash, it should land every open PR onto `main` (see `AGENTS.md`).
+Prefer one PR into `main` at a time. When Henry says merge / squash:
 
-| How | What |
-|-----|------|
-| Agent / local | `./scripts/merge-open-prs.sh` |
+| Where | What |
+|-------|------|
 | GitHub UI | Actions → **Merge open PRs (squash → main)** → Run workflow |
 | Per-PR | Auto-squash workflow queues merge when CI is green (enable **Allow auto-merge** in repo settings) |
+| Local / script | `./scripts/merge-open-prs.sh` |
 
-Optional but recommended: protect `main` and require the **Verify extension** check so auto-merge waits for green CI.
+---
 
 ## Support
 
-Questions, bugs, or new shortcut ideas:
-
-**[Henry.guan@pvhmc.org](mailto:Henry.guan@pvhmc.org)**
-
-Internal tool for the PVHMC team — not published to the Chrome Web Store.
+[Henry.guan@pvhmc.org](mailto:Henry.guan@pvhmc.org)

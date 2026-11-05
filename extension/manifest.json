@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "PVHMC Slash Commands",
   "short_name": "PVHMC Slash",
-  "description": "Slash commands, form fields, on-device OCR, and service-desk workflow hotkeys for Remedyforce / Imprivata. Author: Henry Guan. Contact: Henry.guan@pvhmc.org",
-  "version": "0.5.17",
+  "description": "Slash commands, form fields, and on-device OCR for Remedyforce / Salesforce. Author: Henry Guan. Contact: Henry.guan@pvhmc.org",
+  "version": "0.6.0",
   "homepage_url": "https://github.com/henrywguan/PVHMC-Slash-Commands",
   "minimum_chrome_version": "114",
   "icons": {
@@ -27,59 +27,18 @@
     "service_worker": "background.js",
     "type": "module"
   },
-  "commands": {
-    "imprivata-locate": {
-      "suggested_key": {
-        "default": "Alt+L",
-        "mac": "Alt+L"
-      },
-      "description": "Imprivata: Locate user"
-    },
-    "imprivata-suspend": {
-      "suggested_key": {
-        "default": "Alt+I",
-        "mac": "Alt+I"
-      },
-      "description": "Imprivata: Suspend user"
-    },
-    "imprivata-activate": {
-      "suggested_key": {
-        "default": "Alt+A",
-        "mac": "Alt+A"
-      },
-      "description": "Imprivata: Activate user"
-    },
-    "loa-process": {
-      "suggested_key": {
-        "default": "Alt+T",
-        "mac": "Alt+T"
-      },
-      "description": "LOA: Process Remedyforce ticket"
-    },
-    "loa-validate": {
-      "description": "LOA: Validate Remedyforce ticket (set Alt+Shift+T in chrome://extensions/shortcuts — Chrome allows only four suggested keys)"
-    }
-  },
   "content_scripts": [
     {
       "matches": ["<all_urls>"],
       "js": [
         "lib/form-fields.js",
         "lib/expand.js",
-        "lib/workflow-hotkeys.js",
         "content/form-modal.js",
-        "content/workflow-ui.js",
-        "content/workflow-runner.js",
-        "content/workflows/selectors.js",
-        "content/workflows/imprivata.js",
-        "content/workflows/loa.js",
-        "content/workflow-bridge.js",
         "content/content.js"
       ],
       "css": [
         "content/content.css",
         "content/form-modal.css",
-        "content/workflow.css",
         "content/ocr-panel.css"
       ],
       "all_frames": true,
