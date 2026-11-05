@@ -645,7 +645,13 @@ async function runWorkflowInTab(tabId, workflowId) {
   let best = null;
   for (const row of probes || []) {
     const score = Number(row?.result?.score || 0);
-    if (!best || score > best.score) {
+    // Prefer higher score; on ties keep the later frame (often the focused
+    // workspace iframe) instead of always sticking to the first ticket.
+    if (
+      !best ||
+      score > best.score ||
+      (score === best.score && score > 0 && row.frameId >= best.frameId)
+    ) {
       best = { frameId: row.frameId, score, ...row.result };
     }
   }
