@@ -127,7 +127,11 @@
     const r = R();
     const s = Sel();
     if (!el) return "";
+    const valueText = el.querySelector?.(
+      ".mat-select-value-text, .mat-mdc-select-value-text, .ng-value-label, .ui-selectonemenu-label, .p-dropdown-label"
+    );
     const candidates = [
+      valueText ? r.normalizeText(valueText.textContent) : "",
       r.readValue(el),
       r.accessibleName(el),
       r.labelForControl(el),
@@ -148,6 +152,12 @@
         return lower.startsWith(l + " ") || lower.startsWith(l + "\n");
       });
       if (prefixed) return prefixed;
+      // Selected value buried in a long accessible name.
+      const contained = s.filterLabels.find((label) => {
+        const l = String(label).toLowerCase();
+        return new RegExp(`(^|[\\s|,;>/])${l}($|[\\s|,;/<])`, "i").test(name);
+      });
+      if (contained && name.length < 64) return contained;
     }
     return "";
   }
@@ -235,53 +245,64 @@
     return filterLabelOf(getFilterControl()) || lastFilter || "";
   }
 
-  /**
-   * Find a visible dropdown option with an exact filter label.
-   * Angular Material / ng-select render options in overlay panes — synthetic
-   * Arrow keys are ignored, so we must click a real node.
-   */
-  function findFilterOption(label, control) {
-    const r = R();
-    const want = String(label).toLowerCase();
-    const overlayRoots = r
-      .queryAll(
-        ".cdk-overlay-pane, .mat-select-panel, .mat-mdc-select-panel, .ng-dropdown-panel, .ui-selectonemenu-panel, [role='listbox']"
-      )
-      .filter(r.visible);
-    const roots = overlayRoots.length ? overlayRoots : [document];
-
-    /** @type {Element[]} */
-    const matches = [];
-    for (const root of roots) {
-      const nodes = r.queryAll(
-        "mat-option, .mat-option, .mat-mdc-option, [role='option'], [role='menuitem'], .ng-option, .ui-selectonemenu-item, li, span, div, button, a",
-        root
-      );
-      for (const el of nodes) {
-        if (!r.visible(el)) continue;
-        if (el === control || (control && control.contains(el))) continue;
-        if (el.closest("thead, th, [role='columnheader'], .user-link")) continue;
-        if (r.normalizeText(el.textContent).toLowerCase() !== want) continue;
-        if (control) {
-          const a = el.getBoundingClientRect();
-          const b = control.getBoundingClientRect();
-          if (a.top + 40 < b.top) continue;
-          if (a.top > b.bottom + 520) continue;
-        }
-        matches.push(el);
-      }
-    }
-    if (!matches.length) return null;
-    // Prefer the smallest (leaf-most) hit so we click the option, not a wrapper.
-    matches.sort((a, b) => {
-      const ar = a.getBoundingClientRect();
-      const br = b.getBoundingClientRect();
-      return ar.width * ar.height - br.width * br.height;
-    });
-    return matches[0];
+  function isOverlayRoot(el) {
+    return !!el?.closest?.(
+      ".cdk-overlay-pane, .cdk-overlay-container, .mat-select-panel, .mat-mdc-select-panel, .ng-dropdown-panel, .ui-selectonemenu-panel, .p-dropdown-panel, [role='listbox']"
+    );
   }
 
-  async function selectFilter(target) {
+  /** Visible elements whose normalized text equals the filter label exactly. */
+  function findExactTextElements(label, control) {
+    const r = R();
+    const want = String(label).toLowerCase();
+    /** @type {Element[]} */
+    const matches = [];
+    const nodes = r.queryAll(
+      "mat-option, .mat-option, .mat-mdc-option, [role='option'], [role='menuitem'], .ng-option, .ui-selectonemenu-item, .p-dropdown-item, li, span, div, button, a, label, p"
+    );
+    for (const el of nodes) {
+      if (!r.visible(el)) continue;
+      if (el === control || (control && control.contains(el))) continue;
+      if (el.closest("thead, th, [role='columnheader'], .user-link")) continue;
+      if (r.normalizeText(el.textContent).toLowerCase() !== want) continue;
+      if (control) {
+        const a = el.getBoundingClientRect();
+        const b = control.getBoundingClientRect();
+        if (a.top + 40 < b.top) continue;
+        if (a.top > b.bottom + 560) continue;
+      }
+      matches.push(el);
+    }
+    matches.sort((a, b) => {
+      const overlayBonus = (el) => (isOverlayRoot(el) ? -100000 : 0);
+      const ar = a.getBoundingClientRect();
+      const br = b.getBoundingClientRect();
+      return (
+        overlayBonus(a) +
+        ar.width * ar.height -
+        (overlayBonus(b) + br.width * br.height)
+      );
+    });
+    return matches;
+  }
+
+  function selectNativeFilter(control, target) {
+    const r = R();
+    if (!control || control.tagName !== "SELECT") return false;
+    const want = String(target).toLowerCase();
+    const opts = Array.from(control.options || []);
+    const hit =
+      opts.find((o) => r.normalizeText(o.text).toLowerCase() === want) ||
+      opts.find((o) => r.normalizeText(o.value).toLowerCase() === want);
+    if (!hit) return false;
+    return r.setNativeValue(control, hit.value);
+  }
+
+  /**
+   * Open the filter, click a newly appeared exact-label option.
+   * Angular ignores synthetic arrow keys — only real option clicks work.
+   */
+  async function selectFilter(target, { assist = false } = {}) {
     const r = R();
     const s = Sel();
     const want = String(target).toLowerCase();
@@ -298,48 +319,88 @@
         return true;
       }
 
-      // Dismiss a stuck overlay before retrying.
-      if (attempt > 0) {
-        r.fireKey(document.activeElement || document.body, "Escape", "Escape");
-        await r.sleep(180);
+      if (selectNativeFilter(control, target)) {
+        await r.sleep(250);
+        if ((readCurrentFilter() || "").toLowerCase() === want) {
+          lastFilter = target;
+          return true;
+        }
       }
 
-      r.click(control);
-      await r.sleep(320);
+      if (attempt > 0) {
+        r.fireKey(document.activeElement || document.body, "Escape", "Escape");
+        await r.sleep(200);
+      }
 
-      // Click the real option node (Angular ignores synthetic ArrowDown).
-      let option = findFilterOption(target, control);
-      if (!option) {
-        // Wait briefly for the overlay to paint.
-        const deadline = Date.now() + 1600;
-        while (Date.now() < deadline && !option) {
-          await r.sleep(50);
-          option = findFilterOption(target, control);
-        }
+      // Snapshot visible "Last name" nodes before open — options often appear after.
+      const before = new Set(findExactTextElements(target, control));
+
+      try {
+        control.focus?.();
+      } catch {
+        /* ignore */
+      }
+      r.click(control);
+      await r.sleep(280);
+      // Some widgets open on Space / Alt+Down after focus.
+      r.fireKey(control, " ", "Space");
+      await r.sleep(120);
+
+      let option = null;
+      const deadline = Date.now() + 2000;
+      while (Date.now() < deadline && !option) {
+        const now = findExactTextElements(target, control);
+        option =
+          now.find((el) => !before.has(el)) ||
+          now.find((el) => isOverlayRoot(el)) ||
+          now[0] ||
+          null;
+        if (!option) await r.sleep(50);
       }
 
       if (option) {
         r.click(option);
-        await r.sleep(350);
+        await r.sleep(450);
       } else {
-        // Fallback: generic helper (may still fail on IG — verification below).
         await r.selectNamedOption(control, target, document, {
           orderedLabels: s.filterLabels,
           currentLabel: current || lastFilter || s.filterLabels[0]
         });
-        await r.sleep(350);
+        await r.sleep(400);
       }
 
-      const after = readCurrentFilter();
-      if (after && after.toLowerCase() === want) {
-        lastFilter = target;
-        return true;
+      // Label can lag behind the click briefly.
+      for (let i = 0; i < 8; i++) {
+        const after = readCurrentFilter();
+        if (after && after.toLowerCase() === want) {
+          lastFilter = target;
+          return true;
+        }
+        if (after) lastFilter = after;
+        await r.sleep(80);
       }
-      if (after) lastFilter = after;
+    }
+
+    if (assist) {
+      await Ui().alertModal({
+        title: "Set Imprivata filter",
+        message: `Please set the search filter dropdown to "${target}", then click OK.\n\n(Chrome cannot always drive this Angular dropdown automatically.)`,
+        okLabel: "Continue"
+      });
+      const giveUp = Date.now() + 45000;
+      while (Date.now() < giveUp) {
+        const after = readCurrentFilter();
+        if (after && after.toLowerCase() === want) {
+          lastFilter = target;
+          Ui().toast(`Filter set to ${target}`, "success", 2200);
+          return true;
+        }
+        await r.sleep(300);
+      }
     }
 
     throw new Error(
-      `Failed selecting filter: ${target} (still on "${readCurrentFilter() || "unknown"}"). Open the filter dropdown and confirm it shows First name / Last name / Employee Number.`
+      `Failed selecting filter: ${target} (still on "${readCurrentFilter() || "unknown"}").`
     );
   }
 
@@ -446,19 +507,10 @@
   async function runSearch(criteria) {
     const r = R();
     if (criteria.searchType === "FullName") {
-      // Two-pass on the shared search box — only type after the filter
-      // label is verified so we never overwrite First name with Last name.
-      await selectFilter("First name");
-      await setSearchValue(criteria.firstName);
-      await clickSearch();
-      try {
-        await waitForUserResults(5000);
-      } catch {
-        // First-name-only can be empty; still refine by last name.
-      }
-      await r.sleep(450);
-
-      await selectFilter("Last name");
+      // Last name first (one verified filter switch on a clean page), then
+      // refine result links by first name. Switching after a First-name search
+      // is where Angular dropdowns most often ignore automation.
+      await selectFilter("Last name", { assist: true });
       await setSearchValue(criteria.lastName);
       await clickSearch();
       await r.sleep(80);
@@ -471,7 +523,7 @@
       return refined.length ? refined : links;
     }
 
-    await selectFilter("Employee Number");
+    await selectFilter("Employee Number", { assist: true });
     await setSearchValue(criteria.employeeID);
     await clickSearch();
     await r.sleep(50);
