@@ -127,10 +127,13 @@
         }
       });
       // PSM 6 = single uniform block — best default for form / ticket snips.
+      // thresholding_method 1 = tiled Otsu (Tesseract 5) — better than global
+      // Otsu on uneven UI screenshots / shadowed scans.
       await worker.setParameters({
         tessedit_pageseg_mode: "6",
         preserve_interword_spaces: "1",
-        user_defined_dpi: "300"
+        user_defined_dpi: "300",
+        thresholding_method: "1"
       });
       return worker;
     })();
