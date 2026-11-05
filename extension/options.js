@@ -494,7 +494,7 @@ async function loadOptionsScript(path) {
 /** OCR an uploaded image and insert plain text into the Message field. */
 async function ensureOptionsOcrEngine() {
   if (globalThis.PvhOcrEngine) return globalThis.PvhOcrEngine;
-  // Thin client — recognition runs in the extension offscreen document.
+  // Thin client — recognition runs in the extension OCR host page.
   await loadOptionsScript("lib/ocr-engine.js");
   if (!globalThis.PvhOcrEngine) throw new Error("OCR engine missing");
   return globalThis.PvhOcrEngine;
