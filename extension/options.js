@@ -8,7 +8,6 @@ import {
 
 const FF = globalThis.PvhSlashFormFields;
 const Expand = globalThis.PvhSlashExpand;
-const Hotkeys = globalThis.PvhWorkflowHotkeys;
 
 const listEl = document.getElementById("shortcut-list");
 const countEl = document.getElementById("list-count");
@@ -18,7 +17,6 @@ const editorPanel = document.getElementById("editor-panel");
 const settingsDialog = document.getElementById("settings-dialog");
 const datetimeDialog = document.getElementById("datetime-dialog");
 const testInput = document.getElementById("test-input");
-const hotkeyListEl = document.getElementById("workflow-hotkey-list");
 const bodyEl = () => document.getElementById("cmd-body");
 
 let commands = [];
@@ -237,34 +235,10 @@ document.getElementById("import-file").addEventListener("change", async (e) => {
   }
 });
 
-async function renderWorkflowHotkeys() {
-  if (!hotkeyListEl || !Hotkeys) return;
-  let commandList = [];
-  try {
-    commandList = (await chrome.commands.getAll()) || [];
-  } catch {
-    commandList = [];
-  }
-  const rows = Hotkeys.mergeChromeCommands(commandList);
-  hotkeyListEl.innerHTML = rows
-    .map((row) => {
-      const combo = row.assigned ? row.shortcut : row.suggested;
-      const unset = !row.assigned;
-      return `<div class="workflow-hotkey-row" data-id="${escape(row.id)}">
-        <div class="workflow-hotkey-label">${escape(row.label)}</div>
-        <code class="workflow-hotkey-combo${unset ? " is-unset" : ""}">${escape(
-          combo
-        )}${unset ? " (set in Chrome shortcuts)" : ""}</code>
-      </div>`;
-    })
-    .join("");
-}
-
 document.getElementById("open-settings").addEventListener("click", async () => {
   const s = await getSettings();
   document.getElementById("set-enabled").checked = s.enabled !== false;
   document.getElementById("set-trigger").value = s.trigger || "/";
-  await renderWorkflowHotkeys();
   settingsDialog.showModal();
 });
 
@@ -278,20 +252,11 @@ document.getElementById("settings-form").addEventListener("submit", async (e) =>
     enabled: document.getElementById("set-enabled").checked,
     trigger
   };
-  // Drop legacy in-page Ctrl+Alt overrides (chrome.commands is the source of truth).
+  // Drop legacy workflow-hotkey overrides if still stored.
   delete next.workflowHotkeys;
   await chrome.storage.local.set({ settings: next });
   settings = next;
   settingsDialog.close();
-});
-
-document.getElementById("refresh-workflow-hotkeys")?.addEventListener("click", () => {
-  void renderWorkflowHotkeys();
-});
-
-document.getElementById("open-chrome-shortcuts")?.addEventListener("click", () => {
-  // chrome:// URLs cannot be opened via <a>; use tabs API.
-  chrome.tabs.create({ url: "chrome://extensions/shortcuts" });
 });
 
 function insertAtCursor(textarea, text) {

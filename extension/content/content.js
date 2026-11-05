@@ -18,46 +18,8 @@
       name: "OCR intake checklist",
       shortcut: "/ocr",
       builtin: "ocr"
-    },
-    {
-      id: "builtin-imprivata-locate",
-      name: "Imprivata Locate User",
-      shortcut: "/ilocate",
-      builtin: "imprivata-locate"
-    },
-    {
-      id: "builtin-imprivata-suspend",
-      name: "Imprivata Suspend User",
-      shortcut: "/isuspend",
-      builtin: "imprivata-suspend"
-    },
-    {
-      id: "builtin-imprivata-activate",
-      name: "Imprivata Activate User",
-      shortcut: "/iactivate",
-      builtin: "imprivata-activate"
-    },
-    {
-      id: "builtin-loa-process",
-      name: "LOA Process Ticket",
-      shortcut: "/loafill",
-      builtin: "loa-process"
-    },
-    {
-      id: "builtin-loa-validate",
-      name: "LOA Validate Ticket",
-      shortcut: "/loacheck",
-      builtin: "loa-validate"
     }
   ];
-
-  const WORKFLOW_BUILTINS = new Set([
-    "imprivata-locate",
-    "imprivata-suspend",
-    "imprivata-activate",
-    "loa-process",
-    "loa-validate"
-  ]);
 
   let userCommands = [];
   let settings = { trigger: "/", enabled: true };
@@ -66,7 +28,6 @@
   let query = "";
   let selectedIndex = 0;
   let ocrLoadPromise = null;
-  let workflowBusy = false;
 
   function allCommands() {
     const shortcuts = new Set(
@@ -268,52 +229,13 @@
     }
   }
 
-  async function runWorkflow(workflowId) {
-    const Bridge = globalThis.PvhWorkflowBridge;
-    if (!Bridge?.run) {
-      return { handled: false, error: "Workflow bridge not loaded." };
-    }
-    if (workflowBusy) {
-      globalThis.PvhWorkflowUi?.toast?.(
-        "A workflow is already running.",
-        "info"
-      );
-      return { handled: true, ok: false };
-    }
-    workflowBusy = true;
-    try {
-      return await Bridge.run(workflowId);
-    } finally {
-      workflowBusy = false;
-    }
-  }
-
   /**
    * @param {object} cmd
-   * @param {{ requireTrigger?: boolean }} [opts]
-   *   requireTrigger=false allows chrome.commands invocation without a
-   *   focused slash token.
    */
-  async function runCommand(cmd, opts = {}) {
-    const requireTrigger = opts.requireTrigger !== false;
+  async function runCommand(cmd) {
     const el = activeEditable || Expand.deepestEditable(document.activeElement);
     const match = el ? getTriggerMatch(el) : null;
     hideMenu();
-
-    if (WORKFLOW_BUILTINS.has(cmd.builtin)) {
-      if (requireTrigger) {
-        if (!el || !match) return;
-        Expand.insertAtCaret(el, "", match.replaceLength);
-      }
-      const result = await runWorkflow(cmd.builtin);
-      if (requireTrigger && result && result.handled === false) {
-        const tip =
-          globalThis.PvhWorkflowHotkeys?.tipFor?.(cmd.builtin) ||
-          "Workflow not available on this page.";
-        globalThis.PvhWorkflowUi?.toast?.(tip, "error");
-      }
-      return;
-    }
 
     if (!el || !match) return;
 
@@ -496,10 +418,6 @@
    * frames do not answer first with a false error (all_frames content scripts).
    */
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
-    // Workflow hotkeys are handled by the service worker (all-frames inject).
-    // Do not handle pvh-run-workflow here — every frame would race the SW.
-    if (msg?.type === "pvh-run-workflow") return;
-
     if (msg?.type !== "pvh-open-ocr") return;
     if (window !== window.top) return;
     (async () => {

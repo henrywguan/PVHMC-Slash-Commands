@@ -9,31 +9,15 @@ import { seedIfEmpty } from "./lib/storage.js";
 const CONTENT_JS = [
   "lib/form-fields.js",
   "lib/expand.js",
-  "lib/workflow-hotkeys.js",
   "content/form-modal.js",
-  "content/workflow-ui.js",
-  "content/workflow-runner.js",
-  "content/workflows/selectors.js",
-  "content/workflows/imprivata.js",
-  "content/workflows/loa.js",
-  "content/workflow-bridge.js",
   "content/content.js"
 ];
 
 const CONTENT_CSS = [
   "content/content.css",
   "content/form-modal.css",
-  "content/workflow.css",
   "content/ocr-panel.css"
 ];
-
-const WORKFLOW_COMMAND_IDS = new Set([
-  "imprivata-locate",
-  "imprivata-suspend",
-  "imprivata-activate",
-  "loa-process",
-  "loa-validate"
-]);
 
 /**
  * Injected into the page isolated world. Tesseract itself runs offscreen —
@@ -580,140 +564,6 @@ chrome.runtime.onInstalled.addListener(async () => {
 // Service worker restarts also need the session access level.
 void allowSessionStorageInContentScripts();
 
-
-async function toastInTopFrame(tabId, message, kind = "error") {
-  try {
-    await chrome.scripting.executeScript({
-      target: { tabId, frameIds: [0] },
-      world: "ISOLATED",
-      func: (msg, k) => {
-        const ui = globalThis.PvhWorkflowUi;
-        if (ui?.toast) ui.toast(msg, k, 6500);
-        else console.warn("[PVHMC Slash]", msg);
-      },
-      args: [message, kind]
-    });
-  } catch (err) {
-    console.warn("[PVHMC Slash] top-frame toast failed", err);
-  }
-}
-
-async function workflowTipInTab(tabId, workflowId) {
-  try {
-    const [{ result }] = await chrome.scripting.executeScript({
-      target: { tabId, frameIds: [0] },
-      world: "ISOLATED",
-      func: (id) =>
-        globalThis.PvhWorkflowHotkeys?.tipFor?.(id) ||
-        "This workflow is not available on the current page.",
-      args: [workflowId]
-    });
-    return result;
-  } catch {
-    return null;
-  }
-}
-
-async function runWorkflowInTab(tabId, workflowId) {
-  if (tabId == null) throw new Error("No active tab for workflow.");
-  await ensureContentScripts(tabId);
-
-  // Score every frame, then run only in the best match (avoids multi-modal races
-  // and prefers the iframe that actually has Imprivata search UI).
-  const probes = await chrome.scripting.executeScript({
-    target: { tabId, allFrames: true },
-    world: "ISOLATED",
-    func: (id) => {
-      const bridge = globalThis.PvhWorkflowBridge;
-      if (!bridge) {
-        return {
-          score: 0,
-          href: location.href,
-          title: document.title,
-          error: "Workflow bridge missing — reload the tab."
-        };
-      }
-      return {
-        score: Number(bridge.score?.(id) || 0),
-        href: location.href,
-        title: document.title
-      };
-    },
-    args: [workflowId]
-  });
-
-  let best = null;
-  for (const row of probes || []) {
-    const score = Number(row?.result?.score || 0);
-    // Prefer higher score; on ties keep the later frame (often the focused
-    // workspace iframe) instead of always sticking to the first ticket.
-    if (
-      !best ||
-      score > best.score ||
-      (score === best.score && score > 0 && row.frameId >= best.frameId)
-    ) {
-      best = { frameId: row.frameId, score, ...row.result };
-    }
-  }
-
-  if (!best || best.score <= 0) {
-    const tip =
-      (await workflowTipInTab(tabId, workflowId)) ||
-      "This workflow is not available on the current page.";
-    await toastInTopFrame(tabId, tip, "error");
-    return { handled: false, ok: false, toasted: true };
-  }
-
-  const [runRow] = await chrome.scripting.executeScript({
-    target: { tabId, frameIds: [best.frameId] },
-    world: "ISOLATED",
-    func: async (id) => {
-      const bridge = globalThis.PvhWorkflowBridge;
-      if (!bridge?.run) {
-        return { handled: false, error: "Workflow bridge missing — reload the tab." };
-      }
-      return bridge.run(id);
-    },
-    args: [workflowId]
-  });
-
-  const result = runRow?.result || { handled: false, ok: false };
-  if (!result.handled) {
-    const tip =
-      result.error ||
-      (await workflowTipInTab(tabId, workflowId)) ||
-      "This workflow is not available on the current page.";
-    await toastInTopFrame(tabId, tip, "error");
-    return { ...result, toasted: true, frameId: best.frameId, score: best.score };
-  }
-  return { ...result, frameId: best.frameId, score: best.score };
-}
-
-async function activeTabId() {
-  const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
-  return tabs[0]?.id ?? null;
-}
-
-if (chrome.commands?.onCommand) {
-  chrome.commands.onCommand.addListener((command) => {
-    if (!WORKFLOW_COMMAND_IDS.has(command)) return;
-    (async () => {
-      try {
-        const tabId = await activeTabId();
-        const result = await runWorkflowInTab(tabId, command);
-        if (!result?.handled) {
-          console.info(
-            "[PVHMC Slash] workflow not applicable on this page:",
-            command
-          );
-        }
-      } catch (err) {
-        console.error("[PVHMC Slash] workflow command failed", command, err);
-      }
-    })();
-  });
-}
-
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg?.type === "pvh-ocr-offscreen-ready") {
     markOffscreenReady();
@@ -721,24 +571,6 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return false;
   }
 
-  if (msg?.type === "pvh-run-workflow") {
-    const tabId = sender?.tab?.id;
-    const workflowId = msg.workflowId;
-    (async () => {
-      try {
-        const id = tabId ?? (await activeTabId());
-        const result = await runWorkflowInTab(id, workflowId);
-        sendResponse(result || { handled: false });
-      } catch (err) {
-        sendResponse({
-          handled: false,
-          ok: false,
-          error: err?.message || String(err)
-        });
-      }
-    })();
-    return true;
-  }
 
   if (msg?.type === "pvh-ensure-ocr") {
     ensureOcrInjected(sender?.tab?.id)
