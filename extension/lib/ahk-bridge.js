@@ -23,41 +23,46 @@ export function runAhkAction(action) {
       return;
     }
 
+    let settled = false;
+    const done = (result) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try {
+        port?.disconnect();
+      } catch {
+        /* ignore */
+      }
+      resolve(result);
+    };
+
     let port;
+    let timer = setTimeout(() => {
+      done({ ok: false, error: "Timed out waiting for AHK host." });
+    }, 8000);
+
     try {
       port = chrome.runtime.connectNative(AHK_HOST_NAME);
     } catch (err) {
-      resolve({
+      done({
         ok: false,
         error: err?.message || "Native host not registered. Run native-host\\install-host.ps1."
       });
       return;
     }
 
-    const timer = setTimeout(() => {
-      try {
-        port.disconnect();
-      } catch {
-        /* ignore */
-      }
-      resolve({ ok: false, error: "Timed out waiting for AHK host." });
-    }, 8000);
-
     port.onMessage.addListener((msg) => {
-      clearTimeout(timer);
-      try {
-        port.disconnect();
-      } catch {
-        /* ignore */
-      }
-      resolve(msg && typeof msg === "object" ? msg : { ok: false, error: "Bad host response" });
+      done(
+        msg && typeof msg === "object"
+          ? msg
+          : { ok: false, error: "Bad host response" }
+      );
     });
 
     port.onDisconnect.addListener(() => {
-      clearTimeout(timer);
       const err = chrome.runtime.lastError?.message;
-      // onMessage usually resolves first; this catches missing host.
-      resolve({
+      // onMessage usually wins; this catches a missing / crashed host.
+      done({
         ok: false,
         error: err || "Disconnected from AHK host (is install-host.ps1 done?)."
       });
