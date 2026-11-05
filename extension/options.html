@@ -260,6 +260,18 @@
           Trigger character
           <input id="set-trigger" type="text" maxlength="3" value="/" />
         </label>
+        <label>
+          OCR engine (on-device, English)
+          <select id="set-ocr-engine">
+            <option value="auto">Auto — PP-OCR, fall back to Tesseract</option>
+            <option value="ppocr">PP-OCR only (higher accuracy)</option>
+            <option value="tesseract">Tesseract only (lighter)</option>
+          </select>
+          <span class="field-subhint"
+            >All recognition stays on this PC. No cloud. Restart the OCR
+            window after changing if a snip is already open.</span
+          >
+        </label>
 
         <div class="settings-meta">
           <div>Author: Henry Guan</div>

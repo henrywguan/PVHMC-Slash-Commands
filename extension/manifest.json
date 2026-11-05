@@ -3,7 +3,7 @@
   "name": "PVHMC Slash Commands",
   "short_name": "PVHMC Slash",
   "description": "Slash commands, form fields, and on-device OCR for Remedyforce / Salesforce. Author: Henry Guan. Contact: Henry.guan@pvhmc.org",
-  "version": "0.6.4",
+  "version": "0.7.0",
   "homepage_url": "https://github.com/henrywguan/PVHMC-Slash-Commands",
   "minimum_chrome_version": "114",
   "icons": {
@@ -52,9 +52,14 @@
       "resources": [
         "ocr/vendor/*",
         "ocr/vendor/lang/*",
+        "ocr/ppocr/*",
+        "ocr/ppocr/models/*",
         "data/templates/*"
       ],
       "matches": ["<all_urls>"]
     }
-  ]
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  }
 }

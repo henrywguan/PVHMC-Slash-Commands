@@ -239,6 +239,9 @@ document.getElementById("open-settings").addEventListener("click", async () => {
   const s = await getSettings();
   document.getElementById("set-enabled").checked = s.enabled !== false;
   document.getElementById("set-trigger").value = s.trigger || "/";
+  const eng = s.ocrEngine || "auto";
+  document.getElementById("set-ocr-engine").value =
+    eng === "ppocr" || eng === "tesseract" ? eng : "auto";
   settingsDialog.showModal();
 });
 
@@ -247,10 +250,16 @@ document.getElementById("settings-form").addEventListener("submit", async (e) =>
   if (submitter?.value === "cancel") return;
   e.preventDefault();
   const trigger = (document.getElementById("set-trigger").value || "/").slice(0, 3);
+  const ocrEngineRaw = document.getElementById("set-ocr-engine").value;
+  const ocrEngine =
+    ocrEngineRaw === "ppocr" || ocrEngineRaw === "tesseract"
+      ? ocrEngineRaw
+      : "auto";
   const next = {
     ...(await getSettings()),
     enabled: document.getElementById("set-enabled").checked,
-    trigger
+    trigger,
+    ocrEngine
   };
   // Drop legacy workflow-hotkey overrides if still stored.
   delete next.workflowHotkeys;

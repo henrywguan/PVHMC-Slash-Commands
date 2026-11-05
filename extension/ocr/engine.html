@@ -42,12 +42,13 @@
     <h1>PVHMC on-device OCR</h1>
     <p>
       English documents only. Runs locally in this extension window — images stay
-      on your PC.
+      on your PC. Primary engine: PP-OCR (ONNX); Tesseract is the fallback.
     </p>
     <div id="ocr-host-status">Starting…</div>
     <p class="hint">
       Leave this window open while using From clipboard / Capture region. Closing
-      it just means the next OCR will reopen it.
+      it just means the next OCR will reopen it. Change engines in Options →
+      Settings → OCR engine.
     </p>
     <script src="vendor/tesseract.min.js"></script>
     <script src="host.js"></script>
