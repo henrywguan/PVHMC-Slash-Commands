@@ -31,6 +31,14 @@ Need more detail? See [docs/install.md](docs/install.md).
 
 ---
 
+## Service Desk: AHK / UIA macros (sketch)
+
+Imprivata + LOA desk macros are moving back to **AutoHotkey v2 + UIA v2** on the Helpdesk share, started from Chrome via Native Messaging (more reliable than DOM automation for those apps).
+
+Share root: `\\pvhmc\shares\Helpdesk\Service Desk\PVHMC-Slash-Commands\`
+
+Sketch + install notes: **[docs/ahk-bridge.md](docs/ahk-bridge.md)** · [`ahk/`](ahk/) · [`native-host/`](native-host/)
+
 ## Service Desk: shared-drive Chrome shortcut
 
 For the Service Desk team, install once with a desktop shortcut that loads the extension from the helpdesk share. When the shared folder is updated, everyone gets the new version the next time they quit Chrome and reopen from that shortcut — no per-person reinstall.
