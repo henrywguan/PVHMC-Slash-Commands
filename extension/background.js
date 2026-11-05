@@ -194,9 +194,12 @@ async function ensureOffscreen() {
     try {
       await chrome.offscreen.createDocument({
         url: OFFSCREEN_URL,
-        reasons: ["WORKERS"],
+        // BLOBS: Tesseract builds its Worker from a blob URL (workerBlobURL).
+        // WORKERS: wasm OCR thread. Both are required — WORKERS alone hangs
+        // on language-model load in many Chrome builds.
+        reasons: ["WORKERS", "BLOBS"],
         justification:
-          "Run on-device Tesseract OCR in the extension origin; host pages block extension Workers."
+          "Run on-device Tesseract OCR in the extension origin; host pages block extension Workers and blob Workers need the BLOBS reason."
       });
     } catch (err) {
       const msg = err?.message || String(err);
