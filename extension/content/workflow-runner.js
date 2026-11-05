@@ -568,6 +568,112 @@
     return normalizeText(el.textContent);
   }
 
+  /** Plain text from inputs / rich-text HTML (strip tags). */
+  function plainText(elOrString) {
+    let raw =
+      typeof elOrString === "string"
+        ? elOrString
+        : readValue(elOrString) ||
+          (elOrString?.innerText != null
+            ? String(elOrString.innerText)
+            : "");
+    raw = String(raw || "").replace(/\u00a0/g, " ");
+    if (/</.test(raw)) {
+      try {
+        const box = document.createElement("div");
+        box.innerHTML = raw;
+        raw = box.innerText || box.textContent || raw;
+      } catch {
+        raw = raw.replace(/<[^>]+>/g, " ");
+      }
+    }
+    return normalizeText(raw);
+  }
+
+  /**
+   * Prefer fields on the active Salesforce / Remedyforce workspace tab.
+   * Inactive ticket tabs often stay in the DOM with aria-hidden / slds-hide.
+   */
+  function workspaceAffinity(el) {
+    if (!el || el.nodeType !== 1) return -1000;
+    let score = 0;
+    let node = el;
+    while (node && node.nodeType === 1) {
+      const ariaHidden = node.getAttribute?.("aria-hidden");
+      if (ariaHidden === "true") score -= 220;
+      if (node.hasAttribute?.("hidden")) score -= 220;
+      if (node.classList?.contains("slds-hide")) score -= 220;
+      if (node.classList?.contains("slds-show")) score += 45;
+      if (
+        node.classList?.contains("active") ||
+        node.classList?.contains("isActive") ||
+        node.classList?.contains("selected") ||
+        node.classList?.contains("slds-is-active")
+      ) {
+        score += 40;
+      }
+      if (node.getAttribute?.("aria-selected") === "true") score += 45;
+      const role = (node.getAttribute?.("role") || "").toLowerCase();
+      if (role === "tabpanel") {
+        if (ariaHidden === "true" || node.classList?.contains("slds-hide")) {
+          score -= 260;
+        } else {
+          score += 70;
+        }
+      }
+      const cls = String(node.className || "");
+      if (
+        /oneWorkspace|workspaceTab|tabContent|navexWorkspace|split-view|consoleTab/i.test(
+          cls
+        )
+      ) {
+        try {
+          const st = window.getComputedStyle(node);
+          if (st.display === "none" || st.visibility === "hidden") score -= 260;
+          else if (node.getBoundingClientRect().width > 0) score += 30;
+        } catch {
+          /* ignore */
+        }
+      }
+      node = node.parentElement;
+    }
+
+    // Nearest sized ancestor that is actually painted / on-screen.
+    let p = el.parentElement;
+    for (let i = 0; i < 10 && p; i++, p = p.parentElement) {
+      try {
+        const st = window.getComputedStyle(p);
+        if (st.display === "none" || st.visibility === "hidden") {
+          score -= 200;
+          break;
+        }
+        const rect = p.getBoundingClientRect();
+        if (rect.width > 80 && rect.height > 40) {
+          score += 35;
+          if (rect.bottom > 0 && rect.top < window.innerHeight) score += 35;
+          break;
+        }
+      } catch {
+        break;
+      }
+    }
+
+    const ae = document.activeElement;
+    if (ae && (el === ae || el.contains(ae) || ae.contains?.(el))) score += 55;
+
+    return score;
+  }
+
+  function findAllByIdSuffix(suffix, root = document) {
+    if (!suffix) return [];
+    const safe = String(suffix).replace(/"/g, '\\"');
+    try {
+      return Array.from(root.querySelectorAll?.(`[id$="${safe}"]`) || []);
+    } catch {
+      return [];
+    }
+  }
+
   root.PvhWorkflowRunner = {
     sleep,
     visible,
@@ -577,6 +683,7 @@
     findById,
     findByIds,
     findByIdSuffix,
+    findAllByIdSuffix,
     findBySelectors,
     findByLabel,
     findByLabelDeep,
@@ -589,6 +696,8 @@
     selectNamedOption,
     fireKey,
     readValue,
+    plainText,
+    workspaceAffinity,
     labelForControl
   };
 })(typeof globalThis !== "undefined" ? globalThis : self);

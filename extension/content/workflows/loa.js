@@ -9,23 +9,82 @@
 
   let running = false;
 
-  function findBySuffixes(suffixes) {
-    const r = R();
-    for (const suffix of suffixes || []) {
-      const el = r.findByIdSuffix?.(suffix);
-      if (el) return el;
+  function pad2(n) {
+    return String(n).padStart(2, "0");
+  }
+
+  /** True when text looks like an LOA description body. */
+  function looksLikeLoaDescription(text) {
+    const v = String(text || "");
+    if (v.length < 16) return false;
+    if (!/Emp#\s*\d+/i.test(v)) return false;
+    if (!/Associate/i.test(v)) return false;
+    return !!(extractLoaDate(v) || /\d{1,2}\s*[\/\-.]\s*\d{1,2}/.test(v));
+  }
+
+  /**
+   * Accept common ticket date forms (zero-padded or not, / - . separators).
+   * Returns { fullDate: "MM/DD/YYYY", monthDay: "MM/DD" } or null.
+   */
+  function extractLoaDate(text) {
+    const raw = String(text || "");
+    const patterns = [
+      // Prefer dates near LOA keywords.
+      /(?:as of|effective|date|on)\s*[:=]?\s*(\d{1,2})\s*[\/\-.]\s*(\d{1,2})\s*[\/\-.]\s*(\d{2,4})/i,
+      /(\d{1,2})\s*[\/\-.]\s*(\d{1,2})\s*[\/\-.]\s*(\d{4})/,
+      /(\d{1,2})\s*[\/\-.]\s*(\d{1,2})\s*[\/\-.]\s*(\d{2})(?!\d)/
+    ];
+    for (const re of patterns) {
+      const m = raw.match(re);
+      if (!m) continue;
+      let month = Number(m[1]);
+      let day = Number(m[2]);
+      let year = Number(m[3]);
+      if (year < 100) year += 2000;
+      if (month < 1 || month > 12 || day < 1 || day > 31) continue;
+      if (year < 2000 || year > 2100) continue;
+      return {
+        fullDate: `${pad2(month)}/${pad2(day)}/${year}`,
+        monthDay: `${pad2(month)}/${pad2(day)}`
+      };
     }
     return null;
   }
 
-  function findField(ids, labels, suffixes, opts = {}) {
+  function pickBestCandidate(candidates) {
     const r = R();
-    return (
-      r.findByIds(ids) ||
-      findBySuffixes(suffixes) ||
-      r.findByLabel(labels) ||
-      r.findByLabelDeep?.(labels, document, opts) ||
-      null
+    const list = (candidates || []).filter(Boolean);
+    if (!list.length) return null;
+    if (list.length === 1) return list[0];
+    list.sort(
+      (a, b) =>
+        (r.workspaceAffinity?.(b) || 0) - (r.workspaceAffinity?.(a) || 0)
+    );
+    return list[0];
+  }
+
+  function collectFieldCandidates(ids, labels, suffixes, opts = {}) {
+    const r = R();
+    /** @type {Element[]} */
+    const out = [];
+    const add = (el) => {
+      if (el && out.indexOf(el) === -1) out.push(el);
+    };
+
+    for (const id of ids || []) add(r.findById(id));
+    for (const suffix of suffixes || []) {
+      const all = r.findAllByIdSuffix?.(suffix) || [];
+      if (all.length) all.forEach(add);
+      else add(r.findByIdSuffix?.(suffix));
+    }
+    add(r.findByLabel(labels));
+    add(r.findByLabelDeep?.(labels, document, opts));
+    return out;
+  }
+
+  function findField(ids, labels, suffixes, opts = {}) {
+    return pickBestCandidate(
+      collectFieldCandidates(ids, labels, suffixes, opts)
     );
   }
 
@@ -35,20 +94,14 @@
     const nodes = r.queryAll(
       "textarea, input[type='text'], [contenteditable='true']"
     );
-    let best = null;
-    let bestLen = 0;
+    /** @type {Element[]} */
+    const hits = [];
     for (const el of nodes) {
-      const v = r.readValue(el);
-      if (!v || v.length < 20) continue;
-      if (!/Emp#\s*\d+/i.test(v)) continue;
-      if (!/Associate/i.test(v)) continue;
-      if (!/\d{2}\/\d{2}\/\d{4}/.test(v)) continue;
-      if (v.length > bestLen) {
-        best = el;
-        bestLen = v.length;
-      }
+      const v = r.plainText?.(el) || r.readValue(el);
+      if (!looksLikeLoaDescription(v)) continue;
+      hits.push(el);
     }
-    return best;
+    return pickBestCandidate(hits);
   }
 
   function findShortDescriptionByContent(descriptionEl) {
@@ -56,15 +109,17 @@
     const nodes = r.queryAll(
       "textarea, input[type='text'], [contenteditable='true']"
     );
+    /** @type {Element[]} */
+    const hits = [];
     for (const el of nodes) {
       if (el === descriptionEl) continue;
-      const v = r.readValue(el);
-      if (!v || v.length > 240) continue;
-      if (!/Emp#\d+/i.test(v)) continue;
+      const v = r.plainText?.(el) || r.readValue(el);
+      if (!v || v.length > 280) continue;
+      if (!/Emp#\s*\d+/i.test(v)) continue;
       if (!detectLoaAction(v)) continue;
-      return el;
+      hits.push(el);
     }
-    return null;
+    return pickBestCandidate(hits);
   }
 
   function getDescriptionField() {
@@ -110,48 +165,53 @@
   function getStatusField() {
     const s = Sel();
     const r = R();
-    return (
-      r.findById(s.statusId) ||
-      r.findByLabel(["Status"]) ||
+    return pickBestCandidate([
+      r.findById(s.statusId),
+      r.findByLabel(["Status"]),
       r.findByLabelDeep?.(["Status"])
-    );
+    ]);
   }
 
   function getUrgencyField() {
     const s = Sel();
     const r = R();
-    return (
-      r.findById(s.urgencyId) ||
-      r.findByLabel(["Urgency"]) ||
+    return pickBestCandidate([
+      r.findById(s.urgencyId),
+      r.findByLabel(["Urgency"]),
       r.findByLabelDeep?.(["Urgency"])
-    );
+    ]);
   }
 
   function canRunHere() {
     return !!(getDescriptionField() && getShortDescriptionField());
   }
 
-  /** Frame score for SW picking — stronger when both LOA fields resolve. */
+  /** Frame score for SW picking — prefer the active ticket tab’s fields. */
   function score() {
+    const r = R();
     const desc = getDescriptionField();
     const short = getShortDescriptionField();
-    if (desc && short) return 90;
     let n = 0;
-    if (desc || short) n += 25;
-    const href = String(location.href || "").toLowerCase();
-    if (/salesforce|force\.com|remedyforce|visual\.force|pvhmc/.test(href)) {
-      n += 10;
-    }
-    try {
-      const sample = String(document.body?.innerText || "").slice(0, 5000);
-      if (/Emp#\s*\d+/i.test(sample) && /Associate/i.test(sample)) n += 20;
-      if (/short description|request definition|best contact/i.test(sample)) {
+    if (desc && short) n = 100;
+    else if (desc || short) n = 30;
+    else {
+      const href = String(location.href || "").toLowerCase();
+      if (/salesforce|force\.com|remedyforce|visual\.force|pvhmc/.test(href)) {
         n += 10;
       }
-    } catch {
-      /* ignore */
+      try {
+        const sample = String(document.body?.innerText || "").slice(0, 5000);
+        if (/Emp#\s*\d+/i.test(sample) && /Associate/i.test(sample)) n += 20;
+      } catch {
+        /* ignore */
+      }
+      return n;
     }
-    return n;
+
+    const affinity =
+      (r.workspaceAffinity?.(desc) || 0) +
+      Math.floor((r.workspaceAffinity?.(short) || 0) / 2);
+    return n + affinity;
   }
 
   function detectLoaAction(text) {
@@ -164,24 +224,23 @@
   }
 
   function parseLOADescription(descriptionText) {
-    const dateMatch = String(descriptionText).match(/(\d{2}\/\d{2}\/\d{4})/);
-    if (!dateMatch) throw new Error("Date not found in Description.");
-    const fullDate = dateMatch[1];
-    const monthDayMatch = fullDate.match(/^(\d{2}\/\d{2})\/\d{4}$/);
-    if (!monthDayMatch) throw new Error("Unable to parse Month/Day.");
-    const monthDay = monthDayMatch[1];
+    const text = R().plainText?.(descriptionText) || String(descriptionText || "");
+    const date = extractLoaDate(text);
+    if (!date) {
+      throw new Error(
+        "Date not found in Description. Expected a date like 11/4/2026 or 11/04/2026."
+      );
+    }
 
-    const empMatch = String(descriptionText).match(/Emp#\s*(\d+)/i);
+    const empMatch = text.match(/Emp#\s*(\d+)/i);
     if (!empMatch) throw new Error("Employee Number not found.");
     const employeeNumber = empMatch[1];
 
-    const nameMatch = String(descriptionText).match(
-      /Associate\s+(.*?)\s*,\s*Emp#/i
-    );
+    const nameMatch = text.match(/Associate\s+(.*?)\s*,\s*Emp#/i);
     if (!nameMatch) throw new Error("Associate Name not found.");
     const associateName = nameMatch[1].trim();
 
-    const actionType = detectLoaAction(descriptionText);
+    const actionType = detectLoaAction(text);
     if (!actionType) {
       throw new Error("Unable to determine ACTIVATE or DISABLE action.");
     }
@@ -189,8 +248,8 @@
     return {
       AssociateName: associateName,
       EmployeeNumber: employeeNumber,
-      FullDate: fullDate,
-      MonthDay: monthDay,
+      FullDate: date.fullDate,
+      MonthDay: date.monthDay,
       ActionType: actionType
     };
   }
@@ -314,8 +373,10 @@
     try {
       const descriptionField = getDescriptionField();
       const shortDescField = getShortDescriptionField();
-      const descriptionText = r.readValue(descriptionField);
-      const shortDescText = r.readValue(shortDescField);
+      const descriptionText =
+        r.plainText?.(descriptionField) || r.readValue(descriptionField);
+      const shortDescText =
+        r.plainText?.(shortDescField) || r.readValue(shortDescField);
 
       const loa = parseLOADescription(descriptionText);
       validateShortDescription(shortDescText, loa.ActionType);

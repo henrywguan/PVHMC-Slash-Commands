@@ -1,6 +1,6 @@
 # User guide
 
-A short tour of shortcuts, form fields, OCR, and service-desk workflow hotkeys for **PVHMC Slash Commands** (v0.5.16).
+A short tour of shortcuts, form fields, OCR, and service-desk workflow hotkeys for **PVHMC Slash Commands** (v0.5.17).
 
 ## Shortcuts
 
@@ -137,7 +137,7 @@ Prompts ask Full Name vs Employee ID, then run the same search + action flow as 
 | Alt+T | `/loafill` | Parse Description, validate Short Description, fill Best Contact / Status / Request Definition / Urgency |
 | Alt+Shift+T | `/loacheck` | Validate only (no field writes) |
 
-Open the LOA ticket so Description and Short Description are visible (including inside iframes).
+Open the LOA ticket so Description and Short Description are visible (including inside iframes). With multiple Remedyforce tabs open, leave the ticket you want **selected/active** — Alt+T targets the active tab, not the first tab in the bar. Dates like `11/4/2026` or `11/04/2026` are accepted.
 
 ### Chrome shortcut settings
 
