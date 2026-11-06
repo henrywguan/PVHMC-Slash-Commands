@@ -1,7 +1,7 @@
 {
   "name": "pvhmc-slash-commands",
   "private": true,
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Build tooling for PVHMC Slash Commands (PP-OCR vendor bundle)",
   "type": "module",
   "scripts": {

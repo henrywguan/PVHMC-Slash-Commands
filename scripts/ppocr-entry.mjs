@@ -2,13 +2,18 @@
  * Browser entry for on-device PP-OCR (English int8).
  * Bundled into extension/ocr/ppocr/ppocr-bundle.js by scripts/vendor-ppocr.mjs.
  */
+// Bundler aliases "onnxruntime-web" → "onnxruntime-web/wasm" so we ship the
+// non-jsep WASM files (*.mjs / *.wasm), not missing *.jsep.* assets.
 import * as ort from "onnxruntime-web";
 import { PaddleOcrService } from "ppu-paddle-ocr/web";
 
 /** Keep WASM single-threaded — Chrome extensions lack COOP/COEP. */
 ort.env.wasm.numThreads = 1;
 ort.env.wasm.proxy = false;
-ort.env.wasm.wasmPaths = new URL("./", import.meta.url).href;
+ort.env.wasm.wasmPaths = {
+  mjs: new URL("./ort-wasm-simd-threaded.mjs", import.meta.url).href,
+  wasm: new URL("./ort-wasm-simd-threaded.wasm", import.meta.url).href
+};
 
 /**
  * @param {string} modelBaseUrl chrome-extension://…/ocr/ppocr/models/
