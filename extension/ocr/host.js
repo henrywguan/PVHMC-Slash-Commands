@@ -154,6 +154,27 @@
     return matches ? matches.length : 0;
   }
 
+  const INTAKE_LABEL_HINTS = [
+    /\bdat(?:e)?\s*:/i,
+    /\bname\s*:/i,
+    /\b(?:name\s+of\s+)?organi[sz]ation\s*:/i,
+    /\b(?:office\s+)?phone\s*:/i,
+    /\bcell\s*:/i,
+    /\be-?mail\s*:/i,
+    /\b(?:office\s+)?manager\s*:/i,
+    /\b(?:pvhmc\s+)?sponsor\s*:/i,
+    /\b(?:special(?:ty|ity)|splty)\s*:/i
+  ];
+
+  function countIntakeLabels(text) {
+    const s = String(text || "");
+    let n = 0;
+    for (const re of INTAKE_LABEL_HINTS) {
+      if (re.test(s)) n++;
+    }
+    return n;
+  }
+
   /** Prefer complete forms with intact words over high-conf fragmented OCR. */
   function scoreResult(result) {
     const text = (result?.text || "").trim();
@@ -162,7 +183,10 @@
     const conf = meanWordConfidence(result);
     const spaced = countSpacedLetterArtifacts(text);
     const chars = text.replace(/\s+/g, "").length;
-    return conf + lines * 6 + Math.min(40, chars / 8) - spaced * 18;
+    const labels = countIntakeLabels(text);
+    return (
+      conf + lines * 6 + labels * 10 + Math.min(40, chars / 8) - spaced * 18
+    );
   }
 
   function engineLabel(engine) {
@@ -587,9 +611,21 @@
     const lines = Array.isArray(job.lines) ? job.lines.filter(Boolean) : [];
     const handwriting = !!job.handwriting || job.profile === "handwriting";
     const printed = !!job.printed;
+    const dualVote = !!job.dualVote || printed;
+    const preferEngine = String(job.preferEngine || "").toLowerCase();
     const pref = await readEnginePref();
     const tessOpts = { printed, preferPage: printed || !handwriting };
     if (epoch !== jobEpoch) throw new Error("OCR canceled.");
+
+    // Explicit engine override (intake retry / debugging).
+    if (preferEngine === "tesseract") {
+      await getTessWorker();
+      return recognizeWithTess(dataUrl, epoch, lines, tessOpts);
+    }
+    if (preferEngine === "ppocr") {
+      await getPpService();
+      return recognizeWithPp(dataUrl, epoch);
+    }
 
     // Handwriting path: TrOCR on line crops — never for detected print UI.
     if (
@@ -609,6 +645,52 @@
 
     const engine = await ensureEngine();
     if (epoch !== jobEpoch) throw new Error("OCR canceled.");
+
+    // Printed / document path: always dual-vote PP-OCR vs Tesseract when auto.
+    // Picking the higher-scoring result recovers dropped intake labels that
+    // either engine alone misses.
+    if (
+      dualVote &&
+      pref === "auto" &&
+      (engine === "ppocr" || printed)
+    ) {
+      let pp = null;
+      let tess = null;
+      try {
+        setStatus("Recognizing (PP-OCR)…");
+        pp = await recognizeWithPp(dataUrl, epoch);
+      } catch (err) {
+        if (/canceled/i.test(err?.message || "")) throw err;
+        console.warn("[PVHMC OCR] PP-OCR recognize failed during vote", err);
+        void killPpService();
+      }
+      if (epoch !== jobEpoch) throw new Error("OCR canceled.");
+      try {
+        setStatus("Recognizing (Tesseract)…");
+        tess = await recognizeWithTess(dataUrl, epoch, lines, tessOpts);
+      } catch (err) {
+        if (/canceled/i.test(err?.message || "")) throw err;
+        console.warn("[PVHMC OCR] Tesseract recognize failed during vote", err);
+      }
+      if (pp && tess) {
+        const pick = scoreResult(tess) >= scoreResult(pp) ? tess : pp;
+        console.info(
+          "[PVHMC OCR] dual-vote",
+          "pp=",
+          scoreResult(pp).toFixed(1),
+          "tess=",
+          scoreResult(tess).toFixed(1),
+          "labels=",
+          countIntakeLabels(pick.text || ""),
+          "→",
+          pick.engine
+        );
+        return pick;
+      }
+      if (pp) return pp;
+      if (tess) return tess;
+      throw new Error("OCR recognition failed (both engines).");
+    }
 
     if (engine === "ppocr") {
       try {
@@ -753,7 +835,9 @@
             lines: msg.lines,
             profile: msg.profile,
             handwriting: msg.handwriting,
-            printed: msg.printed
+            printed: msg.printed,
+            dualVote: msg.dualVote,
+            preferEngine: msg.preferEngine
           });
           if (epoch !== jobEpoch || activeJobId !== id) {
             reply(port, {

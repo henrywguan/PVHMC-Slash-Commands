@@ -11,13 +11,27 @@
  */
 (function (root) {
   const DEFAULT_THRESHOLD = 70;
-  /** Target short side for clean printed UI snips (≈30–40px capital height). */
+  /** Fallback short-side target when capital height cannot be estimated. */
   const MIN_SHORT_SIDE = 1100;
   const MAX_LONG_SIDE = 2400;
   const HANDWRITING_MIN_SHORT = 1200;
   const BORDER_PX = 16;
   /** Cap print upscale — beyond ~3×, blur/halos split letters (e.g. "M edical"). */
   const MAX_PRINT_SCALE = 3;
+  /** Ideal capital-letter height for Tesseract / PP-OCR on print UI. */
+  const TARGET_CAPITAL_PX = 36;
+  /** Soft intake labels used to decide whether a print snip needs a second pass. */
+  const INTAKE_LABEL_HINTS = [
+    { id: "date", re: /\bdat(?:e)?\s*:/i },
+    { id: "name", re: /\bname\s*:/i },
+    { id: "organization", re: /\b(?:name\s+of\s+)?organi[sz]ation\s*:/i },
+    { id: "officePhone", re: /\b(?:office\s+)?phone\s*:/i },
+    { id: "cell", re: /\bcell\s*:/i },
+    { id: "email", re: /\be-?mail\s*:/i },
+    { id: "officeManager", re: /\b(?:office\s+)?manager\s*:/i },
+    { id: "sponsor", re: /\b(?:pvhmc\s+)?sponsor\s*:/i },
+    { id: "specialty", re: /\b(?:special(?:ty|ity)|splty)\s*:/i }
+  ];
 
   function loadImage(src) {
     if (src instanceof HTMLCanvasElement) return Promise.resolve(src);
@@ -111,6 +125,69 @@
     const darkR = dark / n;
     const midR = mid / n;
     return whiteR > 0.65 && darkR > 0.015 && darkR < 0.28 && midR < 0.22;
+  }
+
+  /**
+   * Median ink-band height ≈ capital/line height. Used to scale print snips
+   * to ~TARGET_CAPITAL_PX instead of a blunt short-side floor.
+   */
+  function estimateCapitalHeight(imageData, w, h) {
+    const d = imageData.data;
+    const proj = new Float64Array(h);
+    for (let y = 0; y < h; y++) {
+      let ink = 0;
+      for (let x = 0; x < w; x++) {
+        if (d[(y * w + x) * 4] < 200) ink++;
+      }
+      proj[y] = ink;
+    }
+    let maxInk = 0;
+    for (let y = 0; y < h; y++) if (proj[y] > maxInk) maxInk = proj[y];
+    if (maxInk < 3) return 0;
+    const thresh = Math.max(2, maxInk * 0.12);
+    const heights = [];
+    let start = null;
+    for (let y = 0; y < h; y++) {
+      const active = proj[y] >= thresh;
+      if (active && start == null) start = y;
+      if (!active && start != null) {
+        const hh = y - start;
+        if (hh >= 4 && hh <= h * 0.45) heights.push(hh);
+        start = null;
+      }
+    }
+    if (start != null) {
+      const hh = h - start;
+      if (hh >= 4 && hh <= h * 0.45) heights.push(hh);
+    }
+    if (!heights.length) return 0;
+    heights.sort((a, b) => a - b);
+    return heights[Math.floor(heights.length / 2)] || 0;
+  }
+
+  function countIntakeLabels(text) {
+    const s = String(text || "");
+    let n = 0;
+    for (const hint of INTAKE_LABEL_HINTS) {
+      if (hint.re.test(s)) n++;
+    }
+    return n;
+  }
+
+  function resultQualityScore(result) {
+    const text = (result?.text || "").trim();
+    if (!text) return -1;
+    const lines = text.split(/\n/).filter((l) => l.trim()).length;
+    const words = result?.words || [];
+    const conf = words.length
+      ? words.reduce((a, w) => a + (Number(w.confidence) || 0), 0) / words.length
+      : Number(result?.confidence) || 0;
+    const spaced = countSpacedLetterArtifacts(text);
+    const labels = countIntakeLabels(text);
+    const chars = text.replace(/\s+/g, "").length;
+    return (
+      conf + lines * 6 + labels * 10 + Math.min(40, chars / 8) - spaced * 18
+    );
   }
 
   /** Soft metric: already high-contrast document → skip stretch. */
@@ -497,7 +574,12 @@
 
   /**
    * @param {string|HTMLCanvasElement} sourceCanvasOrUrl
-   * @param {{ maxSide?: number, profile?: 'auto'|'document'|'handwriting' }} [opts]
+   * @param {{
+   *   maxSide?: number,
+   *   profile?: 'auto'|'document'|'handwriting',
+   *   forceHandwriting?: boolean,
+   *   scaleBoost?: number
+   * }} [opts]
    */
   async function prepareImage(sourceCanvasOrUrl, opts = {}) {
     const img = await loadImage(sourceCanvasOrUrl);
@@ -507,14 +589,29 @@
       (profile === "auto" && opts.forceHandwriting === true);
     const maxSide = opts.maxSide || MAX_LONG_SIDE;
     const minTarget = handwriting ? HANDWRITING_MIN_SHORT : MIN_SHORT_SIDE;
+    const scaleBoost = Number(opts.scaleBoost) > 0 ? Number(opts.scaleBoost) : 1;
 
-    const minDim = Math.min(img.width, img.height);
     let scale = 1;
-    if (minDim > 0 && minDim < minTarget) {
-      scale = Math.min(
-        handwriting ? 3 : MAX_PRINT_SCALE,
-        minTarget / minDim
-      );
+    if (handwriting) {
+      const minDim = Math.min(img.width, img.height);
+      if (minDim > 0 && minDim < minTarget) {
+        scale = Math.min(3, minTarget / minDim);
+      }
+    } else {
+      // Probe at native size for capital height, then scale toward ~36px caps.
+      const probe = toGrayCanvas(img, 1, maxSide, { crisp: true });
+      const capH = estimateCapitalHeight(probe.imageData, probe.w, probe.h);
+      if (capH > 0) {
+        scale = Math.min(MAX_PRINT_SCALE, Math.max(1, TARGET_CAPITAL_PX / capH));
+      } else {
+        const minDim = Math.min(img.width, img.height);
+        if (minDim > 0 && minDim < minTarget) {
+          scale = Math.min(MAX_PRINT_SCALE, minTarget / minDim);
+        }
+      }
+      if (scaleBoost !== 1) {
+        scale = Math.min(MAX_PRINT_SCALE, Math.max(1, scale * scaleBoost));
+      }
     }
 
     let { canvas, imageData, w, h } = toGrayCanvas(img, scale, maxSide, {
@@ -771,8 +868,36 @@
         lines: prepared.lines,
         profile: prepared.profile,
         handwriting: prepared.handwriting,
-        printed: prepared.printed
+        printed: prepared.printed,
+        dualVote: !!prepared.printed
       });
+
+      // Printed intake forms: if too few labels came back, retry at a higher
+      // capital-height scale and force a Tesseract page pass.
+      if (
+        prepared.printed &&
+        countIntakeLabels(raw?.text || "") < 4
+      ) {
+        notifyProgress(options, "retrying OCR (intake labels)", null);
+        const boosted = await prepareImage(imageSource, {
+          maxSide: options.maxSide || MAX_LONG_SIDE,
+          profile: profile === "handwriting" ? "document" : profile,
+          scaleBoost: 1.4
+        });
+        const retry = await callHost({
+          dataUrl: boosted.dataUrl,
+          lines: boosted.lines,
+          profile: boosted.profile,
+          handwriting: false,
+          printed: true,
+          dualVote: true,
+          preferEngine: "tesseract"
+        });
+        if (resultQualityScore(retry) > resultQualityScore(raw)) {
+          raw = retry;
+          prepared = boosted;
+        }
+      }
 
       // Auto handwriting retry ONLY when the snip does not look like printed UI.
       // Falling back to TrOCR/adaptive threshold on Word pastes splits letters
