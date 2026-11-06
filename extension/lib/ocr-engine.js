@@ -11,10 +11,13 @@
  */
 (function (root) {
   const DEFAULT_THRESHOLD = 70;
-  const MIN_SHORT_SIDE = 900;
-  const MAX_LONG_SIDE = 2000;
+  /** Target short side for clean printed UI snips (≈30–40px capital height). */
+  const MIN_SHORT_SIDE = 1100;
+  const MAX_LONG_SIDE = 2400;
   const HANDWRITING_MIN_SHORT = 1200;
-  const BORDER_PX = 12;
+  const BORDER_PX = 16;
+  /** Cap print upscale — beyond ~3×, blur/halos split letters (e.g. "M edical"). */
+  const MAX_PRINT_SCALE = 3;
 
   function loadImage(src) {
     if (src instanceof HTMLCanvasElement) return Promise.resolve(src);
@@ -30,7 +33,35 @@
     return canvas.toDataURL("image/png");
   }
 
-  function toGrayCanvas(img, scale, maxSide) {
+  /**
+   * Chrome / Word-style red spellcheck squiggles confuse detectors and
+   * recognizers. Paint reddish underline pixels white before grayscale.
+   */
+  function scrubSpellcheckUnderlines(imageData) {
+    const d = imageData.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i];
+      const g = d[i + 1];
+      const b = d[i + 2];
+      const isRedInk =
+        r > 140 &&
+        r > g + 25 &&
+        r > b + 25 &&
+        g < 190 &&
+        b < 190;
+      if (isRedInk) {
+        d[i] = 255;
+        d[i + 1] = 255;
+        d[i + 2] = 255;
+      }
+    }
+  }
+
+  /**
+   * Crisp upscale for screenshots. High-quality smoothing on small UI text
+   * creates halos that OCR reads as spaces inside words ("M edical").
+   */
+  function toGrayCanvas(img, scale, maxSide, { crisp = true } = {}) {
     const maxDim = Math.max(img.width, img.height);
     let s = scale;
     const cap = Math.min(maxSide, MAX_LONG_SIDE);
@@ -44,11 +75,13 @@
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
     ctx.fillStyle = "#fff";
     ctx.fillRect(0, 0, w, h);
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = "high";
+    // Nearest-neighbor keeps glyph edges hard for print UI; smooth only for HW.
+    ctx.imageSmoothingEnabled = !crisp;
+    if (!crisp) ctx.imageSmoothingQuality = "high";
     ctx.drawImage(img, 0, 0, w, h);
 
     const imageData = ctx.getImageData(0, 0, w, h);
+    scrubSpellcheckUnderlines(imageData);
     const d = imageData.data;
     for (let i = 0; i < d.length; i += 4) {
       const g = (d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114) | 0;
@@ -58,6 +91,26 @@
     }
     ctx.putImageData(imageData, 0, 0);
     return { canvas, ctx, imageData, w, h };
+  }
+
+  /** High-contrast dark-on-white UI / Word paste — never run handwriting path. */
+  function looksLikePrintedDocument(imageData) {
+    const d = imageData.data;
+    const n = d.length / 4;
+    if (n < 100) return false;
+    let white = 0;
+    let dark = 0;
+    let mid = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      const v = d[i];
+      if (v >= 230) white++;
+      else if (v <= 90) dark++;
+      else mid++;
+    }
+    const whiteR = white / n;
+    const darkR = dark / n;
+    const midR = mid / n;
+    return whiteR > 0.65 && darkR > 0.015 && darkR < 0.28 && midR < 0.22;
   }
 
   /** Soft metric: already high-contrast document → skip stretch. */
@@ -458,10 +511,16 @@
     const minDim = Math.min(img.width, img.height);
     let scale = 1;
     if (minDim > 0 && minDim < minTarget) {
-      scale = Math.min(handwriting ? 3 : 2.5, minTarget / minDim);
+      scale = Math.min(
+        handwriting ? 3 : MAX_PRINT_SCALE,
+        minTarget / minDim
+      );
     }
 
-    let { canvas, imageData, w, h } = toGrayCanvas(img, scale, maxSide);
+    let { canvas, imageData, w, h } = toGrayCanvas(img, scale, maxSide, {
+      crisp: !handwriting
+    });
+    const printed = !handwriting && looksLikePrintedDocument(imageData);
 
     if (handwriting) {
       removeRuledLines(imageData, w, h);
@@ -469,13 +528,14 @@
       if (needsContrastStretch(imageData)) contrastStretch(imageData, 0.01, 0.99);
       adaptiveThreshold(imageData, w, h, 25, 7);
       dilateDarkStrokes(imageData, w, h);
-    } else if (needsContrastStretch(imageData)) {
+    } else if (!printed && needsContrastStretch(imageData)) {
+      // Clean Word/UI pastes are already high contrast — stretching harms them.
       contrastStretch(imageData, 0.02, 0.98);
     }
 
     canvas.getContext("2d").putImageData(imageData, 0, 0);
 
-    if (!handwriting) {
+    if (!handwriting && !printed) {
       const angle = estimateSkewDegrees(imageData, w, h);
       if (angle) canvas = rotateCanvas(canvas, -angle);
     }
@@ -483,14 +543,128 @@
     canvas = trimBorders(canvas);
     canvas = addWhiteBorder(canvas, BORDER_PX);
 
-    const lineCanvases = segmentLineCanvases(canvas);
+    // Line crops help handwriting; for print forms prefer full-page OCR.
+    const lineCanvases = handwriting ? segmentLineCanvases(canvas) : [];
     return {
       canvas,
       dataUrl: canvasToPngDataUrl(canvas),
       lines: lineCanvases.map(canvasToPngDataUrl),
-      profile: handwriting ? "handwriting" : profile === "document" ? "document" : "auto",
-      handwriting
+      profile: handwriting
+        ? "handwriting"
+        : profile === "document"
+          ? "document"
+          : "auto",
+      handwriting,
+      printed
     };
+  }
+
+  /**
+   * Repair common print-OCR letter splits:
+   *   "M edical" → "Medical", "N ogalez" → "Nogalez", "Nam e" → "Name"
+   * Also collapses runs of single letters ("A B C" → "ABC").
+   * Does not merge "A Tint" (second token capitalized).
+   */
+  function repairSpacedLetters(text) {
+    const stop = new Set([
+      "of",
+      "the",
+      "and",
+      "to",
+      "in",
+      "on",
+      "at",
+      "for",
+      "or",
+      "a",
+      "an",
+      "md",
+      "dr",
+      "by",
+      "as",
+      "is",
+      "it"
+    ]);
+    return String(text || "")
+      .split("\n")
+      .map((line) => {
+        let s = line;
+        // "Nam e" / "Dat e" before single+word merges
+        s = s.replace(/\b([A-Za-zÀ-ÿ]{2,4}) ([a-zà-ÿ])\b/g, "$1$2");
+        // "M edical" / "N ogalez" — not "e of"
+        s = s.replace(/\b([A-Za-zÀ-ÿ]) ([a-zà-ÿ]{2,})\b/g, (m, a, b) =>
+          stop.has(b.toLowerCase()) ? m : a + b
+        );
+        // "Sp lty" / "Em ail"
+        s = s.replace(/\b([A-Za-zÀ-ÿ]{2}) ([a-zà-ÿ]{2,})\b/g, (m, a, b) =>
+          stop.has(b.toLowerCase()) ? m : a + b
+        );
+
+        const tokens = s.split(/\s+/).filter(Boolean);
+        if (tokens.length < 2) return s;
+        const out = [];
+        let buf = [];
+        const flush = () => {
+          if (!buf.length) return;
+          if (buf.length >= 2 && buf.every((t) => /^[A-Za-zÀ-ÿ]$/i.test(t))) {
+            out.push(buf.join(""));
+          } else {
+            out.push(...buf);
+          }
+          buf = [];
+        };
+        for (const t of tokens) {
+          if (/^[A-Za-zÀ-ÿ]$/i.test(t)) buf.push(t);
+          else {
+            flush();
+            out.push(t);
+          }
+        }
+        flush();
+        return out.join(" ");
+      })
+      .join("\n");
+  }
+
+  function countSpacedLetterArtifacts(text) {
+    const matches = String(text || "").match(
+      /\b(?:[A-Za-zÀ-ÿ]\s+){2,}[A-Za-zÀ-ÿ]\b/g
+    );
+    return matches ? matches.length : 0;
+  }
+
+  function repairSpacedWordList(words) {
+    const out = [];
+    let buf = [];
+    const flush = () => {
+      if (!buf.length) return;
+      if (
+        buf.length >= 2 &&
+        buf.every((w) => /^[A-Za-zÀ-ÿ]$/i.test(String(w.text || "").trim()))
+      ) {
+        const conf =
+          buf.reduce((a, w) => a + (Number(w.confidence) || 0), 0) / buf.length;
+        out.push({
+          text: buf.map((w) => w.text).join(""),
+          confidence: conf,
+          low: buf.some((w) => w.low),
+          bbox: buf[0].bbox || null
+        });
+      } else {
+        out.push(...buf);
+      }
+      buf = [];
+    };
+    for (const w of words || []) {
+      const t = String(w.text || "").trim();
+      if (/^[A-Za-zÀ-ÿ]$/i.test(t)) buf.push({ ...w, text: t });
+      else {
+        flush();
+        out.push(w);
+      }
+    }
+    flush();
+    return out;
   }
 
   function escapeHtml(s) {
@@ -596,13 +770,17 @@
         dataUrl: prepared.dataUrl,
         lines: prepared.lines,
         profile: prepared.profile,
-        handwriting: prepared.handwriting
+        handwriting: prepared.handwriting,
+        printed: prepared.printed
       });
 
-      // Auto: if print path is weak and we have line crops, retry handwriting.
+      // Auto handwriting retry ONLY when the snip does not look like printed UI.
+      // Falling back to TrOCR/adaptive threshold on Word pastes splits letters
+      // and drops whole lines (Date/Name/Email missing, "M edical", etc.).
       if (
         profile === "auto" &&
         !prepared.handwriting &&
+        !prepared.printed &&
         meanConfidence(raw) < 55
       ) {
         notifyProgress(options, "preparing image", null);
@@ -624,13 +802,31 @@
       clearTimeout(bootHint);
     }
 
-    const words = wordsFromRaw(raw.words, threshold);
+    const rawText = (raw.text || "").trim();
+    const repairedText = repairSpacedLetters(rawText);
+    let words = repairSpacedWordList(wordsFromRaw(raw.words, threshold));
+    if (
+      countSpacedLetterArtifacts(rawText) > 0 &&
+      repairedText &&
+      repairedText !== rawText
+    ) {
+      // Rebuild highlight tokens from repaired lines when glyph-splitting was bad.
+      words = repairedText
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((text) => ({
+          text,
+          confidence: Number(raw.confidence) || 70,
+          low: (Number(raw.confidence) || 70) < threshold,
+          bbox: null
+        }));
+    }
     notifyProgress(options, "recognizing text", 1);
     return {
-      text: (raw.text || "").trim(),
+      text: repairedText,
       confidence: Number(raw.confidence) || 0,
       words,
-      highlightedHtml: buildHighlightedHtml(words, raw.text, threshold),
+      highlightedHtml: buildHighlightedHtml(words, repairedText, threshold),
       threshold,
       engine: raw.engine || null,
       profile: prepared.profile

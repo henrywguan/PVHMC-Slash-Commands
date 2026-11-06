@@ -147,10 +147,22 @@
     );
   }
 
+  function countSpacedLetterArtifacts(text) {
+    const matches = String(text || "").match(
+      /\b(?:[A-Za-zÀ-ÿ]\s+){2,}[A-Za-zÀ-ÿ]\b/g
+    );
+    return matches ? matches.length : 0;
+  }
+
+  /** Prefer complete forms with intact words over high-conf fragmented OCR. */
   function scoreResult(result) {
     const text = (result?.text || "").trim();
     if (!text) return -1;
-    return meanWordConfidence(result);
+    const lines = text.split(/\n/).filter((l) => l.trim()).length;
+    const conf = meanWordConfidence(result);
+    const spaced = countSpacedLetterArtifacts(text);
+    const chars = text.replace(/\s+/g, "").length;
+    return conf + lines * 6 + Math.min(40, chars / 8) - spaced * 18;
   }
 
   function engineLabel(engine) {
@@ -403,8 +415,10 @@
     };
   }
 
-  async function recognizeWithTess(dataUrl, epoch, lines) {
+  async function recognizeWithTess(dataUrl, epoch, lines, opts = {}) {
     const page = await recognizeWithTessMultiPsm(dataUrl, epoch);
+    // Printed intake forms: full-page multi-PSM is more reliable than line crops.
+    if (opts.printed || opts.preferPage) return page;
     if (!lines?.length || lines.length < 2) return page;
     try {
       const lined = await recognizeWithTessLines(lines, epoch);
@@ -559,6 +573,10 @@
     const text = (result?.text || "").trim();
     if (!text) return true;
     if (!(result?.words || []).length && text.length < 3) return true;
+    if (countSpacedLetterArtifacts(text) >= 2) return true;
+    // Sparse line count on a tall-ish form → likely missed detections.
+    const lines = text.split(/\n/).filter((l) => l.trim()).length;
+    if (lines > 0 && lines <= 3 && text.length > 40) return true;
     return meanWordConfidence(result) < PP_MIN_CONFIDENCE;
   }
 
@@ -568,18 +586,24 @@
     }
     const lines = Array.isArray(job.lines) ? job.lines.filter(Boolean) : [];
     const handwriting = !!job.handwriting || job.profile === "handwriting";
+    const printed = !!job.printed;
     const pref = await readEnginePref();
+    const tessOpts = { printed, preferPage: printed || !handwriting };
     if (epoch !== jobEpoch) throw new Error("OCR canceled.");
 
-    // Handwriting path: TrOCR on line crops (Settings trocr, or auto+handwriting profile).
-    if (pref === "trocr" || (handwriting && (pref === "auto" || pref === "trocr"))) {
+    // Handwriting path: TrOCR on line crops — never for detected print UI.
+    if (
+      !printed &&
+      (pref === "trocr" ||
+        (handwriting && (pref === "auto" || pref === "trocr")))
+    ) {
       try {
         return await recognizeWithTrocr(lines, dataUrl, epoch);
       } catch (err) {
         if (/canceled/i.test(err?.message || "")) throw err;
         console.warn("[PVHMC OCR] TrOCR failed; falling back to Tesseract", err);
         setStatus("TrOCR failed — retrying with Tesseract…");
-        return recognizeWithTess(dataUrl, epoch, lines);
+        return recognizeWithTess(dataUrl, epoch, lines, tessOpts);
       }
     }
 
@@ -591,11 +615,13 @@
         const mapped = await recognizeWithPp(dataUrl, epoch);
         if (pref === "auto" && ppNeedsFallback(mapped)) {
           console.warn(
-            "[PVHMC OCR] PP-OCR low confidence/empty — falling back to Tesseract",
-            meanWordConfidence(mapped)
+            "[PVHMC OCR] PP-OCR low confidence/empty/fragmented — falling back to Tesseract",
+            meanWordConfidence(mapped),
+            countSpacedLetterArtifacts(mapped.text || "")
           );
           setStatus("PP-OCR uncertain — retrying with Tesseract…");
-          return recognizeWithTess(dataUrl, epoch, lines);
+          const tess = await recognizeWithTess(dataUrl, epoch, lines, tessOpts);
+          return scoreResult(tess) >= scoreResult(mapped) ? tess : mapped;
         }
         return mapped;
       } catch (err) {
@@ -604,10 +630,10 @@
         setStatus("PP-OCR failed — retrying with Tesseract…");
         void killPpService();
         resolvedEngine = "tesseract";
-        return recognizeWithTess(dataUrl, epoch, lines);
+        return recognizeWithTess(dataUrl, epoch, lines, tessOpts);
       }
     }
-    return recognizeWithTess(dataUrl, epoch, lines);
+    return recognizeWithTess(dataUrl, epoch, lines, tessOpts);
   }
 
   function waitForImage(id) {
@@ -726,7 +752,8 @@
           const result = await recognizeDataUrl(dataUrl, epoch, {
             lines: msg.lines,
             profile: msg.profile,
-            handwriting: msg.handwriting
+            handwriting: msg.handwriting,
+            printed: msg.printed
           });
           if (epoch !== jobEpoch || activeJobId !== id) {
             reply(port, {
