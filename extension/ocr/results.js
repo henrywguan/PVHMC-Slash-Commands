@@ -92,10 +92,23 @@
     }
   }
 
+  function setSection(name, visible) {
+    resultsEl
+      .querySelectorAll(`[data-ocr-section="${name}"]`)
+      .forEach((el) => {
+        el.hidden = !visible;
+      });
+  }
+
   function renderReports(result) {
     if (!result) {
       resultsEl.hidden = true;
-      fieldsEl.textContent = "Run OCR to extract fields.";
+      setSection("fields", false);
+      setSection("discrepancies", false);
+      setSection("normalized", false);
+      setSection("confidence", false);
+      setSection("report-actions", false);
+      fieldsEl.textContent = "";
       discEl.textContent = "—";
       normEl.textContent = "—";
       confEl.textContent = "—";
@@ -103,21 +116,33 @@
     }
 
     resultsEl.hidden = false;
-    fieldsEl.innerHTML = result.fields
+    const detected =
+      result.detectedFields || result.fields.filter((f) => f.rawValue);
+    const hasDetected = detected.length > 0;
+    const hasDiscrepancies = !!result.summary?.hasDiscrepancies;
+
+    setSection("fields", hasDetected);
+    setSection("normalized", hasDetected);
+    setSection("confidence", hasDetected);
+    setSection("discrepancies", hasDiscrepancies);
+    setSection("report-actions", hasDetected);
+
+    if (!hasDetected) {
+      fieldsEl.textContent = "";
+      discEl.textContent = "—";
+      normEl.textContent = "—";
+      confEl.textContent = "—";
+      return;
+    }
+
+    fieldsEl.innerHTML = detected
       .map((f) => {
-        const cls =
-          f.status === "missing"
-            ? "missing"
-            : f.status === "warn"
-              ? "warn"
-              : "ok";
+        const cls = f.status === "warn" ? "warn" : "ok";
         return `<div class="pvh-ocr-check-item ${cls}">
-          <span class="mark">${
-            f.status === "ok" ? "✓" : f.status === "warn" ? "!" : "×"
-          }</span>
+          <span class="mark">${f.status === "ok" ? "✓" : "!"}</span>
           <div>
             <div><strong>${escapeHtml(f.label)}</strong>: ${escapeHtml(
-              f.value
+              f.rawValue || f.value
             )}</div>
             <div class="meta">${escapeHtml(f.flag)} · Confidence: ${escapeHtml(
               f.confidence
@@ -127,9 +152,9 @@
       })
       .join("");
 
-    discEl.textContent = result.reports.discrepancies;
-    normEl.textContent = result.reports.normalized;
-    confEl.textContent = result.reports.confidence;
+    discEl.textContent = result.reports.discrepancies || "—";
+    normEl.textContent = result.reports.normalized || "—";
+    confEl.textContent = result.reports.confidence || "—";
   }
 
   async function refreshFromTranscript() {
@@ -177,8 +202,11 @@
       renderReports(lastChecklist);
 
       const low = lastResult.words.filter((w) => w.low).length;
+      const filled = lastChecklist.summary.filled || 0;
       setStatus(
-        `Done · ${lastResult.words.length} words · ${low} low-confidence · ${lastChecklist.summary.missing} missing · ${lastChecklist.summary.warnings} review`
+        filled
+          ? `Done · ${lastResult.words.length} words · ${low} low-confidence · ${filled} field${filled === 1 ? "" : "s"} · ${lastChecklist.summary.warnings} review`
+          : `Done · ${lastResult.words.length} words · ${low} low-confidence · transcript only`
       );
       resultsEl.scrollIntoView({ block: "nearest", behavior: "smooth" });
     } catch (err) {
@@ -268,6 +296,36 @@
     }
   }
 
+  /**
+   * Hold a port open for the service worker. When this results window closes,
+   * the port disconnects and background.js shuts down the OCR engine host.
+   * Reconnect if the SW restarts while we are still open.
+   */
+  let resultsUnloading = false;
+  window.addEventListener("pagehide", () => {
+    resultsUnloading = true;
+  });
+  window.addEventListener("beforeunload", () => {
+    resultsUnloading = true;
+  });
+
+  function holdResultsPort() {
+    if (resultsUnloading) return;
+    let port;
+    try {
+      port = chrome.runtime.connect({ name: "pvh-ocr-results" });
+    } catch {
+      setTimeout(holdResultsPort, 500);
+      return;
+    }
+    port.onDisconnect.addListener(() => {
+      void chrome.runtime.lastError;
+      if (resultsUnloading) return;
+      setTimeout(holdResultsPort, 250);
+    });
+  }
+
+  holdResultsPort();
   renderReports(null);
   void bootFromQuery();
 })();

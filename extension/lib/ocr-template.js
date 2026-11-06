@@ -253,16 +253,29 @@
       evaluateField(field, extractField(text, field), words, thresholds)
     );
 
+    const detected = fields.filter((f) => f.rawValue);
     const missing = fields.filter((f) => f.status === "missing").length;
-    const warnings = fields.filter((f) => f.status === "warn").length;
-    const filled = fields.filter((f) => f.rawValue).length;
+    const warnings = detected.filter((f) => f.status === "warn").length;
+    const filled = detected.length;
+    const discrepancyLines = [];
+    detected.forEach((f) => {
+      (f.discrepancy || []).forEach((d) => discrepancyLines.push(`- ${d}`));
+    });
 
     const result = {
       templateId: template.id,
       templateName: template.name,
       rules: template.rules || [],
       fields,
-      summary: { filled, total: fields.length, missing, warnings }
+      detectedFields: detected,
+      summary: {
+        filled,
+        total: fields.length,
+        missing,
+        warnings,
+        hasDetected: filled > 0,
+        hasDiscrepancies: discrepancyLines.length > 0
+      }
     };
     result.reports = {
       structured: formatStructured(result),
@@ -274,40 +287,49 @@
     return result;
   }
 
+  /** Only fields with an extracted value — never pad with Not Found rows. */
+  function detectedFields(result) {
+    return result.detectedFields || result.fields.filter((f) => f.rawValue);
+  }
+
   function formatStructured(result) {
-    return result.fields.map((f) => `${f.label}: ${f.value}`).join("\n");
+    return detectedFields(result)
+      .map((f) => `${f.label}: ${f.rawValue || f.value}`)
+      .join("\n");
   }
 
   function formatNormalized(result) {
-    return result.fields.map((f) => `${f.label}: ${f.value}`).join(" | ");
+    return detectedFields(result)
+      .map((f) => `${f.label}: ${f.rawValue || f.value}`)
+      .join(" | ");
   }
 
   function formatDiscrepancies(result) {
     const lines = [];
-    result.fields.forEach((f) => {
+    detectedFields(result).forEach((f) => {
       (f.discrepancy || []).forEach((d) => lines.push(`- ${d}`));
     });
-    if (!lines.length) return "Discrepancies:\n- None";
+    if (!lines.length) return "";
     return `Discrepancies:\n${lines.join("\n")}`;
   }
 
   function formatConfidence(result) {
-    const lines = result.fields.map((f) => `- ${f.label}: ${f.confidence}`);
+    const found = detectedFields(result);
+    if (!found.length) return "";
+    const lines = found.map((f) => `- ${f.label}: ${f.confidence}`);
     return `Confidence Summary:\n${lines.join("\n")}`;
   }
 
   function formatFullReport(result) {
-    return [
-      result.templateName,
-      "",
-      formatStructured(result),
-      "",
-      formatNormalized(result),
-      "",
-      formatDiscrepancies(result),
-      "",
-      formatConfidence(result)
-    ].join("\n");
+    if (!detectedFields(result).length) return "";
+    const parts = [result.templateName, "", formatStructured(result)];
+    const normalized = formatNormalized(result);
+    if (normalized) parts.push("", normalized);
+    const discrepancies = formatDiscrepancies(result);
+    if (discrepancies) parts.push("", discrepancies);
+    const confidence = formatConfidence(result);
+    if (confidence) parts.push("", confidence);
+    return parts.join("\n");
   }
 
   root.PvhOcrTemplate = {

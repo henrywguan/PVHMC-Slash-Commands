@@ -93,6 +93,12 @@
     }
   }
 
+  function setSection(name, visible) {
+    rootEl.querySelectorAll(`[data-ocr-section="${name}"]`).forEach((el) => {
+      el.hidden = !visible;
+    });
+  }
+
   function renderReports(result) {
     const fieldsBox = rootEl.querySelector("[data-ocr-fields]");
     const discBox = rootEl.querySelector("[data-ocr-discrepancies]");
@@ -102,7 +108,12 @@
 
     if (!result) {
       results.hidden = true;
-      fieldsBox.textContent = "Run OCR to extract fields.";
+      setSection("fields", false);
+      setSection("discrepancies", false);
+      setSection("normalized", false);
+      setSection("confidence", false);
+      setSection("intake-actions", false);
+      fieldsBox.textContent = "";
       discBox.textContent = "—";
       normBox.textContent = "—";
       confBox.textContent = "—";
@@ -110,21 +121,33 @@
     }
 
     results.hidden = false;
-    fieldsBox.innerHTML = result.fields
+    const detected =
+      result.detectedFields || result.fields.filter((f) => f.rawValue);
+    const hasDetected = detected.length > 0;
+    const hasDiscrepancies = !!result.summary?.hasDiscrepancies;
+
+    setSection("fields", hasDetected);
+    setSection("normalized", hasDetected);
+    setSection("confidence", hasDetected);
+    setSection("discrepancies", hasDiscrepancies);
+    setSection("intake-actions", hasDetected);
+
+    if (!hasDetected) {
+      fieldsBox.textContent = "";
+      discBox.textContent = "—";
+      normBox.textContent = "—";
+      confBox.textContent = "—";
+      return;
+    }
+
+    fieldsBox.innerHTML = detected
       .map((f) => {
-        const cls =
-          f.status === "missing"
-            ? "missing"
-            : f.status === "warn"
-              ? "warn"
-              : "ok";
+        const cls = f.status === "warn" ? "warn" : "ok";
         return `<div class="pvh-ocr-check-item ${cls}">
-          <span class="mark">${
-            f.status === "ok" ? "✓" : f.status === "warn" ? "!" : "×"
-          }</span>
+          <span class="mark">${f.status === "ok" ? "✓" : "!"}</span>
           <div>
             <div><strong>${escapeHtml(f.label)}</strong>: ${escapeHtml(
-          f.value
+          f.rawValue || f.value
         )}</div>
             <div class="meta">${escapeHtml(f.flag)} · Confidence: ${escapeHtml(
           f.confidence
@@ -134,9 +157,9 @@
       })
       .join("");
 
-    discBox.textContent = result.reports.discrepancies;
-    normBox.textContent = result.reports.normalized;
-    confBox.textContent = result.reports.confidence;
+    discBox.textContent = result.reports.discrepancies || "—";
+    normBox.textContent = result.reports.normalized || "—";
+    confBox.textContent = result.reports.confidence || "—";
   }
 
   function ensurePanel() {
@@ -170,7 +193,7 @@
               <div class="pvh-ocr-transcript" data-ocr-transcript contenteditable="true"></div>
             </section>
 
-            <section class="pvh-ocr-section">
+            <section class="pvh-ocr-section" data-ocr-section="fields" hidden>
               <div class="pvh-ocr-section-head">
                 <div class="pvh-ocr-label">Structured fields</div>
                 <button type="button" class="pvh-ocr-copy" data-ocr-copy="fields">Copy</button>
@@ -178,7 +201,7 @@
               <div class="pvh-ocr-checklist" data-ocr-fields></div>
             </section>
 
-            <section class="pvh-ocr-section">
+            <section class="pvh-ocr-section" data-ocr-section="discrepancies" hidden>
               <div class="pvh-ocr-section-head">
                 <div class="pvh-ocr-label">Discrepancies</div>
                 <button type="button" class="pvh-ocr-copy" data-ocr-copy="discrepancies">Copy</button>
@@ -186,7 +209,7 @@
               <pre class="pvh-ocr-pre" data-ocr-discrepancies>—</pre>
             </section>
 
-            <section class="pvh-ocr-section">
+            <section class="pvh-ocr-section" data-ocr-section="normalized" hidden>
               <div class="pvh-ocr-section-head">
                 <div class="pvh-ocr-label">Normalized (one line)</div>
                 <button type="button" class="pvh-ocr-copy" data-ocr-copy="normalized">Copy</button>
@@ -194,7 +217,7 @@
               <pre class="pvh-ocr-pre" data-ocr-normalized>—</pre>
             </section>
 
-            <section class="pvh-ocr-section">
+            <section class="pvh-ocr-section" data-ocr-section="confidence" hidden>
               <div class="pvh-ocr-section-head">
                 <div class="pvh-ocr-label">Confidence summary</div>
                 <button type="button" class="pvh-ocr-copy" data-ocr-copy="confidence">Copy</button>
@@ -203,10 +226,10 @@
             </section>
 
             <div class="pvh-ocr-footer">
-              <button type="button" class="secondary" data-ocr-copy="full">Copy full report</button>
               <button type="button" class="secondary" data-ocr-insert-transcript>Insert transcript</button>
-              <button type="button" class="secondary" data-ocr-insert-structured>Insert fields</button>
-              <button type="button" class="primary" data-ocr-insert-full>Insert full report</button>
+              <button type="button" class="secondary" data-ocr-copy="full" data-ocr-section="intake-actions" hidden>Copy full report</button>
+              <button type="button" class="secondary" data-ocr-insert-structured data-ocr-section="intake-actions" hidden>Insert fields</button>
+              <button type="button" class="primary" data-ocr-insert-full data-ocr-section="intake-actions" hidden>Insert full report</button>
             </div>
           </div>
         </div>
@@ -257,21 +280,25 @@
     rootEl
       .querySelector("[data-ocr-insert-structured]")
       .addEventListener("click", () => {
-        if (!lastChecklist) return setStatus("Run OCR first.");
+        if (!lastChecklist?.summary?.hasDetected) {
+          return setStatus("No structured fields detected.");
+        }
         insertText(
           [
             lastChecklist.reports.structured,
-            "",
             lastChecklist.reports.discrepancies,
-            "",
             lastChecklist.reports.confidence
-          ].join("\n")
+          ]
+            .filter(Boolean)
+            .join("\n\n")
         );
       });
     rootEl
       .querySelector("[data-ocr-insert-full]")
       .addEventListener("click", () => {
-        if (!lastChecklist) return setStatus("Run OCR first.");
+        if (!lastChecklist?.summary?.hasDetected) {
+          return setStatus("No structured fields detected.");
+        }
         insertText(lastChecklist.reports.full);
       });
     rootEl
@@ -394,8 +421,11 @@
       renderReports(lastChecklist);
 
       const low = lastResult.words.filter((w) => w.low).length;
+      const filled = lastChecklist.summary.filled || 0;
       setStatus(
-        `Done · ${lastResult.words.length} words · ${low} low-confidence · ${lastChecklist.summary.missing} missing · ${lastChecklist.summary.warnings} review`
+        filled
+          ? `Done · ${lastResult.words.length} words · ${low} low-confidence · ${filled} field${filled === 1 ? "" : "s"} · ${lastChecklist.summary.warnings} review`
+          : `Done · ${lastResult.words.length} words · ${low} low-confidence · transcript only`
       );
 
       // Focus the results modal so users can copy sections immediately.

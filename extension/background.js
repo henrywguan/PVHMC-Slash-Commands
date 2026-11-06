@@ -33,11 +33,16 @@ const OCR_FILES = [
 
 /** Primary host: normal extension page (reliable Workers + Wasm). */
 const ENGINE_URL = "ocr/engine.html";
+/** Standalone OCR results popup (New Tab / restricted pages). */
+const RESULTS_URL = "ocr/results.html";
 /** Legacy fallback if the engine window cannot be created. */
 const OFFSCREEN_URL = "ocr/offscreen.html";
 const OCR_READY_TIMEOUT_MS = 15000;
 const OCR_ACK_TIMEOUT_MS = 8000;
 const OCR_JOB_TIMEOUT_MS = 90000;
+/** Live ports from open results.html windows. */
+let resultsPortCount = 0;
+let closeHostAfterResultsTimer = null;
 
 let intakeTemplatePromise = null;
 let hostCreating = null;
@@ -130,6 +135,36 @@ async function findEngineTab() {
   } catch {
     return null;
   }
+}
+
+async function countResultsTabs() {
+  const base = chrome.runtime.getURL(RESULTS_URL);
+  try {
+    // Include both bare results.html and ?key=… query variants.
+    const tabs = await chrome.tabs.query({
+      url: [base, `${base}?*`]
+    });
+    return (tabs || []).filter((t) => t.id != null).length;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * When every standalone results window is gone, tear down the OCR engine
+ * popup / offscreen host so it does not linger after the user is done.
+ */
+function scheduleCloseHostIfNoResults() {
+  if (closeHostAfterResultsTimer) clearTimeout(closeHostAfterResultsTimer);
+  closeHostAfterResultsTimer = setTimeout(() => {
+    closeHostAfterResultsTimer = null;
+    void (async () => {
+      if (resultsPortCount > 0) return;
+      if ((await countResultsTabs()) > 0) return;
+      console.info("[PVHMC Slash] OCR results closed — shutting down OCR host");
+      await closeOcrHost();
+    })();
+  }, 400);
 }
 
 async function closeOcrHost() {
@@ -663,6 +698,20 @@ chrome.runtime.onStartup?.addListener?.(() => {
 
 // Service worker restarts also need the session access level.
 void allowSessionStorageInContentScripts();
+
+// results.html keeps a named port open; disconnect ⇒ maybe close the engine.
+chrome.runtime.onConnect.addListener((port) => {
+  if (port.name !== "pvh-ocr-results") return;
+  resultsPortCount += 1;
+  if (closeHostAfterResultsTimer) {
+    clearTimeout(closeHostAfterResultsTimer);
+    closeHostAfterResultsTimer = null;
+  }
+  port.onDisconnect.addListener(() => {
+    resultsPortCount = Math.max(0, resultsPortCount - 1);
+    scheduleCloseHostIfNoResults();
+  });
+});
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg?.type === "pvh-ocr-host-ready" || msg?.type === "pvh-ocr-offscreen-ready") {
