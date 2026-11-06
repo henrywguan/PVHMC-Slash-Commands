@@ -1,18 +1,20 @@
 /**
  * OCR client — recognition runs in the extension OCR host page so
- * Tesseract Workers are not blocked by the host page origin / CSP
- * (e.g. https://xd.pvhmc.org).
+ * Workers/Wasm are not blocked by the host page origin / CSP.
  *
- * English documents only. Preprocess follows top-line OCR practice:
- * upscale small snips, grayscale, contrast stretch, deskew, border trim.
- * Do NOT pre-binarize — Tesseract’s internal thresholding handles that.
+ * English documents. Preprocess profiles:
+ *   auto         — document path; handwriting retry if print confidence is low
+ *   document     — print-friendly (soft stretch / deskew only when needed)
+ *   handwriting  — ruled-line removal, adaptive threshold, line crops
+ *
+ * Always hands off lossless PNG (never JPEG) to the OCR host.
  */
 (function (root) {
   const DEFAULT_THRESHOLD = 70;
-  /** Soft floor for the short side before OCR (helps 1× UI snips). */
   const MIN_SHORT_SIDE = 900;
-  /** Hard cap on the long side after any upscale. */
   const MAX_LONG_SIDE = 2000;
+  const HANDWRITING_MIN_SHORT = 1200;
+  const BORDER_PX = 12;
 
   function loadImage(src) {
     if (src instanceof HTMLCanvasElement) return Promise.resolve(src);
@@ -22,6 +24,10 @@
       img.onerror = reject;
       img.src = src;
     });
+  }
+
+  function canvasToPngDataUrl(canvas) {
+    return canvas.toDataURL("image/png");
   }
 
   function toGrayCanvas(img, scale, maxSide) {
@@ -54,21 +60,18 @@
     return { canvas, ctx, imageData, w, h };
   }
 
-  /** Percentile contrast stretch — common in production OCR pipelines. */
-  function contrastStretch(imageData) {
+  /** Soft metric: already high-contrast document → skip stretch. */
+  function needsContrastStretch(imageData) {
     const d = imageData.data;
     const hist = new Uint32Array(256);
     const n = d.length / 4;
     for (let i = 0; i < d.length; i += 4) hist[d[i]]++;
-
-    const loTarget = n * 0.02;
-    const hiTarget = n * 0.98;
     let cum = 0;
     let lo = 0;
     let hi = 255;
     for (let i = 0; i < 256; i++) {
       cum += hist[i];
-      if (cum >= loTarget) {
+      if (cum >= n * 0.05) {
         lo = i;
         break;
       }
@@ -76,7 +79,34 @@
     cum = 0;
     for (let i = 255; i >= 0; i--) {
       cum += hist[i];
-      if (cum >= n * 0.02) {
+      if (cum >= n * 0.05) {
+        hi = i;
+        break;
+      }
+    }
+    return hi - lo < 140;
+  }
+
+  function contrastStretch(imageData, loPct = 0.02, hiPct = 0.98) {
+    const d = imageData.data;
+    const hist = new Uint32Array(256);
+    const n = d.length / 4;
+    for (let i = 0; i < d.length; i += 4) hist[d[i]]++;
+
+    let cum = 0;
+    let lo = 0;
+    let hi = 255;
+    for (let i = 0; i < 256; i++) {
+      cum += hist[i];
+      if (cum >= n * loPct) {
+        lo = i;
+        break;
+      }
+    }
+    cum = 0;
+    for (let i = 255; i >= 0; i--) {
+      cum += hist[i];
+      if (cum >= n * (1 - hiPct)) {
         hi = i;
         break;
       }
@@ -91,11 +121,6 @@
     }
   }
 
-  /**
-   * Estimate skew (°). Projection-profile method on a downsampled gray image.
-   * Top OCR engines deskew before line segmentation; Tesseract accuracy drops
-   * hard when lines are tilted.
-   */
   function estimateSkewDegrees(imageData, w, h) {
     const targetW = Math.min(420, w);
     const scale = targetW / w;
@@ -111,6 +136,11 @@
       }
     }
 
+    let ink = 0;
+    for (let i = 0; i < gray.length; i++) if (gray[i] < 210) ink++;
+    // Sparse UI snips: deskew is unreliable — skip.
+    if (ink < tw * th * 0.02) return 0;
+
     let bestAngle = 0;
     let bestScore = -1;
     for (let a = -8; a <= 8 + 1e-6; a += 0.5) {
@@ -122,7 +152,7 @@
       for (let y = 0; y < th; y++) {
         for (let x = 0; x < tw; x++) {
           const v = gray[y * tw + x];
-          if (v > 210) continue; // ignore near-white matte
+          if (v > 210) continue;
           const row = Math.round(y * cos + x * sin);
           if (row < 0 || row >= th) continue;
           proj[row] += 255 - v;
@@ -143,7 +173,7 @@
         bestAngle = a;
       }
     }
-    return Math.abs(bestAngle) < 0.4 ? 0 : bestAngle;
+    return Math.abs(bestAngle) < 0.5 ? 0 : bestAngle;
   }
 
   function rotateCanvas(sourceCanvas, degrees) {
@@ -167,10 +197,6 @@
     return out;
   }
 
-  /**
-   * Trim near-uniform borders (dark UI chrome / scan margins). Large empty
-   * borders confuse adaptive thresholding in production OCR stacks.
-   */
   function trimBorders(canvas) {
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
     const w = canvas.width;
@@ -223,29 +249,248 @@
     return out;
   }
 
-  /**
-   * Prepare a snip for English Tesseract (production-style preprocess).
-   * Skip invert and external binarize — Tesseract handles those internally.
-   */
-  async function prepareImage(sourceCanvasOrUrl, maxSide = MAX_LONG_SIDE) {
-    const img = await loadImage(sourceCanvasOrUrl);
-    const minDim = Math.min(img.width, img.height);
+  /** Tesseract prefers a modest white margin around the text block. */
+  function addWhiteBorder(canvas, border = BORDER_PX) {
+    if (!border) return canvas;
+    const out = document.createElement("canvas");
+    out.width = canvas.width + border * 2;
+    out.height = canvas.height + border * 2;
+    const ctx = out.getContext("2d");
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, out.width, out.height);
+    ctx.drawImage(canvas, border, border);
+    return out;
+  }
 
+  /**
+   * Remove long horizontal ruled lines (notebook paper) via row ink density.
+   */
+  function removeRuledLines(imageData, w, h) {
+    const d = imageData.data;
+    const rowInk = new Float64Array(h);
+    for (let y = 0; y < h; y++) {
+      let ink = 0;
+      let runs = 0;
+      let inRun = false;
+      for (let x = 0; x < w; x++) {
+        const v = d[(y * w + x) * 4];
+        if (v < 170) {
+          ink++;
+          if (!inRun) {
+            runs++;
+            inRun = true;
+          }
+        } else inRun = false;
+      }
+      // Ruled line: spans most of the width but few separate strokes.
+      if (ink > w * 0.55 && runs <= 6) rowInk[y] = 1;
+    }
+    for (let y = 0; y < h; y++) {
+      if (!rowInk[y]) continue;
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        d[i] = 255;
+        d[i + 1] = 255;
+        d[i + 2] = 255;
+      }
+    }
+  }
+
+  /**
+   * Local adaptive threshold (integral-image mean). Helps pencil / uneven notes.
+   */
+  function adaptiveThreshold(imageData, w, h, blockSize = 25, C = 7) {
+    const d = imageData.data;
+    const gray = new Uint8Array(w * h);
+    for (let i = 0, p = 0; i < d.length; i += 4, p++) gray[p] = d[i];
+
+    const integral = new Float64Array((w + 1) * (h + 1));
+    for (let y = 1; y <= h; y++) {
+      let rowSum = 0;
+      for (let x = 1; x <= w; x++) {
+        rowSum += gray[(y - 1) * w + (x - 1)];
+        integral[y * (w + 1) + x] =
+          integral[(y - 1) * (w + 1) + x] + rowSum;
+      }
+    }
+
+    const half = Math.max(1, (blockSize / 2) | 0);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const x0 = Math.max(0, x - half);
+        const y0 = Math.max(0, y - half);
+        const x1 = Math.min(w - 1, x + half);
+        const y1 = Math.min(h - 1, y + half);
+        const count = (x1 - x0 + 1) * (y1 - y0 + 1);
+        const sum =
+          integral[(y1 + 1) * (w + 1) + (x1 + 1)] -
+          integral[y0 * (w + 1) + (x1 + 1)] -
+          integral[(y1 + 1) * (w + 1) + x0] +
+          integral[y0 * (w + 1) + x0];
+        const mean = sum / count;
+        const v = gray[y * w + x] < mean - C ? 0 : 255;
+        const i = (y * w + x) * 4;
+        d[i] = v;
+        d[i + 1] = v;
+        d[i + 2] = v;
+      }
+    }
+  }
+
+  /**
+   * Light morphological close on dark strokes (reconnect thin handwriting).
+   */
+  function dilateDarkStrokes(imageData, w, h) {
+    const d = imageData.data;
+    const src = new Uint8Array(w * h);
+    for (let i = 0, p = 0; i < d.length; i += 4, p++) src[p] = d[i];
+    const out = new Uint8Array(src);
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        let min = 255;
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const v = src[(y + dy) * w + (x + dx)];
+            if (v < min) min = v;
+          }
+        }
+        out[y * w + x] = min;
+      }
+    }
+    for (let i = 0, p = 0; i < d.length; i += 4, p++) {
+      d[i] = out[p];
+      d[i + 1] = out[p];
+      d[i + 2] = out[p];
+    }
+  }
+
+  /** Horizontal projection → line band crops (reading order). */
+  function segmentLineCanvases(canvas) {
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    const w = canvas.width;
+    const h = canvas.height;
+    if (h < 40 || w < 40) return [];
+    const { data } = ctx.getImageData(0, 0, w, h);
+    const proj = new Float64Array(h);
+    for (let y = 0; y < h; y++) {
+      let ink = 0;
+      for (let x = 0; x < w; x++) {
+        if (data[(y * w + x) * 4] < 200) ink++;
+      }
+      proj[y] = ink;
+    }
+    let maxInk = 0;
+    for (let y = 0; y < h; y++) if (proj[y] > maxInk) maxInk = proj[y];
+    const thresh = Math.max(3, maxInk * 0.08);
+
+    const bands = [];
+    let start = null;
+    for (let y = 0; y < h; y++) {
+      const active = proj[y] >= thresh;
+      if (active && start == null) start = y;
+      if (!active && start != null) {
+        bands.push([start, y - 1]);
+        start = null;
+      }
+    }
+    if (start != null) bands.push([start, h - 1]);
+
+    // Merge tiny gaps (dotted i / accents).
+    const merged = [];
+    for (const band of bands) {
+      if (!merged.length) {
+        merged.push(band);
+        continue;
+      }
+      const prev = merged[merged.length - 1];
+      if (band[0] - prev[1] <= 4) prev[1] = band[1];
+      else merged.push(band);
+    }
+
+    const pad = 6;
+    const lines = [];
+    for (const [y0raw, y1raw] of merged) {
+      const y0 = Math.max(0, y0raw - pad);
+      const y1 = Math.min(h - 1, y1raw + pad);
+      const ch = y1 - y0 + 1;
+      if (ch < 10) continue;
+      // Skip near-full-page single band (not useful).
+      if (merged.length === 1 && ch > h * 0.85) continue;
+      const line = document.createElement("canvas");
+      line.width = w;
+      line.height = ch;
+      const lctx = line.getContext("2d");
+      lctx.fillStyle = "#fff";
+      lctx.fillRect(0, 0, w, ch);
+      lctx.drawImage(canvas, 0, y0, w, ch, 0, 0, w, ch);
+      lines.push(addWhiteBorder(line, 8));
+    }
+    return lines.length >= 2 ? lines : [];
+  }
+
+  function resolveProfile(requested) {
+    if (requested === "document" || requested === "handwriting") return requested;
+    return "auto";
+  }
+
+  async function readProfilePref() {
+    try {
+      const data = await chrome.storage.local.get("settings");
+      return resolveProfile(data?.settings?.ocrProfile);
+    } catch {
+      return "auto";
+    }
+  }
+
+  /**
+   * @param {string|HTMLCanvasElement} sourceCanvasOrUrl
+   * @param {{ maxSide?: number, profile?: 'auto'|'document'|'handwriting' }} [opts]
+   */
+  async function prepareImage(sourceCanvasOrUrl, opts = {}) {
+    const img = await loadImage(sourceCanvasOrUrl);
+    const profile = resolveProfile(opts.profile || "auto");
+    const handwriting =
+      profile === "handwriting" ||
+      (profile === "auto" && opts.forceHandwriting === true);
+    const maxSide = opts.maxSide || MAX_LONG_SIDE;
+    const minTarget = handwriting ? HANDWRITING_MIN_SHORT : MIN_SHORT_SIDE;
+
+    const minDim = Math.min(img.width, img.height);
     let scale = 1;
-    if (minDim > 0 && minDim < MIN_SHORT_SIDE) {
-      scale = Math.min(2.5, MIN_SHORT_SIDE / minDim);
+    if (minDim > 0 && minDim < minTarget) {
+      scale = Math.min(handwriting ? 3 : 2.5, minTarget / minDim);
     }
 
     let { canvas, imageData, w, h } = toGrayCanvas(img, scale, maxSide);
-    contrastStretch(imageData);
+
+    if (handwriting) {
+      removeRuledLines(imageData, w, h);
+      // Mild stretch only when muddy, then adaptive binarize.
+      if (needsContrastStretch(imageData)) contrastStretch(imageData, 0.01, 0.99);
+      adaptiveThreshold(imageData, w, h, 25, 7);
+      dilateDarkStrokes(imageData, w, h);
+    } else if (needsContrastStretch(imageData)) {
+      contrastStretch(imageData, 0.02, 0.98);
+    }
+
     canvas.getContext("2d").putImageData(imageData, 0, 0);
 
-    const angle = estimateSkewDegrees(imageData, w, h);
-    if (angle) {
-      canvas = rotateCanvas(canvas, -angle);
+    if (!handwriting) {
+      const angle = estimateSkewDegrees(imageData, w, h);
+      if (angle) canvas = rotateCanvas(canvas, -angle);
     }
+
     canvas = trimBorders(canvas);
-    return canvas;
+    canvas = addWhiteBorder(canvas, BORDER_PX);
+
+    const lineCanvases = segmentLineCanvases(canvas);
+    return {
+      canvas,
+      dataUrl: canvasToPngDataUrl(canvas),
+      lines: lineCanvases.map(canvasToPngDataUrl),
+      profile: handwriting ? "handwriting" : profile === "document" ? "document" : "auto",
+      handwriting
+    };
   }
 
   function escapeHtml(s) {
@@ -308,32 +553,77 @@
     }
   }
 
+  function meanConfidence(result) {
+    const words = result?.words || [];
+    if (!words.length) return Number(result?.confidence) || 0;
+    return (
+      words.reduce((a, w) => a + (Number(w.confidence) || 0), 0) /
+      words.length
+    );
+  }
+
+  async function callHost(payload) {
+    const res = await chrome.runtime.sendMessage({
+      type: "pvh-ocr-recognize",
+      ...payload
+    });
+    if (!res?.ok) {
+      throw new Error(res?.error || "OCR recognition failed.");
+    }
+    return res.result || {};
+  }
+
   async function recognize(imageSource, options = {}) {
     const threshold = options.threshold ?? DEFAULT_THRESHOLD;
+    const profile = resolveProfile(
+      options.profile || (await readProfilePref())
+    );
 
     notifyProgress(options, "preparing image", null);
-    const canvas = await prepareImage(imageSource, options.maxSide || MAX_LONG_SIDE);
-    const dataUrl = canvas.toDataURL("image/jpeg", 0.94);
+    let prepared = await prepareImage(imageSource, {
+      maxSide: options.maxSide || MAX_LONG_SIDE,
+      profile
+    });
 
     notifyProgress(options, "starting OCR", null);
     const bootHint = setTimeout(() => {
       notifyProgress(options, "loading OCR model", null);
     }, 1200);
-    let res;
+
+    let raw;
     try {
-      res = await chrome.runtime.sendMessage({
-        type: "pvh-ocr-recognize",
-        dataUrl
+      raw = await callHost({
+        dataUrl: prepared.dataUrl,
+        lines: prepared.lines,
+        profile: prepared.profile,
+        handwriting: prepared.handwriting
       });
+
+      // Auto: if print path is weak and we have line crops, retry handwriting.
+      if (
+        profile === "auto" &&
+        !prepared.handwriting &&
+        meanConfidence(raw) < 55
+      ) {
+        notifyProgress(options, "preparing image", null);
+        prepared = await prepareImage(imageSource, {
+          maxSide: options.maxSide || MAX_LONG_SIDE,
+          profile: "handwriting",
+          forceHandwriting: true
+        });
+        notifyProgress(options, "recognizing text", 0.4);
+        const hw = await callHost({
+          dataUrl: prepared.dataUrl,
+          lines: prepared.lines,
+          profile: "handwriting",
+          handwriting: true
+        });
+        if (meanConfidence(hw) >= meanConfidence(raw)) raw = hw;
+      }
     } finally {
       clearTimeout(bootHint);
     }
 
-    if (!res?.ok) {
-      throw new Error(res?.error || "OCR recognition failed.");
-    }
-
-    const raw = res.result || {};
     const words = wordsFromRaw(raw.words, threshold);
     notifyProgress(options, "recognizing text", 1);
     return {
@@ -341,7 +631,9 @@
       confidence: Number(raw.confidence) || 0,
       words,
       highlightedHtml: buildHighlightedHtml(words, raw.text, threshold),
-      threshold
+      threshold,
+      engine: raw.engine || null,
+      profile: prepared.profile
     };
   }
 
@@ -349,6 +641,7 @@
     DEFAULT_THRESHOLD,
     LANGUAGE: "eng",
     LANGUAGE_LABEL: "English",
+    prepareImage,
     recognize
   };
 })(typeof globalThis !== "undefined" ? globalThis : self);

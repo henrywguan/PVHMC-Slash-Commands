@@ -1,14 +1,18 @@
 {
   "name": "pvhmc-slash-commands",
   "private": true,
-  "version": "0.7.2",
-  "description": "Build tooling for PVHMC Slash Commands (PP-OCR vendor bundle)",
+  "version": "0.8.0",
+  "description": "Build tooling for PVHMC Slash Commands (PP-OCR + TrOCR vendor bundles)",
   "type": "module",
   "scripts": {
     "vendor:ppocr": "node scripts/vendor-ppocr.mjs",
-    "build:ppocr": "node scripts/vendor-ppocr.mjs --bundle-only"
+    "build:ppocr": "node scripts/vendor-ppocr.mjs --bundle-only",
+    "vendor:trocr": "node scripts/vendor-trocr.mjs",
+    "build:trocr": "node scripts/vendor-trocr.mjs --bundle-only",
+    "vendor:ocr": "npm run vendor:ppocr && npm run vendor:trocr"
   },
   "devDependencies": {
+    "@huggingface/transformers": "^3.5.0",
     "esbuild": "^0.25.0",
     "onnxruntime-web": "^1.23.2",
     "ppu-paddle-ocr": "^6.6.1"

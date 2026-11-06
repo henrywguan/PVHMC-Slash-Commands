@@ -241,7 +241,10 @@ document.getElementById("open-settings").addEventListener("click", async () => {
   document.getElementById("set-trigger").value = s.trigger || "/";
   const eng = s.ocrEngine || "auto";
   document.getElementById("set-ocr-engine").value =
-    eng === "ppocr" || eng === "tesseract" ? eng : "auto";
+    eng === "ppocr" || eng === "tesseract" || eng === "trocr" ? eng : "auto";
+  const prof = s.ocrProfile || "auto";
+  document.getElementById("set-ocr-profile").value =
+    prof === "document" || prof === "handwriting" ? prof : "auto";
   settingsDialog.showModal();
 });
 
@@ -252,14 +255,22 @@ document.getElementById("settings-form").addEventListener("submit", async (e) =>
   const trigger = (document.getElementById("set-trigger").value || "/").slice(0, 3);
   const ocrEngineRaw = document.getElementById("set-ocr-engine").value;
   const ocrEngine =
-    ocrEngineRaw === "ppocr" || ocrEngineRaw === "tesseract"
+    ocrEngineRaw === "ppocr" ||
+    ocrEngineRaw === "tesseract" ||
+    ocrEngineRaw === "trocr"
       ? ocrEngineRaw
+      : "auto";
+  const ocrProfileRaw = document.getElementById("set-ocr-profile").value;
+  const ocrProfile =
+    ocrProfileRaw === "document" || ocrProfileRaw === "handwriting"
+      ? ocrProfileRaw
       : "auto";
   const next = {
     ...(await getSettings()),
     enabled: document.getElementById("set-enabled").checked,
     trigger,
-    ocrEngine
+    ocrEngine,
+    ocrProfile
   };
   // Drop legacy workflow-hotkey overrides if still stored.
   delete next.workflowHotkeys;
