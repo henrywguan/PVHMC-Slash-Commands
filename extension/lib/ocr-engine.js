@@ -18,19 +18,21 @@
   const BORDER_PX = 16;
   /** Cap print upscale — beyond ~3×, blur/halos split letters (e.g. "M edical"). */
   const MAX_PRINT_SCALE = 3;
+  /** Slightly higher ceiling for intake-label retry when the first pass already hit 3×. */
+  const MAX_PRINT_SCALE_RETRY = 4;
   /** Ideal capital-letter height for Tesseract / PP-OCR on print UI. */
   const TARGET_CAPITAL_PX = 36;
   /** Soft intake labels used to decide whether a print snip needs a second pass. */
   const INTAKE_LABEL_HINTS = [
-    { id: "date", re: /\bdat(?:e)?\s*:/i },
-    { id: "name", re: /\bname\s*:/i },
-    { id: "organization", re: /\b(?:name\s+of\s+)?organi[sz]ation\s*:/i },
-    { id: "officePhone", re: /\b(?:office\s+)?phone\s*:/i },
-    { id: "cell", re: /\bcell\s*:/i },
-    { id: "email", re: /\be-?mail\s*:/i },
-    { id: "officeManager", re: /\b(?:office\s+)?manager\s*:/i },
-    { id: "sponsor", re: /\b(?:pvhmc\s+)?sponsor\s*:/i },
-    { id: "specialty", re: /\b(?:special(?:ty|ity)|splty)\s*:/i }
+    { id: "date", re: /\bdat(?:\s*e)?\s*:/i },
+    { id: "name", re: /\bnam(?:\s*e)?\s*:/i },
+    { id: "organization", re: /\b(?:name\s+of\s+)?org(?:\s*ani[sz]ation)?\s*:/i },
+    { id: "officePhone", re: /\b(?:office\s+)?ph(?:\s*one)?\s*:/i },
+    { id: "cell", re: /\bcel(?:\s*l)?\s*:/i },
+    { id: "email", re: /\bem\s*ail\s*:|\be-?mail\s*:/i },
+    { id: "officeManager", re: /\b(?:office\s+)?man(?:\s*ager)?\s*:/i },
+    { id: "sponsor", re: /\b(?:pvhmc\s+)?spons(?:\s*or)?\s*:/i },
+    { id: "specialty", re: /\b(?:special(?:ty|ity)|sp\s*lty|splty)\s*:/i }
   ];
 
   function loadImage(src) {
@@ -578,7 +580,8 @@
    *   maxSide?: number,
    *   profile?: 'auto'|'document'|'handwriting',
    *   forceHandwriting?: boolean,
-   *   scaleBoost?: number
+   *   scaleBoost?: number,
+   *   allowExtraScale?: boolean
    * }} [opts]
    */
   async function prepareImage(sourceCanvasOrUrl, opts = {}) {
@@ -590,6 +593,7 @@
     const maxSide = opts.maxSide || MAX_LONG_SIDE;
     const minTarget = handwriting ? HANDWRITING_MIN_SHORT : MIN_SHORT_SIDE;
     const scaleBoost = Number(opts.scaleBoost) > 0 ? Number(opts.scaleBoost) : 1;
+    const scaleCap = opts.allowExtraScale ? MAX_PRINT_SCALE_RETRY : MAX_PRINT_SCALE;
 
     let scale = 1;
     if (handwriting) {
@@ -602,15 +606,15 @@
       const probe = toGrayCanvas(img, 1, maxSide, { crisp: true });
       const capH = estimateCapitalHeight(probe.imageData, probe.w, probe.h);
       if (capH > 0) {
-        scale = Math.min(MAX_PRINT_SCALE, Math.max(1, TARGET_CAPITAL_PX / capH));
+        scale = Math.min(scaleCap, Math.max(1, TARGET_CAPITAL_PX / capH));
       } else {
         const minDim = Math.min(img.width, img.height);
         if (minDim > 0 && minDim < minTarget) {
-          scale = Math.min(MAX_PRINT_SCALE, minTarget / minDim);
+          scale = Math.min(scaleCap, minTarget / minDim);
         }
       }
       if (scaleBoost !== 1) {
-        scale = Math.min(MAX_PRINT_SCALE, Math.max(1, scale * scaleBoost));
+        scale = Math.min(scaleCap, Math.max(1, scale * scaleBoost));
       }
     }
 
@@ -882,7 +886,8 @@
         const boosted = await prepareImage(imageSource, {
           maxSide: options.maxSide || MAX_LONG_SIDE,
           profile: profile === "handwriting" ? "document" : profile,
-          scaleBoost: 1.4
+          scaleBoost: 1.4,
+          allowExtraScale: true
         });
         const retry = await callHost({
           dataUrl: boosted.dataUrl,
