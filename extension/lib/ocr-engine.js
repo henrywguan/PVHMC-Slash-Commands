@@ -23,14 +23,14 @@
   /** Soft intake labels used to decide whether a print snip needs a second pass. */
   const INTAKE_LABEL_HINTS = [
     { id: "date", re: /\bdat(?:e)?\s*:/i },
-    { id: "name", re: /\bname\s*:/i },
-    { id: "organization", re: /\b(?:name\s+of\s+)?organi[sz]ation\s*:/i },
-    { id: "officePhone", re: /\b(?:office\s+)?phone\s*:/i },
-    { id: "cell", re: /\bcell\s*:/i },
-    { id: "email", re: /\be-?mail\s*:/i },
-    { id: "officeManager", re: /\b(?:office\s+)?manager\s*:/i },
-    { id: "sponsor", re: /\b(?:pvhmc\s+)?sponsor\s*:/i },
-    { id: "specialty", re: /\b(?:special(?:ty|ity)|splty)\s*:/i }
+    { id: "name", re: /\bnam(?:e)?\s*:/i },
+    { id: "organization", re: /\b(?:name\s+of\s+)?org(?:ani[sz]ation)?\s*:/i },
+    { id: "officePhone", re: /\b(?:office\s+)?ph(?:one)?\s*:/i },
+    { id: "cell", re: /\bcel(?:l)?\s*:/i },
+    { id: "email", re: /\bem\s*ail\s*:|\be-?mail\s*:/i },
+    { id: "officeManager", re: /\b(?:office\s+)?man(?:ager)?\s*:/i },
+    { id: "sponsor", re: /\b(?:pvhmc\s+)?spons(?:or)?\s*:/i },
+    { id: "specialty", re: /\b(?:special(?:ty|ity)|sp\s*lty|splty)\s*:/i }
   ];
 
   function loadImage(src) {

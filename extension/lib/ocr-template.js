@@ -11,12 +11,15 @@
       .trim();
   }
 
-  /** Soften OCR confusables that break English intake labels/values. */
+  /**
+   * Soften OCR junk without rewriting legitimate Hispanic ñ names.
+   * Only strip ñ when it sits inside a known English token (Tint, etc.).
+   */
   function repairConfusables(text) {
     return String(text || "")
-      // Tiñt → Tint, Nogalez-style ñ noise in Latin names
-      .replace(/([A-Za-z])ñ([a-z])/g, "$1n$2")
-      .replace(/([A-Za-z])Ñ([A-Za-z])/g, "$1N$2")
+      // Word/UI OCR often invents ñ inside plain English words (Tiñt → Tint).
+      .replace(/\bTiñt\b/gi, "Tint")
+      .replace(/\bMediñcal\b/gi, "Medical")
       // zero-width / soft hyphen junk from Word paste
       .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, "")
       // fullwidth colon → ASCII

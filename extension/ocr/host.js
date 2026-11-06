@@ -156,14 +156,14 @@
 
   const INTAKE_LABEL_HINTS = [
     /\bdat(?:e)?\s*:/i,
-    /\bname\s*:/i,
-    /\b(?:name\s+of\s+)?organi[sz]ation\s*:/i,
-    /\b(?:office\s+)?phone\s*:/i,
-    /\bcell\s*:/i,
-    /\be-?mail\s*:/i,
-    /\b(?:office\s+)?manager\s*:/i,
-    /\b(?:pvhmc\s+)?sponsor\s*:/i,
-    /\b(?:special(?:ty|ity)|splty)\s*:/i
+    /\bnam(?:e)?\s*:/i,
+    /\b(?:name\s+of\s+)?org(?:ani[sz]ation)?\s*:/i,
+    /\b(?:office\s+)?ph(?:one)?\s*:/i,
+    /\bcel(?:l)?\s*:/i,
+    /\bem\s*ail\s*:|\be-?mail\s*:/i,
+    /\b(?:office\s+)?man(?:ager)?\s*:/i,
+    /\b(?:pvhmc\s+)?spons(?:or)?\s*:/i,
+    /\b(?:special(?:ty|ity)|sp\s*lty|splty)\s*:/i
   ];
 
   function countIntakeLabels(text) {
