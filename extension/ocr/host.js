@@ -161,11 +161,14 @@
       setStatus("Checking Tesseract assets…");
       await probeTessAssets();
       setStatus("Loading English language model (Tesseract)…");
+      // workerBlobURL must be false in Chrome extensions: a blob worker cannot
+      // importScripts(chrome-extension://…/worker.min.js) and fails with
+      // NetworkError. Load the worker script directly from the extension URL.
       const worker = await globalThis.Tesseract.createWorker("eng", 1, {
         workerPath: extensionUrl("ocr/vendor/worker.min.js"),
         corePath: extensionUrl("ocr/vendor/tesseract-core-lstm.wasm.js"),
         langPath: extensionUrl("ocr/vendor/lang/"),
-        workerBlobURL: true,
+        workerBlobURL: false,
         cacheMethod: "none",
         gzip: false,
         logger: (m) => {

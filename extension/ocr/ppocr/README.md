@@ -1,6 +1,8 @@
 # Vendored PP-OCR (on-device)
 
-English PP-OCRv5 mobile int8 + onnxruntime-web WASM (single-thread).
+English PP-OCRv5 mobile int8 + onnxruntime-web **wasm-only** build (single-thread).
+
+Ships `ort-wasm-simd-threaded.mjs` + `.wasm` (not the default jsep ORT assets).
 
 Regenerate:
 
