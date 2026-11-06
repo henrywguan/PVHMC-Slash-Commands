@@ -3,9 +3,11 @@
  * Speaks the pvh-ocr port protocol with the service worker.
  *
  * Engines (Settings → OCR engine):
- *   auto      — PP-OCR primary, Tesseract fallback on init/recognize failure
+ *   auto      — PP-OCR primary; low-confidence / empty → Tesseract;
+ *               handwriting profile can use TrOCR on line crops
  *   ppocr     — PP-OCR only (English int8 ONNX + ORT WASM)
- *   tesseract — Tesseract.js LSTM only
+ *   tesseract — Tesseract.js LSTM only (multi-PSM + optional line mode)
+ *   trocr     — TrOCR handwritten (line crops; falls back to Tesseract)
  *
  * Runs in a normal chrome-extension:// document so Workers + Wasm work
  * without the offscreen BLOBS/WORKERS footguns.
@@ -13,11 +15,15 @@
 (() => {
   let tessWorkerPromise = null;
   let ppServicePromise = null;
+  let trocrPromise = null;
   let activePort = null;
   let activeJobId = null;
   let jobEpoch = 0;
-  /** @type {'auto'|'ppocr'|'tesseract'|null} */
+  /** @type {'auto'|'ppocr'|'tesseract'|'trocr'|null} */
   let resolvedEngine = null;
+  const TESS_PSM_CANDIDATES = [6, 4, 3, 11];
+  const PP_MIN_CONFIDENCE = 55;
+  const TESS_EARLY_EXIT_CONF = 85;
   /** @type {Map<string, (dataUrl: string) => void>} */
   const pendingImages = new Map();
   const earlyImages = new Map();
@@ -66,7 +72,14 @@
     try {
       const data = await chrome.storage.local.get("settings");
       const pref = data?.settings?.ocrEngine;
-      if (pref === "ppocr" || pref === "tesseract" || pref === "auto") return pref;
+      if (
+        pref === "ppocr" ||
+        pref === "tesseract" ||
+        pref === "trocr" ||
+        pref === "auto"
+      ) {
+        return pref;
+      }
     } catch {
       /* ignore */
     }
@@ -97,6 +110,18 @@
     }
   }
 
+  async function killTrocr() {
+    const pending = trocrPromise;
+    trocrPromise = null;
+    if (!pending) return;
+    try {
+      const pipe = await pending;
+      await pipe?.dispose?.();
+    } catch {
+      /* ignore */
+    }
+  }
+
   function cancelJob() {
     jobEpoch += 1;
     activeJobId = null;
@@ -109,8 +134,29 @@
     cancelJob();
     void killTessWorker();
     void killPpService();
+    void killTrocr();
     resolvedEngine = null;
     setStatus("OCR canceled — waiting for next snip.");
+  }
+
+  function meanWordConfidence(result) {
+    const words = (result?.words || []).filter((w) => (w.text || "").trim());
+    if (!words.length) return Number(result?.confidence) || 0;
+    return (
+      words.reduce((a, w) => a + (Number(w.confidence) || 0), 0) / words.length
+    );
+  }
+
+  function scoreResult(result) {
+    const text = (result?.text || "").trim();
+    if (!text) return -1;
+    return meanWordConfidence(result);
+  }
+
+  function engineLabel(engine) {
+    if (engine === "ppocr") return "PP-OCR";
+    if (engine === "trocr") return "TrOCR";
+    return "Tesseract";
   }
 
   async function probeTessAssets() {
@@ -259,16 +305,7 @@
     return res.arrayBuffer();
   }
 
-  async function recognizeWithTess(dataUrl, epoch) {
-    const worker = await getTessWorker();
-    if (epoch !== jobEpoch) throw new Error("OCR canceled.");
-    setStatus("Recognizing text (Tesseract)…");
-    const result = await withTimeout(
-      worker.recognize(dataUrl),
-      RECOGNIZE_MS,
-      "OCR timed out while reading the image. Try a smaller snip."
-    );
-    if (epoch !== jobEpoch) throw new Error("OCR canceled.");
+  function mapTessResult(result, psm = null) {
     const words = (result?.data?.words || []).map((w) => ({
       text: w.text || "",
       confidence: Number(w.confidence) || 0,
@@ -278,8 +315,105 @@
       text: (result?.data?.text || "").trim(),
       confidence: Number(result?.data?.confidence) || 0,
       words,
-      engine: "tesseract"
+      engine: "tesseract",
+      psm
     };
+  }
+
+  async function tessRecognizeOnce(worker, dataUrl, psm) {
+    await worker.setParameters({
+      tessedit_pageseg_mode: String(psm),
+      preserve_interword_spaces: "1",
+      user_defined_dpi: "300",
+      thresholding_method: "1"
+    });
+    const result = await withTimeout(
+      worker.recognize(dataUrl),
+      RECOGNIZE_MS,
+      "OCR timed out while reading the image. Try a smaller snip."
+    );
+    return mapTessResult(result, psm);
+  }
+
+  /** Multi-PSM pass — keep the highest mean word confidence. */
+  async function recognizeWithTessMultiPsm(dataUrl, epoch) {
+    const worker = await getTessWorker();
+    if (epoch !== jobEpoch) throw new Error("OCR canceled.");
+    setStatus("Recognizing text (Tesseract multi-PSM)…");
+    let best = null;
+    for (const psm of TESS_PSM_CANDIDATES) {
+      if (epoch !== jobEpoch) throw new Error("OCR canceled.");
+      setStatus(`Recognizing text (Tesseract PSM ${psm})…`);
+      try {
+        const mapped = await tessRecognizeOnce(worker, dataUrl, psm);
+        const score = scoreResult(mapped);
+        if (!best || score > scoreResult(best)) best = mapped;
+        if (score >= TESS_EARLY_EXIT_CONF) break;
+      } catch (err) {
+        if (/canceled/i.test(err?.message || "")) throw err;
+        console.warn("[PVHMC OCR] Tesseract PSM failed", psm, err);
+      }
+    }
+    if (!best) throw new Error("Tesseract returned no text.");
+    return best;
+  }
+
+  /** Per-line PSM 7 — useful for handwriting and sparse snips. */
+  async function recognizeWithTessLines(lineDataUrls, epoch) {
+    const worker = await getTessWorker();
+    if (epoch !== jobEpoch) throw new Error("OCR canceled.");
+    if (!lineDataUrls?.length) return null;
+    setStatus(`Recognizing ${lineDataUrls.length} lines (Tesseract)…`);
+    const texts = [];
+    const words = [];
+    let confSum = 0;
+    let confN = 0;
+    let y = 0;
+    for (let i = 0; i < lineDataUrls.length; i++) {
+      if (epoch !== jobEpoch) throw new Error("OCR canceled.");
+      setStatus(`Recognizing line ${i + 1}/${lineDataUrls.length}…`);
+      const mapped = await tessRecognizeOnce(worker, lineDataUrls[i], 7);
+      const lineText = (mapped.text || "").trim();
+      if (!lineText) continue;
+      texts.push(lineText);
+      const lineWords = (mapped.words || []).map((w) => ({
+        ...w,
+        bbox: w.bbox
+          ? {
+              x0: w.bbox.x0,
+              y0: (w.bbox.y0 || 0) + y,
+              x1: w.bbox.x1,
+              y1: (w.bbox.y1 || 0) + y
+            }
+          : { x0: 0, y0, x1: 0, y1: y + 24 }
+      }));
+      words.push(...lineWords);
+      confSum += meanWordConfidence(mapped);
+      confN += 1;
+      y += 28;
+    }
+    if (!texts.length) return null;
+    return {
+      text: texts.join("\n"),
+      confidence: confN ? Math.round(confSum / confN) : 0,
+      words,
+      engine: "tesseract",
+      psm: 7,
+      lineMode: true
+    };
+  }
+
+  async function recognizeWithTess(dataUrl, epoch, lines) {
+    const page = await recognizeWithTessMultiPsm(dataUrl, epoch);
+    if (!lines?.length || lines.length < 2) return page;
+    try {
+      const lined = await recognizeWithTessLines(lines, epoch);
+      if (lined && scoreResult(lined) > scoreResult(page)) return lined;
+    } catch (err) {
+      if (/canceled/i.test(err?.message || "")) throw err;
+      console.warn("[PVHMC OCR] line-mode Tesseract failed", err);
+    }
+    return page;
   }
 
   async function recognizeWithPp(dataUrl, epoch) {
@@ -295,23 +429,108 @@
     );
     if (epoch !== jobEpoch) throw new Error("OCR canceled.");
     const map = service.__mapResult;
-    return map ? map(raw) : {
-      text: (raw?.text || "").trim(),
-      confidence: Math.round((Number(raw?.confidence) || 0) * 100),
-      words: [],
-      engine: "ppocr"
+    const mapped = map
+      ? map(raw)
+      : {
+          text: (raw?.text || "").trim(),
+          confidence: Math.round((Number(raw?.confidence) || 0) * 100),
+          words: [],
+          engine: "ppocr"
+        };
+    mapped.engine = "ppocr";
+    return mapped;
+  }
+
+  function bootTrocrPipeline() {
+    return (async () => {
+      setStatus("Loading TrOCR handwriting model…");
+      const mod = await import(extensionUrl("ocr/trocr/trocr-bundle.js"));
+      const pipe = await mod.createPipeline(extensionUrl("ocr/trocr/"));
+      return pipe;
+    })();
+  }
+
+  async function getTrocrPipeline() {
+    if (!trocrPromise) {
+      trocrPromise = bootTrocrPipeline().catch((err) => {
+        trocrPromise = null;
+        throw err;
+      });
+    }
+    return withTimeout(
+      trocrPromise,
+      PPOCR_BOOT_MS,
+      "TrOCR failed to load. Try Settings → OCR engine → Tesseract, or run npm run vendor:trocr."
+    );
+  }
+
+  async function recognizeWithTrocr(lineDataUrls, fullDataUrl, epoch) {
+    const pipe = await getTrocrPipeline();
+    if (epoch !== jobEpoch) throw new Error("OCR canceled.");
+    const inputs =
+      lineDataUrls?.length >= 1 ? lineDataUrls : fullDataUrl ? [fullDataUrl] : [];
+    if (!inputs.length) throw new Error("No image for TrOCR.");
+    setStatus(`Recognizing handwriting (TrOCR, ${inputs.length} line${inputs.length === 1 ? "" : "s"})…`);
+    const texts = [];
+    const words = [];
+    let y = 0;
+    for (let i = 0; i < inputs.length; i++) {
+      if (epoch !== jobEpoch) throw new Error("OCR canceled.");
+      setStatus(`TrOCR line ${i + 1}/${inputs.length}…`);
+      const out = await withTimeout(
+        pipe.recognize(inputs[i]),
+        RECOGNIZE_MS,
+        "TrOCR timed out on a line. Try a tighter crop."
+      );
+      const lineText = String(out?.text || "").trim();
+      if (!lineText) continue;
+      texts.push(lineText);
+      // TrOCR does not emit word boxes — approximate for highlighting.
+      lineText.split(/\s+/).forEach((tok, idx) => {
+        words.push({
+          text: tok,
+          confidence: Number(out?.confidence) || 75,
+          bbox: { x0: idx * 40, y0: y, x1: idx * 40 + 36, y1: y + 22 }
+        });
+      });
+      y += 28;
+    }
+    if (!texts.length) throw new Error("TrOCR returned no text.");
+    return {
+      text: texts.join("\n"),
+      confidence: 75,
+      words,
+      engine: "trocr",
+      lineMode: inputs.length > 1
     };
   }
 
   /**
-   * Resolve which engine to use for this job (and warm it).
-   * @returns {'ppocr'|'tesseract'}
+   * Warm / resolve the default print engine (not job-specific handwriting).
+   * @returns {'ppocr'|'tesseract'|'trocr'}
    */
   async function ensureEngine() {
-    if (resolvedEngine === "ppocr" || resolvedEngine === "tesseract") {
+    if (
+      resolvedEngine === "ppocr" ||
+      resolvedEngine === "tesseract" ||
+      resolvedEngine === "trocr"
+    ) {
       return resolvedEngine;
     }
     const pref = await readEnginePref();
+    if (pref === "trocr") {
+      try {
+        await getTrocrPipeline();
+        resolvedEngine = "trocr";
+        return resolvedEngine;
+      } catch (err) {
+        console.warn("[PVHMC OCR] TrOCR init failed; using Tesseract", err);
+        setStatus("TrOCR unavailable — using Tesseract…");
+        await getTessWorker();
+        resolvedEngine = "tesseract";
+        return resolvedEngine;
+      }
+    }
     if (pref === "tesseract") {
       await getTessWorker();
       resolvedEngine = "tesseract";
@@ -322,7 +541,7 @@
       resolvedEngine = "ppocr";
       return resolvedEngine;
     }
-    // auto: try PP-OCR, fall back to Tesseract
+    // auto: try PP-OCR, fall back to Tesseract on init failure
     try {
       await getPpService();
       resolvedEngine = "ppocr";
@@ -336,27 +555,59 @@
     }
   }
 
-  async function recognizeDataUrl(dataUrl, epoch) {
+  function ppNeedsFallback(result) {
+    const text = (result?.text || "").trim();
+    if (!text) return true;
+    if (!(result?.words || []).length && text.length < 3) return true;
+    return meanWordConfidence(result) < PP_MIN_CONFIDENCE;
+  }
+
+  async function recognizeDataUrl(dataUrl, epoch, job = {}) {
     if (!dataUrl) {
       throw new Error("OCR image missing — try the snip again.");
     }
+    const lines = Array.isArray(job.lines) ? job.lines.filter(Boolean) : [];
+    const handwriting = !!job.handwriting || job.profile === "handwriting";
+    const pref = await readEnginePref();
+    if (epoch !== jobEpoch) throw new Error("OCR canceled.");
+
+    // Handwriting path: TrOCR on line crops (Settings trocr, or auto+handwriting profile).
+    if (pref === "trocr" || (handwriting && (pref === "auto" || pref === "trocr"))) {
+      try {
+        return await recognizeWithTrocr(lines, dataUrl, epoch);
+      } catch (err) {
+        if (/canceled/i.test(err?.message || "")) throw err;
+        console.warn("[PVHMC OCR] TrOCR failed; falling back to Tesseract", err);
+        setStatus("TrOCR failed — retrying with Tesseract…");
+        return recognizeWithTess(dataUrl, epoch, lines);
+      }
+    }
+
     const engine = await ensureEngine();
     if (epoch !== jobEpoch) throw new Error("OCR canceled.");
 
     if (engine === "ppocr") {
       try {
-        return await recognizeWithPp(dataUrl, epoch);
+        const mapped = await recognizeWithPp(dataUrl, epoch);
+        if (pref === "auto" && ppNeedsFallback(mapped)) {
+          console.warn(
+            "[PVHMC OCR] PP-OCR low confidence/empty — falling back to Tesseract",
+            meanWordConfidence(mapped)
+          );
+          setStatus("PP-OCR uncertain — retrying with Tesseract…");
+          return recognizeWithTess(dataUrl, epoch, lines);
+        }
+        return mapped;
       } catch (err) {
-        const pref = await readEnginePref();
         if (pref !== "auto" || /canceled/i.test(err?.message || "")) throw err;
         console.warn("[PVHMC OCR] PP-OCR recognize failed; falling back", err);
         setStatus("PP-OCR failed — retrying with Tesseract…");
         void killPpService();
         resolvedEngine = "tesseract";
-        return recognizeWithTess(dataUrl, epoch);
+        return recognizeWithTess(dataUrl, epoch, lines);
       }
     }
-    return recognizeWithTess(dataUrl, epoch);
+    return recognizeWithTess(dataUrl, epoch, lines);
   }
 
   function waitForImage(id) {
@@ -410,17 +661,20 @@
   try {
     chrome.storage.onChanged.addListener((changes, area) => {
       if (area !== "local" || !changes.settings) return;
-      const prev = changes.settings.oldValue?.ocrEngine;
-      const next = changes.settings.newValue?.ocrEngine;
-      if (prev === next) return;
+      const prevEng = changes.settings.oldValue?.ocrEngine;
+      const nextEng = changes.settings.newValue?.ocrEngine;
+      const prevProf = changes.settings.oldValue?.ocrProfile;
+      const nextProf = changes.settings.newValue?.ocrProfile;
+      if (prevEng === nextEng && prevProf === nextProf) return;
       resolvedEngine = null;
       void killPpService();
       void killTessWorker();
-      setStatus("OCR engine preference changed — will reload on next snip.");
+      void killTrocr();
+      setStatus("OCR settings changed — will reload on next snip.");
       void ensureEngine()
         .then((eng) => {
           setStatus(
-            `Ready — on-device OCR idle (${eng === "ppocr" ? "PP-OCR" : "Tesseract"}).`
+            `Ready — on-device OCR idle (${engineLabel(eng)}).`
           );
           signalReady();
         })
@@ -469,7 +723,11 @@
 
         try {
           const dataUrl = await imagePromise;
-          const result = await recognizeDataUrl(dataUrl, epoch);
+          const result = await recognizeDataUrl(dataUrl, epoch, {
+            lines: msg.lines,
+            profile: msg.profile,
+            handwriting: msg.handwriting
+          });
           if (epoch !== jobEpoch || activeJobId !== id) {
             reply(port, {
               type: "result",
@@ -479,18 +737,19 @@
             });
             return;
           }
-          const label =
-            result.engine === "ppocr" ? "PP-OCR" : "Tesseract";
-          setStatus(`Ready — on-device OCR idle (${label}).`);
+          setStatus(
+            `Ready — on-device OCR idle (${engineLabel(result.engine)}).`
+          );
           reply(port, { type: "result", id, ok: true, result });
         } catch (err) {
           if (
-            /timed out|failed to load|asset missing|models failed/i.test(
+            /timed out|failed to load|asset missing|models failed|TrOCR failed to load/i.test(
               err?.message || ""
             )
           ) {
             void killTessWorker();
             void killPpService();
+            void killTrocr();
             resolvedEngine = null;
           }
           setStatus(err?.message || "OCR failed.");
@@ -515,7 +774,7 @@
   void ensureEngine()
     .then((eng) => {
       setStatus(
-        `Ready — on-device OCR idle (${eng === "ppocr" ? "PP-OCR" : "Tesseract"}). Closes with the results window.`
+        `Ready — on-device OCR idle (${engineLabel(eng)}). Closes with the results window.`
       );
       signalReady();
     })

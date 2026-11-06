@@ -341,7 +341,7 @@ async function ensureOcrHost() {
   }
 }
 
-function recognizeOverPort({ imageKey, dataUrl }) {
+function recognizeOverPort({ imageKey, dataUrl, lines, profile, handwriting }) {
   return new Promise((resolve, reject) => {
     let settled = false;
     let gotAck = false;
@@ -436,7 +436,10 @@ function recognizeOverPort({ imageKey, dataUrl }) {
         type: "recognize",
         id,
         imageKey: imageKey || null,
-        dataUrl: payload
+        dataUrl: payload,
+        lines: Array.isArray(lines) ? lines : null,
+        profile: profile || null,
+        handwriting: !!handwriting
       });
     } catch (err) {
       finish(reject, err instanceof Error ? err : new Error(String(err)));
@@ -506,7 +509,7 @@ function forgetOcrImage(imageKey) {
   void removeSessionKey(imageKey);
 }
 
-async function runOcrRecognize({ dataUrl, imageKey }) {
+async function runOcrRecognize({ dataUrl, imageKey, lines, profile, handwriting }) {
   if (!dataUrl && !imageKey) {
     throw new Error("OCR image missing — try the snip again.");
   }
@@ -519,7 +522,10 @@ async function runOcrRecognize({ dataUrl, imageKey }) {
       await ensureOcrHost();
       const result = await recognizeOverPort({
         imageKey: parked.imageKey,
-        dataUrl: parked.dataUrl
+        dataUrl: parked.dataUrl,
+        lines,
+        profile,
+        handwriting
       });
       forgetOcrImage(parked.imageKey);
       return result;
@@ -743,7 +749,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
 
   if (msg?.type === "pvh-ocr-recognize") {
-    runOcrRecognize({ dataUrl: msg.dataUrl, imageKey: msg.imageKey })
+    runOcrRecognize({
+      dataUrl: msg.dataUrl,
+      imageKey: msg.imageKey,
+      lines: msg.lines,
+      profile: msg.profile,
+      handwriting: msg.handwriting
+    })
       .then((result) => sendResponse({ ok: true, result }))
       .catch((err) =>
         sendResponse({ ok: false, error: err?.message || String(err) })

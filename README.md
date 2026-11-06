@@ -12,7 +12,7 @@ Built for PVHMC’s Remedyforce / Salesforce work. Runs entirely in Chrome — n
 |---|---|
 | **Author** | Henry Guan |
 | **Contact** | [Henry.guan@pvhmc.org](mailto:Henry.guan@pvhmc.org) |
-| **Version** | 0.7.2 |
+| **Version** | 0.8.0 |
 | **Chrome** | Manifest V3 · Chrome 114+ |
 | **Distribution** | Internal — load unpacked (or from a local/shared server folder) |
 
@@ -79,15 +79,11 @@ One shortcut can ask for caller name, priority, impact, and more before it inser
 **Guide:** [docs/form-fields.md](docs/form-fields.md) · also **Options → Form fields guide**
 
 ### On-device OCR
-Start from `/ocr`, the toolbar popup (drop image or capture region), or the Options Message toolbar (insert plain text into a shortcut). Recognition is local — **PP-OCR** (English ONNX) by default, with **Tesseract** as fallback. Change engines in **Options → Settings → OCR engine**. Nothing leaves your PC. Intake mode produces:
+Start from `/ocr`, the toolbar popup (drop image or capture region), or the Options Message toolbar (insert plain text into a shortcut). Recognition is local — **PP-OCR** + **Tesseract** (multi-PSM) with **TrOCR** for handwriting. Options → Settings picks engine and preprocess profile (document / handwriting / auto). Nothing leaves your PC.
 
-- Structured fields  
-- Discrepancies (Missing / Review Required)  
-- Confidence highlights (yellow = verify against the image)  
-- One-line normalized summary  
-- Copy per section or copy the full report  
+Pipeline upgrades: lossless PNG handoff, smart contrast/deskew, white margins, line crops, and confidence-based fallback. Intake mode produces structured fields only when labels are detected (otherwise transcript + confidence highlights).
 
-No compare mode. No remote OCR service. To rebuild the vendored PP-OCR models/WASM after cloning: `npm install && npm run vendor:ppocr`.
+Rebuild vendored models after cloning: `npm install && npm run vendor:ocr`.
 
 ---
 
@@ -138,6 +134,8 @@ extension/          ← load this folder in Chrome
   lib/              Shared helpers (fields, expand, OCR)
   icons/            Ray Slash toolbar icons (PVHMC brand)
   ocr/vendor/       Offline Tesseract assets
+  ocr/ppocr/        PP-OCR ONNX + ORT WASM
+  ocr/trocr/        TrOCR handwriting (quantized ONNX)
   data/             Sample commands + intake template
 
 docs/               Install, user guide, form-fields guide, logo

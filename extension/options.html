@@ -263,13 +263,22 @@
         <label>
           OCR engine (on-device, English)
           <select id="set-ocr-engine">
-            <option value="auto">Auto — PP-OCR, fall back to Tesseract</option>
-            <option value="ppocr">PP-OCR only (higher accuracy)</option>
-            <option value="tesseract">Tesseract only (lighter)</option>
+            <option value="auto">Auto — PP-OCR → Tesseract → TrOCR when needed</option>
+            <option value="ppocr">PP-OCR only (printed)</option>
+            <option value="tesseract">Tesseract only (multi-PSM)</option>
+            <option value="trocr">TrOCR handwriting</option>
+          </select>
+        </label>
+        <label>
+          OCR preprocess profile
+          <select id="set-ocr-profile">
+            <option value="auto">Auto — document first, handwriting retry if weak</option>
+            <option value="document">Document / printed UI</option>
+            <option value="handwriting">Handwriting (ruled-line removal + line crops)</option>
           </select>
           <span class="field-subhint"
-            >All recognition stays on this PC. No cloud. Restart the OCR
-            window after changing if a snip is already open.</span
+            >Lossless PNG handoff, multi-PSM, and confidence fallback are always
+            on. All recognition stays on this PC.</span
           >
         </label>
 

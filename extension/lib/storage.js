@@ -12,8 +12,10 @@ export const COMMANDS_SEED_VERSION = 2;
 const DEFAULT_SETTINGS = {
   trigger: "/",
   enabled: true,
-  /** @type {'auto'|'ppocr'|'tesseract'} */
-  ocrEngine: "auto"
+  /** @type {'auto'|'ppocr'|'tesseract'|'trocr'} */
+  ocrEngine: "auto",
+  /** @type {'auto'|'document'|'handwriting'} */
+  ocrProfile: "auto"
 };
 
 export async function getSettings() {

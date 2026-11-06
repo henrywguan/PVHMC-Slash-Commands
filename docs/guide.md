@@ -1,6 +1,6 @@
 # User guide
 
-A short tour of shortcuts, form fields, and on-device OCR for **PVHMC Slash Commands** (v0.7.2).
+A short tour of shortcuts, form fields, and on-device OCR for **PVHMC Slash Commands** (v0.8.0).
 
 ## Shortcuts
 
@@ -98,12 +98,20 @@ Your snip runs through the same on-device OCR results modal.
 
 1. **Select region** — drag over the part of the screen you care about, or  
    **Upload image** — choose a screenshot file.
-2. Wait for on-device recognition (first run may take a moment while the OCR engine loads).
+2. Wait for on-device recognition (first run may take a moment while models load).
 3. A **results modal** opens with:
    - **Transcript** — always shown; yellow marks mean low confidence  
    - **Structured fields / Normalized / Confidence** — only when intake labels are found in the image  
    - **Discrepancies** — only when a detected field needs review  
 4. Use **Copy** on any visible section, or insert transcript (and fields/report when intake matched).
+
+### Accuracy upgrades (v0.8)
+
+- **Lossless PNG** handoff (no JPEG compression before OCR).  
+- **Smart preprocess** — contrast stretch / deskew only when needed; white margin after trim.  
+- **Profiles** (Options → Settings): Auto / Document / Handwriting (ruled-line removal, adaptive threshold, line crops).  
+- **Multi-PSM Tesseract** + per-line mode; **PP-OCR falls back** when empty or low confidence.  
+- **TrOCR handwriting** engine for notes (Settings → OCR engine → TrOCR, or Auto + Handwriting profile).  
 
 ### What OCR will not do
 
