@@ -515,7 +515,7 @@
   void ensureEngine()
     .then((eng) => {
       setStatus(
-        `Ready — on-device OCR idle (${eng === "ppocr" ? "PP-OCR" : "Tesseract"}). You can leave this window open.`
+        `Ready — on-device OCR idle (${eng === "ppocr" ? "PP-OCR" : "Tesseract"}). Closes with the results window.`
       );
       signalReady();
     })

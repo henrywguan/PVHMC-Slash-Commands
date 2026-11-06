@@ -1,6 +1,6 @@
 # User guide
 
-A short tour of shortcuts, form fields, and on-device OCR for **PVHMC Slash Commands** (v0.7.1).
+A short tour of shortcuts, form fields, and on-device OCR for **PVHMC Slash Commands** (v0.7.2).
 
 ## Shortcuts
 
@@ -100,12 +100,10 @@ Your snip runs through the same on-device OCR results modal.
    **Upload image** — choose a screenshot file.
 2. Wait for on-device recognition (first run may take a moment while the OCR engine loads).
 3. A **results modal** opens with:
-   - **Transcript** — yellow marks mean low confidence; fix typos if needed  
-   - **Structured fields** — extracted labels/values only (nothing invented)  
-   - **Discrepancies** — Missing / Review Required / Uncertain  
-   - **Normalized** — one-line summary  
-   - **Confidence summary** — High / Medium / Low per field  
-4. Use **Copy** on any section, **Copy full report**, or insert transcript / fields / full report into the ticket.
+   - **Transcript** — always shown; yellow marks mean low confidence  
+   - **Structured fields / Normalized / Confidence** — only when intake labels are found in the image  
+   - **Discrepancies** — only when a detected field needs review  
+4. Use **Copy** on any visible section, or insert transcript (and fields/report when intake matched).
 
 ### What OCR will not do
 
@@ -113,8 +111,7 @@ Your snip runs through the same on-device OCR results modal.
 - Transcribe non-English documents  
 - Guess missing values  
 - Run a side-by-side “compare” mode  
-
-If a field is not visible in the image, it is marked **Missing**.
+- Show empty intake sections when no labeled fields were detected
 
 ---
 
