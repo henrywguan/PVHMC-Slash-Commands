@@ -1,6 +1,6 @@
 # User guide
 
-A short tour of shortcuts, form fields, and on-device OCR for **PVHMC Slash Commands** (v0.8.1).
+A short tour of shortcuts, form fields, and on-device OCR for **PVHMC Slash Commands** (v0.8.2).
 
 ## Shortcuts
 

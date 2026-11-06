@@ -16,7 +16,7 @@
     {
       "id": "date",
       "label": "Date",
-      "patterns": ["^date\\b", "form\\s*date", "request\\s*date", "today'?s?\\s*date"],
+      "patterns": ["^date\\b", "^dat\\b", "form\\s*date", "request\\s*date", "today'?s?\\s*date"],
       "required": true
     },
     {
@@ -24,6 +24,7 @@
       "label": "Name",
       "patterns": [
         "^name\\b",
+        "^nam\\b",
         "provider\\s*name",
         "physician\\s*name",
         "contact\\s*name",
@@ -100,7 +101,7 @@
     {
       "id": "specialty",
       "label": "Specialty",
-      "patterns": ["specialty", "speciality", "department", "service\\s*line"],
+      "patterns": ["specialty", "speciality", "splty", "department", "service\\s*line"],
       "required": false
     }
   ]

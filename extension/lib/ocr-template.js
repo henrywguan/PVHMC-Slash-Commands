@@ -11,6 +11,119 @@
       .trim();
   }
 
+  /** Soften OCR confusables that break English intake labels/values. */
+  function repairConfusables(text) {
+    return String(text || "")
+      // Tiñt → Tint, Nogalez-style ñ noise in Latin names
+      .replace(/([A-Za-z])ñ([a-z])/g, "$1n$2")
+      .replace(/([A-Za-z])Ñ([A-Za-z])/g, "$1N$2")
+      // zero-width / soft hyphen junk from Word paste
+      .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, "")
+      // fullwidth colon → ASCII
+      .replace(/：/g, ":");
+  }
+
+  /**
+   * Map common truncated / split intake labels back to canonical forms so
+   * extractField patterns still hit ("Dat:" → "Date:", "Sp lty:" → "Specialty:").
+   */
+  function repairFuzzyLabels(text) {
+    const labelFixes = [
+      [/^Dat(?:e)?\s*:/i, "Date:"],
+      [/^Nam\s*e?\s*:/i, "Name:"],
+      [/^Em\s*ail\s*:/i, "Email:"],
+      [/^E-?mail\s*:/i, "Email:"],
+      [/^Org(?:ani[sz]ation)?\s*:/i, "Organization:"],
+      [/^Name\s+of\s+Org(?:ani[sz]ation)?\s*:/i, "Name of Organization:"],
+      [/^Off(?:ice)?\s*Phone\s*:/i, "Office Phone:"],
+      [/^Ph(?:one)?\s*:/i, "Phone:"],
+      [/^Cel\s*l?\s*:/i, "Cell:"],
+      [/^Off(?:ice)?\s*Man(?:ager)?\s*:/i, "Office Manager:"],
+      [/^Man(?:ager)?\s*:/i, "Manager:"],
+      [/^(?:PVHMC\s+)?Spons(?:or)?\s*:/i, "PVHMC Sponsor:"],
+      [/^Sp\s*lty\s*:/i, "Specialty:"],
+      [/^Special\s*(?:ty|ity)\s*:/i, "Specialty:"],
+      [/^Specialty\s*:/i, "Specialty:"]
+    ];
+    return String(text || "")
+      .split("\n")
+      .map((line) => {
+        // Collapse OCR letter-splits inside the label half ("Sp lty:" / "Nam e:").
+        let trimmed = String(line || "")
+          .trim()
+          .replace(/^([A-Za-z]{1,4})\s+([a-z]{1,6})\s*:/i, "$1$2:");
+        if (!trimmed) return line;
+        for (const [re, canon] of labelFixes) {
+          if (re.test(trimmed)) {
+            return trimmed.replace(re, `${canon} `).replace(/\s+/g, " ").trim();
+          }
+        }
+        // Levenshtein-1 fuzzy match on the left of the first colon.
+        const colon = trimmed.match(/^([^:]{2,32})\s*:\s*(.*)$/);
+        if (!colon) return line;
+        const left = colon[1].trim().toLowerCase().replace(/\s+/g, " ");
+        const known = [
+          ["date", "Date"],
+          ["name", "Name"],
+          ["email", "Email"],
+          ["cell", "Cell"],
+          ["phone", "Phone"],
+          ["organization", "Organization"],
+          ["organisation", "Organization"],
+          ["specialty", "Specialty"],
+          ["speciality", "Specialty"],
+          ["sponsor", "Sponsor"],
+          ["manager", "Manager"],
+          ["office phone", "Office Phone"],
+          ["office manager", "Office Manager"],
+          ["name of organization", "Name of Organization"],
+          ["pvhmc sponsor", "PVHMC Sponsor"]
+        ];
+        for (const [needle, canon] of known) {
+          if (left === needle) return `${canon}: ${colon[2]}`.trim();
+          if (levenshtein1(left, needle)) {
+            return `${canon}: ${colon[2]}`.trim();
+          }
+        }
+        return line;
+      })
+      .join("\n");
+  }
+
+  function levenshtein1(a, b) {
+    if (a === b) return true;
+    const la = a.length;
+    const lb = b.length;
+    if (Math.abs(la - lb) > 1) return false;
+    if (la > lb) return levenshtein1(b, a);
+    // la <= lb
+    let i = 0;
+    let j = 0;
+    let edits = 0;
+    while (i < la && j < lb) {
+      if (a[i] === b[j]) {
+        i++;
+        j++;
+        continue;
+      }
+      edits++;
+      if (edits > 1) return false;
+      if (la === lb) {
+        i++;
+        j++;
+      } else {
+        j++; // insertion in a / deletion in b
+      }
+    }
+    if (j < lb || i < la) edits++;
+    return edits <= 1;
+  }
+
+  /** Full prep before template extraction. */
+  function normalizeOcrForExtract(text) {
+    return normalizeText(repairFuzzyLabels(repairConfusables(text)));
+  }
+
   function lineList(text) {
     return normalizeText(text)
       .split("\n")
@@ -248,9 +361,10 @@
       mid: template.confidenceThreshold ?? 70,
       high: template.highConfidenceThreshold ?? 85
     };
+    const prepared = normalizeOcrForExtract(text);
 
     const fields = (template.fields || []).map((field) =>
-      evaluateField(field, extractField(text, field), words, thresholds)
+      evaluateField(field, extractField(prepared, field), words, thresholds)
     );
 
     const detected = fields.filter((f) => f.rawValue);
@@ -334,6 +448,9 @@
 
   root.PvhOcrTemplate = {
     normalizeText,
+    normalizeOcrForExtract,
+    repairConfusables,
+    repairFuzzyLabels,
     extractField,
     runTemplate,
     formatStructured,
