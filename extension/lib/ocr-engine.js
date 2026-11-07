@@ -661,77 +661,322 @@
   }
 
   /**
-   * Repair common print-OCR letter splits:
-   *   "M edical" → "Medical", "N ogalez" → "Nogalez", "Nam e" → "Name"
+   * Repair common print-OCR letter / mid-word splits:
+   *   "M edel" → "Medel", "docum ent" → "document", "Nam e" → "Name"
    * Also collapses runs of single letters ("A B C" → "ABC").
-   * Does not merge "A Tint" (second token capitalized).
+   *
+   * Carefully avoids false merges such as "Thank you" → "Thankyou"
+   * (old bug: last letter of Thank + "you").
    */
   function repairSpacedLetters(text) {
+    // Right-hand tokens that must never be glued onto the previous word.
     const stop = new Set([
-      "of",
-      "the",
-      "and",
-      "to",
-      "in",
-      "on",
-      "at",
-      "for",
-      "or",
       "a",
       "an",
+      "am",
+      "as",
+      "at",
+      "be",
+      "by",
+      "do",
+      "he",
+      "if",
+      "in",
+      "is",
+      "it",
+      "me",
+      "my",
+      "no",
+      "of",
+      "on",
+      "or",
+      "so",
+      "to",
+      "up",
+      "us",
+      "we",
+      "all",
+      "and",
+      "any",
+      "are",
+      "but",
+      "can",
+      "did",
+      "for",
+      "get",
+      "got",
+      "had",
+      "has",
+      "her",
+      "him",
+      "his",
+      "how",
+      "its",
+      "let",
+      "may",
+      "not",
+      "now",
+      "off",
+      "our",
+      "out",
+      "own",
+      "per",
+      "she",
+      "the",
+      "too",
+      "was",
+      "who",
+      "why",
+      "you",
+      "your",
+      "from",
+      "have",
+      "here",
+      "into",
+      "just",
+      "like",
+      "more",
+      "most",
+      "only",
+      "over",
+      "some",
+      "such",
+      "than",
+      "that",
+      "them",
+      "then",
+      "they",
+      "this",
+      "upon",
+      "very",
+      "were",
+      "what",
+      "when",
+      "with",
+      "also",
+      "been",
+      "both",
+      "each",
+      "else",
+      "even",
+      "ever",
+      "does",
+      "done",
+      "down",
       "md",
       "dr",
-      "by",
-      "as",
-      "is",
-      "it"
+      "mr",
+      "ms",
+      "mrs"
     ]);
-    return String(text || "")
-      .split("\n")
-      .map((line) => {
-        let s = line;
-        // "Nam e" / "Dat e" before single+word merges
-        s = s.replace(/\b([A-Za-zÀ-ÿ]{2,4}) ([a-zà-ÿ])\b/g, "$1$2");
-        // "M edical" / "N ogalez" — not "e of"
-        s = s.replace(/\b([A-Za-zÀ-ÿ]) ([a-zà-ÿ]{2,})\b/g, (m, a, b) =>
-          stop.has(b.toLowerCase()) ? m : a + b
-        );
-        // "Sp lty" / "Em ail"
-        s = s.replace(/\b([A-Za-zÀ-ÿ]{2}) ([a-zà-ÿ]{2,})\b/g, (m, a, b) =>
-          stop.has(b.toLowerCase()) ? m : a + b
+    // Left-hand whole words that should not absorb a following token.
+    const leftKeep = new Set([
+      "thank",
+      "thanks",
+      "please",
+      "dear",
+      "hello",
+      "hi",
+      "good",
+      "best",
+      "regards",
+      "sincerely",
+      "from",
+      "body",
+      "subject",
+      "re",
+      "attn",
+      "cc",
+      "office",
+      "supply",
+      "chain",
+      "director",
+      "manager",
+      "scanner",
+      "printer",
+      "quality",
+      "request",
+      "service",
+      "current",
+      "difficult",
+      "producing",
+      "michelle"
+    ]);
+    // Common OCR mid-word right fragments (docum|ent, qual|ity, etc.).
+    const suffixFrag = new Set([
+      "ent",
+      "ant",
+      "ance",
+      "ence",
+      "ing",
+      "ion",
+      "tion",
+      "sion",
+      "ment",
+      "ness",
+      "able",
+      "ible",
+      "ful",
+      "less",
+      "ous",
+      "ive",
+      "ized",
+      "ised",
+      "ally",
+      "ially",
+      "ity",
+      "ty",
+      "ly",
+      "ed",
+      "er",
+      "ers",
+      "est",
+      "al",
+      "ial",
+      "ic",
+      "ical",
+      "ics",
+      "ary",
+      "ory",
+      "ure",
+      "age",
+      "ish",
+      "ist",
+      "ism",
+      "ator",
+      "acy",
+      "ade",
+      "ase",
+      "ate",
+      "ite",
+      "ute",
+      "ude",
+      "ule",
+      "um",
+      "us",
+      "el",
+      "il",
+      "ol",
+      "ul",
+      "ice",
+      "ace"
+    ]);
+
+    function shouldMerge(left, right) {
+      const L = String(left || "");
+      const R = String(right || "");
+      if (!L || !R) return false;
+      const l = L.toLowerCase();
+      const r = R.toLowerCase();
+      // Either side a common whole word → keep the space ("is poor", "Thank you").
+      if (stop.has(r) || stop.has(l)) return false;
+      if (leftKeep.has(l) || leftKeep.has(r)) return false;
+      // Never glue onto a following Capitalized word ("A Tint").
+      if (/^[A-ZÀ-Ÿ]/.test(R) && R.length > 1) return false;
+      return true;
+    }
+
+    function looksLikeSuffixFragment(right) {
+      const r = String(right || "").toLowerCase();
+      if (suffixFrag.has(r)) return true;
+      return /^(u?ment|ation|ition|sion|ence|ance|ility|ally|ical|ency|ingly|edly|est|ers)$/i.test(
+        r
+      );
+    }
+
+    function repairLine(line) {
+      let s = String(line || "").replace(
+        /[\u00A0\u2000-\u200B\u202F\u205F\u3000]/g,
+        " "
+      );
+
+      // Multi-pass: "doc um ent" may need more than one merge.
+      for (let pass = 0; pass < 3; pass++) {
+        const prev = s;
+
+        // "Nam e" / "Dat e" — short left + single trailing letter
+        s = s.replace(/\b([A-Za-zÀ-ÿ]{2,4}) ([a-zà-ÿ])\b/g, (m, a, b) =>
+          shouldMerge(a, b) ? a + b : m
         );
 
-        const tokens = s.split(/\s+/).filter(Boolean);
-        if (tokens.length < 2) return s;
-        const out = [];
-        let buf = [];
-        const flush = () => {
-          if (!buf.length) return;
-          if (buf.length >= 2 && buf.every((t) => /^[A-Za-zÀ-ÿ]$/i.test(t))) {
-            out.push(buf.join(""));
-          } else {
-            out.push(...buf);
-          }
-          buf = [];
-        };
-        for (const t of tokens) {
-          if (/^[A-Za-zÀ-ÿ]$/i.test(t)) buf.push(t);
-          else {
-            flush();
-            out.push(t);
-          }
+        // "M edel" / "M edical" — ONLY when the single letter is uppercase.
+        // Lowercase single+word caused "Thank you" → "Thankyou" via "k you".
+        s = s.replace(/\b([A-ZÀ-Ÿ]) ([a-zà-ÿ]{2,})\b/g, (m, a, b) =>
+          shouldMerge(a, b) ? a + b : m
+        );
+
+        // "Sp lty" / "Em ail" — two-letter left + lowercase continuation
+        s = s.replace(/\b([A-Za-zÀ-ÿ]{2}) ([a-zà-ÿ]{2,})\b/g, (m, a, b) =>
+          shouldMerge(a, b) ? a + b : m
+        );
+
+        // Mid-word splits: "docum ent", "qual ity", "serv ice", "doc ument"
+        s = s.replace(/\b([a-zà-ÿ]{3,}) ([a-zà-ÿ]{2,5})\b/g, (m, a, b) => {
+          if (!shouldMerge(a, b)) return m;
+          if (looksLikeSuffixFragment(b)) return a + b;
+          // Short stump (2–3) after a longer stem — often OCR glyph gap.
+          if (b.length <= 3 && a.length >= 4) return a + b;
+          return m;
+        });
+
+        if (s === prev) break;
+      }
+
+      const tokens = s.split(/\s+/).filter(Boolean);
+      if (tokens.length < 2) return s;
+      const out = [];
+      let buf = [];
+      const flush = () => {
+        if (!buf.length) return;
+        if (buf.length >= 2 && buf.every((t) => /^[A-Za-zÀ-ÿ]$/i.test(t))) {
+          out.push(buf.join(""));
+        } else {
+          out.push(...buf);
         }
-        flush();
-        return out.join(" ");
-      })
+        buf = [];
+      };
+      for (const t of tokens) {
+        if (/^[A-Za-zÀ-ÿ]$/i.test(t)) buf.push(t);
+        else {
+          flush();
+          out.push(t);
+        }
+      }
+      flush();
+      return out.join(" ");
+    }
+
+    return String(text || "")
+      .split("\n")
+      .map(repairLine)
       .join("\n");
   }
 
   function countSpacedLetterArtifacts(text) {
-    const matches = String(text || "").match(
-      /\b(?:[A-Za-zÀ-ÿ]\s+){2,}[A-Za-zÀ-ÿ]\b/g
-    );
-    return matches ? matches.length : 0;
+    const s = String(text || "");
+    const singles = s.match(/\b(?:[A-Za-zÀ-ÿ]\s+){2,}[A-Za-zÀ-ÿ]\b/g);
+    // Mid-word gaps only when they look like splits ("M edel", "docum ent"),
+    // not ordinary pairs ("is poor", "to read").
+    let mid = 0;
+    const re = /\b([A-Za-zÀ-ÿ]+)\s+([a-zà-ÿ]{2,5})\b/g;
+    let m;
+    while ((m = re.exec(s))) {
+      const a = m[1];
+      const b = m[2].toLowerCase();
+      if (/^[A-ZÀ-Ÿ]$/.test(a)) {
+        mid++;
+        continue;
+      }
+      if (
+        a.length >= 3 &&
+        /^(ent|ant|ing|ion|tion|sion|ment|ness|ity|ty|ly|ed|er|ers|al|ic|ical|ous|ive|ure|age|ice|ace|ument)$/i.test(
+          b
+        )
+      ) {
+        mid++;
+      }
+    }
+    return (singles ? singles.length : 0) + mid;
   }
 
   function repairSpacedWordList(words) {
@@ -968,6 +1213,7 @@
     LANGUAGE: "eng",
     LANGUAGE_LABEL: "English",
     prepareImage,
-    recognize
+    recognize,
+    repairSpacedLetters
   };
 })(typeof globalThis !== "undefined" ? globalThis : self);
