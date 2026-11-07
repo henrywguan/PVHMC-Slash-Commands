@@ -100,6 +100,53 @@
       });
   }
 
+  function hasReportContent(value) {
+    const t = String(value || "").trim();
+    return !!t && t !== "—" && t !== "-";
+  }
+
+  async function loadOcrSettings() {
+    try {
+      const data = await chrome.storage.local.get("settings");
+      const s = data?.settings || {};
+      const eng = document.getElementById("ocr-engine");
+      const prof = document.getElementById("ocr-profile");
+      if (eng) {
+        const v = s.ocrEngine || "auto";
+        eng.value = ["auto", "ppocr", "tesseract", "trocr"].includes(v)
+          ? v
+          : "auto";
+      }
+      if (prof) {
+        const v = s.ocrProfile || "auto";
+        prof.value =
+          v === "document" || v === "handwriting" ? v : "auto";
+      }
+    } catch (err) {
+      console.warn("[PVHMC OCR] settings load failed", err);
+    }
+  }
+
+  async function saveOcrSettings() {
+    const eng = document.getElementById("ocr-engine")?.value || "auto";
+    const prof = document.getElementById("ocr-profile")?.value || "auto";
+    try {
+      const data = await chrome.storage.local.get("settings");
+      const prev = data?.settings || {};
+      await chrome.storage.local.set({
+        settings: {
+          ...prev,
+          ocrEngine: eng,
+          ocrProfile: prof
+        }
+      });
+      setStatus("OCR settings saved — applies on the next snip.");
+    } catch (err) {
+      console.warn("[PVHMC OCR] settings save failed", err);
+      setStatus("Could not save OCR settings.");
+    }
+  }
+
   function renderReports(result) {
     if (!result) {
       resultsEl.hidden = true;
@@ -109,9 +156,9 @@
       setSection("confidence", false);
       setSection("report-actions", false);
       fieldsEl.textContent = "";
-      discEl.textContent = "—";
-      normEl.textContent = "—";
-      confEl.textContent = "—";
+      discEl.textContent = "";
+      normEl.textContent = "";
+      confEl.textContent = "";
       return;
     }
 
@@ -119,19 +166,25 @@
     const detected =
       result.detectedFields || result.fields.filter((f) => f.rawValue);
     const hasDetected = detected.length > 0;
-    const hasDiscrepancies = !!result.summary?.hasDiscrepancies;
+    const structured = result.reports?.structured || "";
+    const discrepancies = result.reports?.discrepancies || "";
+    const normalized = result.reports?.normalized || "";
+    const confidence = result.reports?.confidence || "";
 
-    setSection("fields", hasDetected);
-    setSection("normalized", hasDetected);
-    setSection("confidence", hasDetected);
-    setSection("discrepancies", hasDiscrepancies);
+    setSection("fields", hasDetected && hasReportContent(structured));
+    setSection("normalized", hasDetected && hasReportContent(normalized));
+    setSection("confidence", hasDetected && hasReportContent(confidence));
+    setSection(
+      "discrepancies",
+      hasDetected && hasReportContent(discrepancies)
+    );
     setSection("report-actions", hasDetected);
 
     if (!hasDetected) {
       fieldsEl.textContent = "";
-      discEl.textContent = "—";
-      normEl.textContent = "—";
-      confEl.textContent = "—";
+      discEl.textContent = "";
+      normEl.textContent = "";
+      confEl.textContent = "";
       return;
     }
 
@@ -152,9 +205,9 @@
       })
       .join("");
 
-    discEl.textContent = result.reports.discrepancies || "—";
-    normEl.textContent = result.reports.normalized || "—";
-    confEl.textContent = result.reports.confidence || "—";
+    discEl.textContent = discrepancies;
+    normEl.textContent = normalized;
+    confEl.textContent = confidence;
   }
 
   async function refreshFromTranscript() {
@@ -231,6 +284,12 @@
   });
   document.getElementById("ocr-clipboard").addEventListener("click", () => {
     void runClipboardOcr();
+  });
+  document.getElementById("ocr-engine")?.addEventListener("change", () => {
+    void saveOcrSettings();
+  });
+  document.getElementById("ocr-profile")?.addEventListener("change", () => {
+    void saveOcrSettings();
   });
 
   fileEl.addEventListener("change", async () => {
@@ -327,5 +386,6 @@
 
   holdResultsPort();
   renderReports(null);
+  void loadOcrSettings();
   void bootFromQuery();
 })();

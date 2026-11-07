@@ -99,6 +99,53 @@
     });
   }
 
+  function hasReportContent(value) {
+    const t = String(value || "").trim();
+    return !!t && t !== "—" && t !== "-";
+  }
+
+  async function loadOcrSettingsIntoPanel() {
+    try {
+      const data = await chrome.storage.local.get("settings");
+      const s = data?.settings || {};
+      const eng = rootEl.querySelector("[data-ocr-engine]");
+      const prof = rootEl.querySelector("[data-ocr-profile]");
+      if (eng) {
+        const v = s.ocrEngine || "auto";
+        eng.value = ["auto", "ppocr", "tesseract", "trocr"].includes(v)
+          ? v
+          : "auto";
+      }
+      if (prof) {
+        const v = s.ocrProfile || "auto";
+        prof.value =
+          v === "document" || v === "handwriting" ? v : "auto";
+      }
+    } catch (err) {
+      console.warn("[PVHMC OCR] settings load failed", err);
+    }
+  }
+
+  async function saveOcrSettingsFromPanel() {
+    const eng = rootEl.querySelector("[data-ocr-engine]")?.value || "auto";
+    const prof = rootEl.querySelector("[data-ocr-profile]")?.value || "auto";
+    try {
+      const data = await chrome.storage.local.get("settings");
+      const prev = data?.settings || {};
+      await chrome.storage.local.set({
+        settings: {
+          ...prev,
+          ocrEngine: eng,
+          ocrProfile: prof
+        }
+      });
+      setStatus("OCR settings saved — applies on the next snip.");
+    } catch (err) {
+      console.warn("[PVHMC OCR] settings save failed", err);
+      setStatus("Could not save OCR settings.");
+    }
+  }
+
   function renderReports(result) {
     const fieldsBox = rootEl.querySelector("[data-ocr-fields]");
     const discBox = rootEl.querySelector("[data-ocr-discrepancies]");
@@ -114,9 +161,9 @@
       setSection("confidence", false);
       setSection("intake-actions", false);
       fieldsBox.textContent = "";
-      discBox.textContent = "—";
-      normBox.textContent = "—";
-      confBox.textContent = "—";
+      discBox.textContent = "";
+      normBox.textContent = "";
+      confBox.textContent = "";
       return;
     }
 
@@ -124,19 +171,25 @@
     const detected =
       result.detectedFields || result.fields.filter((f) => f.rawValue);
     const hasDetected = detected.length > 0;
-    const hasDiscrepancies = !!result.summary?.hasDiscrepancies;
+    const structured = result.reports?.structured || "";
+    const discrepancies = result.reports?.discrepancies || "";
+    const normalized = result.reports?.normalized || "";
+    const confidence = result.reports?.confidence || "";
 
-    setSection("fields", hasDetected);
-    setSection("normalized", hasDetected);
-    setSection("confidence", hasDetected);
-    setSection("discrepancies", hasDiscrepancies);
+    setSection("fields", hasDetected && hasReportContent(structured));
+    setSection("normalized", hasDetected && hasReportContent(normalized));
+    setSection("confidence", hasDetected && hasReportContent(confidence));
+    setSection(
+      "discrepancies",
+      hasDetected && hasReportContent(discrepancies)
+    );
     setSection("intake-actions", hasDetected);
 
     if (!hasDetected) {
       fieldsBox.textContent = "";
-      discBox.textContent = "—";
-      normBox.textContent = "—";
-      confBox.textContent = "—";
+      discBox.textContent = "";
+      normBox.textContent = "";
+      confBox.textContent = "";
       return;
     }
 
@@ -157,9 +210,9 @@
       })
       .join("");
 
-    discBox.textContent = result.reports.discrepancies || "—";
-    normBox.textContent = result.reports.normalized || "—";
-    confBox.textContent = result.reports.confidence || "—";
+    discBox.textContent = discrepancies;
+    normBox.textContent = normalized;
+    confBox.textContent = confidence;
   }
 
   function ensurePanel() {
@@ -172,7 +225,7 @@
       <div class="pvh-ocr-backdrop" data-ocr-backdrop></div>
       <div class="pvh-ocr-dialog" role="dialog" aria-modal="true" aria-labelledby="pvh-ocr-title">
         <div class="pvh-ocr-head">
-          <strong id="pvh-ocr-title">OCR results (English)</strong>
+          <strong id="pvh-ocr-title">OCR results</strong>
           <button type="button" data-ocr-close title="Close">×</button>
         </div>
         <div class="pvh-ocr-body">
@@ -181,8 +234,27 @@
             <button type="button" class="secondary" data-ocr-upload>Upload image</button>
             <button type="button" class="secondary" data-ocr-clipboard>From clipboard</button>
           </div>
+          <div class="pvh-ocr-settings" data-ocr-settings>
+            <label>
+              OCR engine
+              <select data-ocr-engine>
+                <option value="auto">Auto — PP-OCR → Tesseract → TrOCR</option>
+                <option value="ppocr">PP-OCR only</option>
+                <option value="tesseract">Tesseract only</option>
+                <option value="trocr">TrOCR handwriting</option>
+              </select>
+            </label>
+            <label>
+              Preprocess profile
+              <select data-ocr-profile>
+                <option value="auto">Auto — document, HW retry if weak</option>
+                <option value="document">Document / printed UI</option>
+                <option value="handwriting">Handwriting</option>
+              </select>
+            </label>
+          </div>
           <input type="file" accept="image/*" data-ocr-file hidden />
-          <div class="pvh-ocr-status" data-ocr-status>English documents only · Snip with Win+Shift+S, then From clipboard — or select / upload.</div>
+          <div class="pvh-ocr-status" data-ocr-status>Snip with Win+Shift+S, then From clipboard — or select / upload.</div>
 
           <div class="pvh-ocr-results" data-ocr-results hidden>
             <section class="pvh-ocr-section">
@@ -206,7 +278,7 @@
                 <div class="pvh-ocr-label">Discrepancies</div>
                 <button type="button" class="pvh-ocr-copy" data-ocr-copy="discrepancies">Copy</button>
               </div>
-              <pre class="pvh-ocr-pre" data-ocr-discrepancies>—</pre>
+              <pre class="pvh-ocr-pre" data-ocr-discrepancies></pre>
             </section>
 
             <section class="pvh-ocr-section" data-ocr-section="normalized" hidden>
@@ -214,7 +286,7 @@
                 <div class="pvh-ocr-label">Normalized (one line)</div>
                 <button type="button" class="pvh-ocr-copy" data-ocr-copy="normalized">Copy</button>
               </div>
-              <pre class="pvh-ocr-pre" data-ocr-normalized>—</pre>
+              <pre class="pvh-ocr-pre" data-ocr-normalized></pre>
             </section>
 
             <section class="pvh-ocr-section" data-ocr-section="confidence" hidden>
@@ -222,7 +294,7 @@
                 <div class="pvh-ocr-label">Confidence summary</div>
                 <button type="button" class="pvh-ocr-copy" data-ocr-copy="confidence">Copy</button>
               </div>
-              <pre class="pvh-ocr-pre" data-ocr-confidence>—</pre>
+              <pre class="pvh-ocr-pre" data-ocr-confidence></pre>
             </section>
 
             <div class="pvh-ocr-footer">
@@ -304,6 +376,13 @@
     rootEl
       .querySelector("[data-ocr-transcript]")
       .addEventListener("input", () => void refreshFromTranscript());
+    rootEl
+      .querySelector("[data-ocr-engine]")
+      ?.addEventListener("change", () => void saveOcrSettingsFromPanel());
+    rootEl
+      .querySelector("[data-ocr-profile]")
+      ?.addEventListener("change", () => void saveOcrSettingsFromPanel());
+    void loadOcrSettingsIntoPanel();
   }
 
   function getTranscriptPlain() {
@@ -554,6 +633,7 @@
     await ensureLibsLoaded();
     await loadTemplate();
     ensurePanel();
+    await loadOcrSettingsIntoPanel();
     rootEl.hidden = false;
     setStatus(
       "Win+Shift+S → From clipboard, or select a region / upload. Ctrl+V pastes too."
