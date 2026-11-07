@@ -148,10 +148,30 @@
   }
 
   function countSpacedLetterArtifacts(text) {
-    const matches = String(text || "").match(
-      /\b(?:[A-Za-zÀ-ÿ]\s+){2,}[A-Za-zÀ-ÿ]\b/g
-    );
-    return matches ? matches.length : 0;
+    const s = String(text || "");
+    const singles = s.match(/\b(?:[A-Za-zÀ-ÿ]\s+){2,}[A-Za-zÀ-ÿ]\b/g);
+    // Mid-word gaps only when they look like splits ("M edel", "docum ent"),
+    // not ordinary pairs ("is poor", "to read").
+    let mid = 0;
+    const re = /\b([A-Za-zÀ-ÿ]+)\s+([a-zà-ÿ]{2,5})\b/g;
+    let m;
+    while ((m = re.exec(s))) {
+      const a = m[1];
+      const b = m[2].toLowerCase();
+      if (/^[A-ZÀ-Ÿ]$/.test(a)) {
+        mid++;
+        continue;
+      }
+      if (
+        a.length >= 3 &&
+        /^(ent|ant|ing|ion|tion|sion|ment|ness|ity|ty|ly|ed|er|ers|al|ic|ical|ous|ive|ure|age|ice|ace|ument)$/i.test(
+          b
+        )
+      ) {
+        mid++;
+      }
+    }
+    return (singles ? singles.length : 0) + mid;
   }
 
   const INTAKE_LABEL_HINTS = [
