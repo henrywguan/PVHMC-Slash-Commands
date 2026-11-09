@@ -655,8 +655,8 @@ async function openOcrInTab(tabId, payload = {}) {
     await allowSessionStorageInContentScripts();
     await ensureContentScripts(tabId);
     await ensureOcrInjected(tabId);
-    // Warm the on-device OCR host so the first recognize is faster.
-    void ensureOcrHost().catch(() => {});
+    // Do not warm the OCR engine here — only start it on recognize so
+    // opening the panel / Chrome itself never pops the engine window.
     const res = await chrome.tabs.sendMessage(tabId, message, { frameId: 0 });
     if (!res?.ok) {
       throw new Error(res?.error || "Could not open OCR on this page.");
@@ -707,6 +707,41 @@ async function openOcrInTab(tabId, payload = {}) {
   }
 }
 
+/**
+ * Close any restored OCR engine popups from a previous Chrome session.
+ * Never create a new host here — OCR starts only when recognize runs.
+ */
+async function dismissLeftoverOcrHosts() {
+  try {
+    const engineUrl = chrome.runtime.getURL(ENGINE_URL);
+    const tabs = await chrome.tabs.query({ url: [engineUrl, `${engineUrl}*`] });
+    const windowIds = new Set();
+    for (const tab of tabs || []) {
+      if (tab.windowId != null) windowIds.add(tab.windowId);
+    }
+    for (const windowId of windowIds) {
+      await chrome.windows.remove(windowId).catch(() => {});
+    }
+    if (windowIds.size) {
+      console.info(
+        "[PVHMC Slash] closed leftover OCR engine window(s) from prior session"
+      );
+    }
+  } catch (err) {
+    console.warn("[PVHMC Slash] leftover OCR engine cleanup failed", err);
+  }
+  try {
+    if (await hasOffscreenDocument()) {
+      await chrome.offscreen.closeDocument();
+    }
+  } catch {
+    /* ignore */
+  }
+  hostReady = false;
+  hostMode = null;
+  engineWindowId = null;
+}
+
 chrome.runtime.onInstalled.addListener(async () => {
   try {
     await allowSessionStorageInContentScripts();
@@ -714,16 +749,16 @@ chrome.runtime.onInstalled.addListener(async () => {
     const samples = await loadSampleCommands();
     await seedIfEmpty(samples);
     console.info("[PVHMC Slash] seeded sample commands");
-    void ensureOcrHost().catch((err) =>
-      console.warn("[PVHMC Slash] OCR host warm failed", err)
-    );
+    // Never warm OCR on install/update — that opens the engine popup.
+    await dismissLeftoverOcrHosts();
   } catch (err) {
     console.error("[PVHMC Slash] seed failed", err);
   }
 });
 
 chrome.runtime.onStartup?.addListener?.(() => {
-  void ensureOcrHost().catch(() => {});
+  // Chrome may restore the last OCR engine popup; close it immediately.
+  void dismissLeftoverOcrHosts();
 });
 
 // Service worker restarts also need the session access level.
@@ -752,11 +787,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
 
   if (msg?.type === "pvh-ensure-ocr") {
+    // Inject OCR UI scripts only — do not start the engine host until
+    // pvh-ocr-recognize actually runs.
     ensureOcrInjected(sender?.tab?.id)
-      .then(() => {
-        void ensureOcrHost().catch(() => {});
-        sendResponse({ ok: true });
-      })
+      .then(() => sendResponse({ ok: true }))
       .catch((err) =>
         sendResponse({ ok: false, error: err?.message || String(err) })
       );
