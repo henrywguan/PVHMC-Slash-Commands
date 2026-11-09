@@ -628,6 +628,30 @@
     return canvas;
   }
 
+  let panelHoldActive = false;
+
+  function notifyOcrUi(type) {
+    try {
+      chrome.runtime.sendMessage({ type }, () => {
+        void chrome.runtime.lastError;
+      });
+    } catch {
+      /* ignore */
+    }
+  }
+
+  function holdOcrUi() {
+    if (panelHoldActive) return;
+    panelHoldActive = true;
+    notifyOcrUi("pvh-ocr-ui-opened");
+  }
+
+  function releaseOcrUi() {
+    if (!panelHoldActive) return;
+    panelHoldActive = false;
+    notifyOcrUi("pvh-ocr-ui-closed");
+  }
+
   async function open(options = {}) {
     insertTarget = options.insertTarget || null;
     await ensureLibsLoaded();
@@ -635,6 +659,7 @@
     ensurePanel();
     await loadOcrSettingsIntoPanel();
     rootEl.hidden = false;
+    holdOcrUi();
     setStatus(
       "Win+Shift+S → From clipboard, or select a region / upload. Ctrl+V pastes too."
     );
@@ -654,6 +679,8 @@
 
   function close() {
     if (rootEl) rootEl.hidden = true;
+    // Signal background to shut down the engine once no OCR UI remains.
+    releaseOcrUi();
   }
 
   root.PvhOcrPanel = { open, close };
