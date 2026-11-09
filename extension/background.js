@@ -42,6 +42,8 @@ const OCR_ACK_TIMEOUT_MS = 8000;
 const OCR_JOB_TIMEOUT_MS = 90000;
 /** Live ports from open results.html windows. */
 let resultsPortCount = 0;
+/** In-page OCR modals currently open (per-tab holds). */
+let ocrPanelHoldCount = 0;
 let closeHostAfterResultsTimer = null;
 
 let intakeTemplatePromise = null;
@@ -127,14 +129,19 @@ async function hasOffscreenDocument() {
   return false;
 }
 
-async function findEngineTab() {
+async function findEngineTabs() {
   const url = chrome.runtime.getURL(ENGINE_URL);
   try {
-    const tabs = await chrome.tabs.query({ url });
-    return tabs.find((t) => t.id != null) || null;
+    const tabs = await chrome.tabs.query({ url: [url, `${url}?*`] });
+    return (tabs || []).filter((t) => t.id != null);
   } catch {
-    return null;
+    return [];
   }
+}
+
+async function findEngineTab() {
+  const tabs = await findEngineTabs();
+  return tabs[0] || null;
 }
 
 async function countResultsTabs() {
@@ -151,8 +158,8 @@ async function countResultsTabs() {
 }
 
 /**
- * When every standalone results window is gone, tear down the OCR engine
- * popup / offscreen host so it does not linger after the user is done.
+ * When every OCR UI (standalone results + in-page panel) is gone, tear down
+ * the OCR engine popup / offscreen host so it does not linger.
  */
 function scheduleCloseHostIfNoResults() {
   if (closeHostAfterResultsTimer) clearTimeout(closeHostAfterResultsTimer);
@@ -160,31 +167,35 @@ function scheduleCloseHostIfNoResults() {
     closeHostAfterResultsTimer = null;
     void (async () => {
       if (resultsPortCount > 0) return;
+      if (ocrPanelHoldCount > 0) return;
       if ((await countResultsTabs()) > 0) return;
-      console.info("[PVHMC Slash] OCR results closed — shutting down OCR host");
+      console.info("[PVHMC Slash] OCR UI closed — shutting down OCR host");
       await closeOcrHost();
     })();
-  }, 400);
+  }, 500);
 }
 
+/**
+ * Always discover engine windows by URL. After a service-worker restart,
+ * hostMode / engineWindowId are lost even though the popup is still open —
+ * relying on those alone left the engine stranded.
+ */
 async function closeOcrHost() {
   hostReady = false;
-  const mode = hostMode;
   hostMode = null;
+  const rememberedId = engineWindowId;
+  engineWindowId = null;
+  const windowIds = new Set();
+  if (rememberedId != null) windowIds.add(rememberedId);
   try {
-    if (mode === "engine" || engineWindowId != null) {
-      if (engineWindowId != null) {
-        await chrome.windows.remove(engineWindowId).catch(() => {});
-        engineWindowId = null;
-      } else {
-        const tab = await findEngineTab();
-        if (tab?.windowId != null) {
-          await chrome.windows.remove(tab.windowId).catch(() => {});
-        }
-      }
+    for (const tab of await findEngineTabs()) {
+      if (tab.windowId != null) windowIds.add(tab.windowId);
     }
   } catch {
     /* ignore */
+  }
+  for (const windowId of windowIds) {
+    await chrome.windows.remove(windowId).catch(() => {});
   }
   try {
     if (await hasOffscreenDocument()) {
@@ -778,6 +789,11 @@ chrome.runtime.onConnect.addListener((port) => {
   });
 });
 
+// Backup: if the results port race-misses, tab removal still tears the host down.
+chrome.tabs.onRemoved.addListener(() => {
+  scheduleCloseHostIfNoResults();
+});
+
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg?.type === "pvh-ocr-host-ready" || msg?.type === "pvh-ocr-offscreen-ready") {
     markHostReady();
@@ -795,6 +811,27 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         sendResponse({ ok: false, error: err?.message || String(err) })
       );
     return true;
+  }
+
+  // In-page OCR modal hold — engine stays up while the panel is open, then
+  // closes when the last panel / results window is gone.
+  if (msg?.type === "pvh-ocr-ui-opened") {
+    ocrPanelHoldCount += 1;
+    if (closeHostAfterResultsTimer) {
+      clearTimeout(closeHostAfterResultsTimer);
+      closeHostAfterResultsTimer = null;
+    }
+    sendResponse({ ok: true });
+    return false;
+  }
+  if (msg?.type === "pvh-ocr-ui-closed") {
+    // In-page panel holds only; results.html uses the port + source:"results".
+    if (msg.source !== "results") {
+      ocrPanelHoldCount = Math.max(0, ocrPanelHoldCount - 1);
+    }
+    scheduleCloseHostIfNoResults();
+    sendResponse({ ok: true });
+    return false;
   }
 
   if (msg?.type === "pvh-ocr-template") {

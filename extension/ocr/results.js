@@ -361,24 +361,46 @@
    * Reconnect if the SW restarts while we are still open.
    */
   let resultsUnloading = false;
-  window.addEventListener("pagehide", () => {
+  let resultsPort = null;
+
+  function markResultsUnloading() {
+    if (resultsUnloading) return;
     resultsUnloading = true;
-  });
-  window.addEventListener("beforeunload", () => {
-    resultsUnloading = true;
-  });
+    // Explicit close signal as a backup if port disconnect is delayed.
+    try {
+      chrome.runtime.sendMessage(
+        { type: "pvh-ocr-ui-closed", source: "results" },
+        () => {
+          void chrome.runtime.lastError;
+        }
+      );
+    } catch {
+      /* ignore */
+    }
+    try {
+      resultsPort?.disconnect();
+    } catch {
+      /* ignore */
+    }
+    resultsPort = null;
+  }
+
+  window.addEventListener("pagehide", markResultsUnloading);
+  window.addEventListener("beforeunload", markResultsUnloading);
 
   function holdResultsPort() {
     if (resultsUnloading) return;
     let port;
     try {
       port = chrome.runtime.connect({ name: "pvh-ocr-results" });
+      resultsPort = port;
     } catch {
       setTimeout(holdResultsPort, 500);
       return;
     }
     port.onDisconnect.addListener(() => {
       void chrome.runtime.lastError;
+      if (resultsPort === port) resultsPort = null;
       if (resultsUnloading) return;
       setTimeout(holdResultsPort, 250);
     });
