@@ -1,6 +1,6 @@
 # User guide
 
-A short tour of shortcuts, form fields, and on-device OCR for **PVHMC Slash Commands** (v0.8.7).
+A short tour of shortcuts, form fields, and on-device OCR for **PVHMC Slash Commands** (v0.8.8).
 
 ## Shortcuts
 
@@ -54,7 +54,7 @@ Prefer the Message toolbar buttons in Options — they insert the correct syntax
 ### Form dialog
 
 - **Enter** inserts (new line inside paragraph fields).  
-- **Escape** or **Cancel** closes without inserting.  
+- Header **✕** or **Cancel** closes without inserting (clicking outside keeps progress).  
 - Keys stay inside the dialog — they do **not** refresh or submit the Remedyforce page.
 
 <p align="center">

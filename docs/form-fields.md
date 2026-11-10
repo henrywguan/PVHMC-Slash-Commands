@@ -12,7 +12,7 @@ The same guide ships inside the extension as **Options → Form fields guide** (
 2. Use the toolbar above Message (text, paragraph, dropdown, toggle, date, clipboard, OCR) — or type a placeholder such as `{{text:Caller Name}}`.
 3. On any website, type the shortcut (for example `/prapi`). Exact matches run immediately; otherwise pick from the menu.
 4. If the Message has form fields, a dialog asks for each value.
-5. Press **Enter** or click **Insert**. Your answers replace the placeholders. **Escape** or **Cancel** closes without inserting.
+5. Press **Enter** or click **Insert**. Your answers replace the placeholders. Close only with the header **✕** or **Cancel** — clicking outside the dialog keeps your in-progress answers.
 
 **Date** and **clipboard** placeholders fill automatically when the shortcut expands — they do not appear in the form dialog.
 
@@ -29,8 +29,8 @@ While the form dialog is open:
 | Key | Behavior |
 |-----|----------|
 | **Enter** | Inserts (except inside a paragraph field, where Enter adds a new line) |
-| **Escape** | Cancels |
-| **Cancel** / click outside | Cancels |
+| **✕** (header) / **Cancel** | Closes without inserting |
+| Click outside / **Escape** | Does **not** close (progress kept) |
 
 Enter never refreshes or submits the underlying Remedyforce / Salesforce page.
 

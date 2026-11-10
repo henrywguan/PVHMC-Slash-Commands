@@ -1,6 +1,7 @@
 /**
  * Form-field prompt modal (text / paragraph / dropdown / toggle).
- * Enter / Escape stay inside the modal — never refresh the host page.
+ * Enter stays inside the modal — never refresh the host page.
+ * Dismiss only via the header ✕ or Cancel (no backdrop / Escape wipe).
  */
 (function (root) {
   /**
@@ -21,7 +22,12 @@
 
       const modal = document.createElement("div");
       modal.className = "pvh-slash-modal";
-      modal.innerHTML = `<h2>${escape(name || "Fill fields")}</h2>
+      modal.setAttribute("role", "dialog");
+      modal.setAttribute("aria-modal", "true");
+      modal.innerHTML = `<div class="pvh-slash-modal-head">
+          <h2 id="pvh-slash-modal-title">${escape(name || "Fill fields")}</h2>
+          <button type="button" class="pvh-slash-close" aria-label="Close">&times;</button>
+        </div>
         <p class="sub">${escape(subtitle)}</p>
         <form class="pvh-slash-form"></form>
         <div class="pvh-slash-actions">
@@ -32,6 +38,7 @@
             submitLabel
           )}</button>
         </div>`;
+      modal.setAttribute("aria-labelledby", "pvh-slash-modal-title");
 
       const form = modal.querySelector("form");
       fields.forEach((field) => {
@@ -92,7 +99,9 @@
 
       /**
        * Capture-phase on document so Enter never bubbles to Remedyforce /
-       * Salesforce forms. Textareas keep newlines; Escape cancels.
+       * Salesforce forms. Textareas keep newlines. Escape is swallowed so the
+       * host page does not react, but does not discard in-progress fields —
+       * only ✕ / Cancel dismiss.
        */
       function onDocKey(e) {
         // Only intercept keys aimed at the modal — never steal host-page Enter.
@@ -100,7 +109,6 @@
         if (e.key === "Escape") {
           e.preventDefault();
           e.stopImmediatePropagation();
-          close(null);
           return;
         }
         if (e.key !== "Enter") return;
@@ -120,6 +128,9 @@
         submitInsert();
       });
 
+      modal.querySelector(".pvh-slash-close").addEventListener("click", () =>
+        close(null)
+      );
       modal.querySelector(".pvh-slash-cancel").addEventListener("click", () =>
         close(null)
       );
@@ -127,8 +138,12 @@
         submitInsert()
       );
 
-      overlay.addEventListener("click", (e) => {
-        if (e.target === overlay) close(null);
+      // Backdrop clicks must not dismiss — preserve in-progress field values.
+      overlay.addEventListener("mousedown", (e) => {
+        if (e.target === overlay) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
       });
 
       overlay.appendChild(modal);
