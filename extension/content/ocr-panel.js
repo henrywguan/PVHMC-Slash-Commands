@@ -521,6 +521,9 @@
   function startRegionCapture() {
     ensurePanel();
     setStatus("Drag to select a region. Esc to cancel.");
+    // Hide the results modal for the whole select→capture cycle. Showing it
+    // again before captureVisibleTab paints "Normalized (one line)" / Copy
+    // into the screenshot at the same viewport coords the user just selected.
     rootEl.hidden = true;
 
     const hint = document.createElement("div");
@@ -533,19 +536,25 @@
     rectEl.style.display = "none";
 
     let start = null;
+    let capturing = false;
 
-    function cleanup() {
+    function removeSelectors() {
       overlay.remove();
       hint.remove();
       rectEl.remove();
       document.removeEventListener("keydown", onKey, true);
-      rootEl.hidden = false;
+    }
+
+    function showPanel() {
+      if (rootEl) rootEl.hidden = false;
     }
 
     function onKey(e) {
       if (e.key === "Escape") {
         e.preventDefault();
-        cleanup();
+        if (capturing) return;
+        removeSelectors();
+        showPanel();
         setStatus("Region capture cancelled.");
       }
     }
@@ -563,6 +572,12 @@
       return { x, y, w, h };
     }
 
+    function nextPaint() {
+      return new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+      });
+    }
+
     overlay.addEventListener("mousedown", (e) => {
       e.preventDefault();
       start = { x: e.clientX, y: e.clientY };
@@ -573,24 +588,34 @@
       updateRect(start, { x: e.clientX, y: e.clientY });
     });
     overlay.addEventListener("mouseup", async (e) => {
-      if (!start) return;
+      if (!start || capturing) return;
       const r = updateRect(start, { x: e.clientX, y: e.clientY });
-      cleanup();
+      start = null;
+      removeSelectors();
       if (r.w < 4 || r.h < 4) {
+        showPanel();
         setStatus("Selection too small — crop the relevant section and retry.");
         return;
       }
+      capturing = true;
       setStatus("Capturing tab…");
       try {
+        // Two frames so the modal + drag chrome are fully gone before snapshot.
+        rootEl.hidden = true;
+        await nextPaint();
         const dataUrl = await chrome.runtime.sendMessage({
           type: "pvh-capture-visible-tab"
         });
         if (!dataUrl?.ok) throw new Error(dataUrl?.error || "Capture failed");
         const cropped = await cropDataUrl(dataUrl.dataUrl, r);
+        showPanel();
         await runOcr(cropped);
       } catch (err) {
         console.error(err);
+        showPanel();
         setStatus(`Capture failed: ${err.message || err}`);
+      } finally {
+        capturing = false;
       }
     });
 
@@ -600,31 +625,36 @@
     document.documentElement.appendChild(hint);
   }
 
+  /**
+   * Crop using the captured bitmap’s size vs the viewport — more reliable than
+   * devicePixelRatio alone when the tab is zoomed.
+   */
   async function cropDataUrl(dataUrl, cssRect) {
-    const dpr = window.devicePixelRatio || 1;
     const img = await new Promise((resolve, reject) => {
       const i = new Image();
       i.onload = () => resolve(i);
       i.onerror = reject;
       i.src = dataUrl;
     });
-    const canvas = document.createElement("canvas");
-    const w = Math.max(1, Math.round(cssRect.w * dpr));
-    const h = Math.max(1, Math.round(cssRect.h * dpr));
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext("2d");
-    ctx.drawImage(
-      img,
-      Math.round(cssRect.x * dpr),
-      Math.round(cssRect.y * dpr),
-      w,
-      h,
-      0,
-      0,
-      w,
-      h
+    const vw = Math.max(1, window.innerWidth);
+    const vh = Math.max(1, window.innerHeight);
+    const scaleX = img.naturalWidth / vw;
+    const scaleY = img.naturalHeight / vh;
+    const sx = Math.max(0, Math.round(cssRect.x * scaleX));
+    const sy = Math.max(0, Math.round(cssRect.y * scaleY));
+    const sw = Math.max(
+      1,
+      Math.min(img.naturalWidth - sx, Math.round(cssRect.w * scaleX))
     );
+    const sh = Math.max(
+      1,
+      Math.min(img.naturalHeight - sy, Math.round(cssRect.h * scaleY))
+    );
+    const canvas = document.createElement("canvas");
+    canvas.width = sw;
+    canvas.height = sh;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
     return canvas;
   }
 
