@@ -55,6 +55,12 @@ let hostReadyWaiters = [];
 let hostMode = null;
 let engineWindowId = null;
 /**
+ * True only while we intentionally opened / need the OCR engine popup.
+ * Chrome session restore can reopen engine.html after onStartup; without
+ * this flag that restored window would linger on every Chrome launch.
+ */
+let engineWindowWanted = false;
+/**
  * In-memory OCR image park. Content contexts cannot always use
  * chrome.storage.session — never rely on session alone for handoff.
  */
@@ -183,6 +189,7 @@ function scheduleCloseHostIfNoResults() {
 async function closeOcrHost() {
   hostReady = false;
   hostMode = null;
+  engineWindowWanted = false;
   const rememberedId = engineWindowId;
   engineWindowId = null;
   const windowIds = new Set();
@@ -248,6 +255,7 @@ function pingOcrHost() {
 }
 
 async function openEngineWindow() {
+  engineWindowWanted = true;
   const existing = await findEngineTab();
   if (existing?.windowId != null) {
     engineWindowId = existing.windowId;
@@ -723,11 +731,15 @@ async function openOcrInTab(tabId, payload = {}) {
  * Never create a new host here — OCR starts only when recognize runs.
  */
 async function dismissLeftoverOcrHosts() {
+  if (engineWindowWanted || hostCreating) return;
+  hostReady = false;
+  hostMode = null;
+  engineWindowId = null;
   try {
-    const engineUrl = chrome.runtime.getURL(ENGINE_URL);
-    const tabs = await chrome.tabs.query({ url: [engineUrl, `${engineUrl}*`] });
+    // Reuse findEngineTabs (exact + ?query) — `${url}*` is not a valid match
+    // pattern and can make tabs.query throw, so the old dismiss was a no-op.
     const windowIds = new Set();
-    for (const tab of tabs || []) {
+    for (const tab of await findEngineTabs()) {
       if (tab.windowId != null) windowIds.add(tab.windowId);
     }
     for (const windowId of windowIds) {
@@ -748,9 +760,22 @@ async function dismissLeftoverOcrHosts() {
   } catch {
     /* ignore */
   }
-  hostReady = false;
-  hostMode = null;
-  engineWindowId = null;
+}
+
+/** Session restore often lands after onStartup — poke dismiss a few times. */
+function scheduleDismissLeftoverOcrHosts() {
+  const delays = [0, 400, 1500, 4000, 8000];
+  for (const ms of delays) {
+    setTimeout(() => {
+      void dismissLeftoverOcrHosts();
+    }, ms);
+  }
+}
+
+function isEngineTabUrl(url) {
+  if (!url) return false;
+  const base = chrome.runtime.getURL(ENGINE_URL);
+  return url === base || url.startsWith(`${base}?`);
 }
 
 chrome.runtime.onInstalled.addListener(async () => {
@@ -761,15 +786,35 @@ chrome.runtime.onInstalled.addListener(async () => {
     await seedIfEmpty(samples);
     console.info("[PVHMC Slash] seeded sample commands");
     // Never warm OCR on install/update — that opens the engine popup.
-    await dismissLeftoverOcrHosts();
+    scheduleDismissLeftoverOcrHosts();
   } catch (err) {
     console.error("[PVHMC Slash] seed failed", err);
   }
 });
 
 chrome.runtime.onStartup?.addListener?.(() => {
-  // Chrome may restore the last OCR engine popup; close it immediately.
+  // Chrome may restore the last OCR engine popup after this event fires.
+  scheduleDismissLeftoverOcrHosts();
+});
+
+// Catch late session-restored engine.html tabs and close them unless OCR
+// actively requested the host.
+chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+  if (engineWindowWanted || hostCreating) return;
+  const url = changeInfo.url || tab?.url || "";
+  if (!isEngineTabUrl(url)) return;
+  console.info("[PVHMC Slash] dismissing unsolicited OCR engine tab", tabId);
   void dismissLeftoverOcrHosts();
+});
+
+chrome.windows.onCreated.addListener((win) => {
+  if (engineWindowWanted || hostCreating) return;
+  if (win?.type && win.type !== "popup") return;
+  // Popup may not have tab URL yet — delayed dismiss covers it.
+  setTimeout(() => {
+    if (engineWindowWanted || hostCreating) return;
+    void dismissLeftoverOcrHosts();
+  }, 300);
 });
 
 // Service worker restarts also need the session access level.
