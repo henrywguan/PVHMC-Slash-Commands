@@ -50,25 +50,81 @@
   }
 
   /**
-   * Chrome / Word-style red spellcheck squiggles confuse detectors and
-   * recognizers. Paint reddish underline pixels white before grayscale.
+   * Chrome / Word red spellcheck squiggles confuse OCR — but so does wiping
+   * legitimate red body text (email banners, alert copy). Only remove thin,
+   * short-height red connected components (underline strokes), never tall
+   * glyph-sized red ink.
    */
+  function isReddishSpellPixel(r, g, b) {
+    return r > 140 && r > g + 25 && r > b + 25 && g < 190 && b < 190;
+  }
+
   function scrubSpellcheckUnderlines(imageData) {
     const d = imageData.data;
-    for (let i = 0; i < d.length; i += 4) {
-      const r = d[i];
-      const g = d[i + 1];
-      const b = d[i + 2];
-      const isRedInk =
-        r > 140 &&
-        r > g + 25 &&
-        r > b + 25 &&
-        g < 190 &&
-        b < 190;
-      if (isRedInk) {
-        d[i] = 255;
-        d[i + 1] = 255;
-        d[i + 2] = 255;
+    const w = imageData.width;
+    const h = imageData.height;
+    if (!w || !h) return;
+
+    const red = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        if (isReddishSpellPixel(d[i], d[i + 1], d[i + 2])) {
+          red[y * w + x] = 1;
+        }
+      }
+    }
+
+    const seen = new Uint8Array(w * h);
+    const stack = [];
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const start = y * w + x;
+        if (!red[start] || seen[start]) continue;
+
+        // Flood-fill this red component; track bbox + member pixels.
+        stack.length = 0;
+        stack.push(start);
+        seen[start] = 1;
+        let minX = x;
+        let maxX = x;
+        let minY = y;
+        let maxY = y;
+        const members = [];
+        while (stack.length) {
+          const p = stack.pop();
+          members.push(p);
+          const px = p % w;
+          const py = (p / w) | 0;
+          if (px < minX) minX = px;
+          if (px > maxX) maxX = px;
+          if (py < minY) minY = py;
+          if (py > maxY) maxY = py;
+          const neighbors = [p - 1, p + 1, p - w, p + w];
+          for (const n of neighbors) {
+            if (n < 0 || n >= red.length) continue;
+            if (!red[n] || seen[n]) continue;
+            // Stay 4-connected within image row bounds for L/R.
+            const nx = n % w;
+            const ny = (n / w) | 0;
+            if (Math.abs(nx - px) + Math.abs(ny - py) !== 1) continue;
+            seen[n] = 1;
+            stack.push(n);
+          }
+        }
+
+        const boxH = maxY - minY + 1;
+        const boxW = maxX - minX + 1;
+        // Spellcheck squiggles: short (≤4px) and wider than tall. Red
+        // alert/body text forms taller components — leave those alone.
+        const isUnderline = boxH <= 4 && boxW >= 6 && boxW >= boxH * 2;
+        if (!isUnderline) continue;
+        for (const p of members) {
+          const i = p * 4;
+          d[i] = 255;
+          d[i + 1] = 255;
+          d[i + 2] = 255;
+        }
       }
     }
   }
@@ -109,7 +165,10 @@
     return { canvas, ctx, imageData, w, h };
   }
 
-  /** High-contrast dark-on-white UI / Word paste — never run handwriting path. */
+  /**
+   * High-contrast ink-on-white UI / Word paste — never run handwriting path.
+   * After grayscale, colored alert text (red/blue) still lands as dark/mid ink.
+   */
   function looksLikePrintedDocument(imageData) {
     const d = imageData.data;
     const n = d.length / 4;
@@ -120,13 +179,13 @@
     for (let i = 0; i < d.length; i += 4) {
       const v = d[i];
       if (v >= 230) white++;
-      else if (v <= 90) dark++;
+      else if (v <= 110) dark++;
       else mid++;
     }
     const whiteR = white / n;
     const darkR = dark / n;
     const midR = mid / n;
-    return whiteR > 0.65 && darkR > 0.015 && darkR < 0.28 && midR < 0.22;
+    return whiteR > 0.6 && darkR > 0.01 && darkR < 0.35 && midR < 0.28;
   }
 
   /**
@@ -1152,6 +1211,8 @@
       // Auto handwriting retry ONLY when the snip does not look like printed UI.
       // Falling back to TrOCR/adaptive threshold on Word pastes splits letters
       // and drops whole lines (Date/Name/Email missing, "M edical", etc.).
+      // Never replace a usable print-engine transcript with TrOCR — the
+      // handwritten model invents fluent nonsense on UI screenshots.
       if (
         profile === "auto" &&
         !prepared.handwriting &&
@@ -1159,19 +1220,28 @@
         meanConfidence(raw) < 55
       ) {
         notifyProgress(options, "preparing image", null);
-        prepared = await prepareImage(imageSource, {
+        const hwPrepared = await prepareImage(imageSource, {
           maxSide: options.maxSide || MAX_LONG_SIDE,
           profile: "handwriting",
           forceHandwriting: true
         });
         notifyProgress(options, "recognizing text", 0.4);
         const hw = await callHost({
-          dataUrl: prepared.dataUrl,
-          lines: prepared.lines,
+          dataUrl: hwPrepared.dataUrl,
+          lines: hwPrepared.lines,
           profile: "handwriting",
           handwriting: true
         });
-        if (meanConfidence(hw) >= meanConfidence(raw)) raw = hw;
+        const rawTextLen = (raw?.text || "").replace(/\s+/g, "").length;
+        const trocrOverwrite =
+          (hw?.engine || "") === "trocr" && rawTextLen >= 12;
+        if (
+          !trocrOverwrite &&
+          resultQualityScore(hw) > resultQualityScore(raw)
+        ) {
+          raw = hw;
+          prepared = hwPrepared;
+        }
       }
     } finally {
       clearTimeout(bootHint);
