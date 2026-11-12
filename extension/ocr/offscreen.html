@@ -2,12 +2,12 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <title>PVHMC OCR (legacy offscreen)</title>
+    <title>PVHMC OCR</title>
   </head>
   <body>
     <!--
-      Kept as a silent fallback host. Primary path is ocr/engine.html
-      (normal extension page — Workers/Wasm are more reliable there).
+      Primary silent OCR host (no visible window). engine.html is only used
+      if offscreen createDocument fails.
     -->
     <script src="vendor/tesseract.min.js"></script>
     <script src="host.js"></script>

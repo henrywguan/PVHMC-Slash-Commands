@@ -35,7 +35,7 @@ const OCR_FILES = [
 const ENGINE_URL = "ocr/engine.html";
 /** Standalone OCR results popup (New Tab / restricted pages). */
 const RESULTS_URL = "ocr/results.html";
-/** Legacy fallback if the engine window cannot be created. */
+/** Silent OCR host (preferred). engine.html is fallback only. */
 const OFFSCREEN_URL = "ocr/offscreen.html";
 const OCR_READY_TIMEOUT_MS = 15000;
 const OCR_ACK_TIMEOUT_MS = 8000;
@@ -135,14 +135,72 @@ async function hasOffscreenDocument() {
   return false;
 }
 
+function isEngineTabUrl(url) {
+  if (!url) return false;
+  const base = chrome.runtime.getURL(ENGINE_URL);
+  return url === base || url.startsWith(`${base}?`);
+}
+
+/**
+ * Find OCR engine popup/tabs. Avoid illegal match patterns like `url?*`
+ * (Chrome match patterns cannot include query strings — that made dismiss a no-op).
+ */
 async function findEngineTabs() {
-  const url = chrome.runtime.getURL(ENGINE_URL);
+  const found = new Map();
+  const base = chrome.runtime.getURL(ENGINE_URL);
+  const ocrWild = chrome.runtime.getURL("ocr/*");
+
+  const absorb = (tabs) => {
+    for (const t of tabs || []) {
+      if (t?.id == null) continue;
+      if (t.url && !isEngineTabUrl(t.url)) continue;
+      found.set(t.id, t);
+    }
+  };
+
   try {
-    const tabs = await chrome.tabs.query({ url: [url, `${url}?*`] });
-    return (tabs || []).filter((t) => t.id != null);
+    absorb(await chrome.tabs.query({ url: base }));
   } catch {
-    return [];
+    /* ignore */
   }
+  try {
+    // Wildcard path covers engine.html and any future query variants.
+    const tabs = await chrome.tabs.query({ url: ocrWild });
+    absorb((tabs || []).filter((t) => isEngineTabUrl(t.url)));
+  } catch {
+    /* ignore */
+  }
+  try {
+    if (chrome.runtime.getContexts) {
+      const contexts = await chrome.runtime.getContexts({
+        contextTypes: ["TAB"],
+        documentUrls: [base]
+      });
+      for (const c of contexts || []) {
+        if (c.tabId == null) continue;
+        try {
+          const tab = await chrome.tabs.get(c.tabId);
+          if (tab?.id != null) found.set(tab.id, tab);
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+  try {
+    const wins = await chrome.windows.getAll({
+      populate: true,
+      windowTypes: ["popup", "normal"]
+    });
+    for (const w of wins || []) {
+      absorb((w.tabs || []).filter((t) => isEngineTabUrl(t.url)));
+    }
+  } catch {
+    /* ignore */
+  }
+  return [...found.values()];
 }
 
 async function findEngineTab() {
@@ -281,13 +339,13 @@ async function openEngineWindow() {
   hostMode = "engine";
 }
 
-async function openOffscreenFallback() {
+async function openOffscreenHost() {
   try {
     await chrome.offscreen.createDocument({
       url: OFFSCREEN_URL,
       reasons: ["WORKERS", "BLOBS"],
       justification:
-        "Fallback on-device Tesseract OCR when the engine window cannot open."
+        "On-device OCR (Tesseract / PP-OCR / TrOCR) without a visible window."
     });
     hostMode = "offscreen";
   } catch (err) {
@@ -301,8 +359,9 @@ async function openOffscreenFallback() {
 }
 
 /**
- * Prefer a normal extension page for Tesseract (Workers/Wasm are reliable).
- * Fall back to offscreen only if the engine window cannot be created.
+ * Prefer silent offscreen host so Chrome session restore cannot pop a visible
+ * OCR engine window on launch. Fall back to engine.html popup only if
+ * offscreen cannot start.
  */
 async function ensureOcrHost() {
   if (hostReady) {
@@ -314,19 +373,19 @@ async function ensureOcrHost() {
     }
   }
 
-  // Alive host but SW lost ready flag (service worker restart).
-  const engineTab = await findEngineTab();
-  if (engineTab) {
-    hostMode = "engine";
-    engineWindowId = engineTab.windowId ?? engineWindowId;
-    try {
-      await pingOcrHost();
-      markHostReady();
-      return;
-    } catch {
-      await closeOcrHost();
+  // Never adopt a session-restored engine popup — close it and use offscreen.
+  if (!engineWindowWanted) {
+    const stray = await findEngineTabs();
+    if (stray.length) {
+      console.info(
+        "[PVHMC Slash] closing stray OCR engine window(s) before host start"
+      );
+      await dismissLeftoverEngineWindows();
     }
-  } else if (await hasOffscreenDocument()) {
+  }
+
+  // Alive offscreen host but SW lost ready flag.
+  if (await hasOffscreenDocument()) {
     hostMode = "offscreen";
     try {
       await pingOcrHost();
@@ -334,6 +393,22 @@ async function ensureOcrHost() {
       return;
     } catch {
       await closeOcrHost();
+    }
+  }
+
+  // Intentional engine window still up (rare fallback path).
+  if (engineWindowWanted) {
+    const engineTab = await findEngineTab();
+    if (engineTab) {
+      hostMode = "engine";
+      engineWindowId = engineTab.windowId ?? engineWindowId;
+      try {
+        await pingOcrHost();
+        markHostReady();
+        return;
+      } catch {
+        await closeOcrHost();
+      }
     }
   }
 
@@ -346,10 +421,13 @@ async function ensureOcrHost() {
   hostReady = false;
   hostCreating = (async () => {
     try {
-      await openEngineWindow();
+      await openOffscreenHost();
     } catch (err) {
-      console.warn("[PVHMC Slash] OCR engine window failed; trying offscreen", err);
-      await openOffscreenFallback();
+      console.warn(
+        "[PVHMC Slash] offscreen OCR failed; falling back to engine window",
+        err
+      );
+      await openEngineWindow();
     }
   })();
   try {
@@ -727,17 +805,12 @@ async function openOcrInTab(tabId, payload = {}) {
 }
 
 /**
- * Close any restored OCR engine popups from a previous Chrome session.
- * Never create a new host here — OCR starts only when recognize runs.
+ * Close only visible OCR engine windows. Leaves a live offscreen host alone
+ * so opening another Chrome window mid-OCR does not abort recognition.
  */
-async function dismissLeftoverOcrHosts() {
+async function dismissLeftoverEngineWindows() {
   if (engineWindowWanted || hostCreating) return;
-  hostReady = false;
-  hostMode = null;
-  engineWindowId = null;
   try {
-    // Reuse findEngineTabs (exact + ?query) — `${url}*` is not a valid match
-    // pattern and can make tabs.query throw, so the old dismiss was a no-op.
     const windowIds = new Set();
     for (const tab of await findEngineTabs()) {
       if (tab.windowId != null) windowIds.add(tab.windowId);
@@ -746,6 +819,11 @@ async function dismissLeftoverOcrHosts() {
       await chrome.windows.remove(windowId).catch(() => {});
     }
     if (windowIds.size) {
+      engineWindowId = null;
+      if (hostMode === "engine") {
+        hostReady = false;
+        hostMode = null;
+      }
       console.info(
         "[PVHMC Slash] closed leftover OCR engine window(s) from prior session"
       );
@@ -753,6 +831,18 @@ async function dismissLeftoverOcrHosts() {
   } catch (err) {
     console.warn("[PVHMC Slash] leftover OCR engine cleanup failed", err);
   }
+}
+
+/**
+ * Full leftover cleanup on install/startup: engine popups + idle offscreen.
+ * Never create a new host here — OCR starts only when recognize runs.
+ */
+async function dismissLeftoverOcrHosts() {
+  if (engineWindowWanted || hostCreating) return;
+  await dismissLeftoverEngineWindows();
+  hostReady = false;
+  hostMode = null;
+  engineWindowId = null;
   try {
     if (await hasOffscreenDocument()) {
       await chrome.offscreen.closeDocument();
@@ -762,7 +852,12 @@ async function dismissLeftoverOcrHosts() {
   }
 }
 
-/** Session restore often lands after onStartup — poke dismiss a few times. */
+const DISMISS_OCR_ALARM = "pvh-dismiss-ocr-engine";
+
+/**
+ * Session restore often lands after onStartup. MV3 service workers can kill
+ * setTimeout, so also use chrome.alarms as a durable follow-up.
+ */
 function scheduleDismissLeftoverOcrHosts() {
   const delays = [0, 400, 1500, 4000, 8000];
   for (const ms of delays) {
@@ -770,13 +865,21 @@ function scheduleDismissLeftoverOcrHosts() {
       void dismissLeftoverOcrHosts();
     }, ms);
   }
+  try {
+    chrome.alarms.clear(DISMISS_OCR_ALARM);
+    // One-shots under 1 minute are rounded up on some Chrome builds — still
+    // useful as a late catch for session-restored engine windows.
+    chrome.alarms.create(DISMISS_OCR_ALARM, { delayInMinutes: 0.2 });
+    chrome.alarms.create(`${DISMISS_OCR_ALARM}-2`, { delayInMinutes: 1 });
+  } catch {
+    /* alarms permission missing on older installs until reload */
+  }
 }
 
-function isEngineTabUrl(url) {
-  if (!url) return false;
-  const base = chrome.runtime.getURL(ENGINE_URL);
-  return url === base || url.startsWith(`${base}?`);
-}
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (!alarm?.name?.startsWith(DISMISS_OCR_ALARM)) return;
+  void dismissLeftoverEngineWindows();
+});
 
 chrome.runtime.onInstalled.addListener(async () => {
   try {
@@ -798,22 +901,21 @@ chrome.runtime.onStartup?.addListener?.(() => {
 });
 
 // Catch late session-restored engine.html tabs and close them unless OCR
-// actively requested the host.
+// actively requested the host. Only close the engine window — keep offscreen.
 chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
   if (engineWindowWanted || hostCreating) return;
   const url = changeInfo.url || tab?.url || "";
   if (!isEngineTabUrl(url)) return;
   console.info("[PVHMC Slash] dismissing unsolicited OCR engine tab", tabId);
-  void dismissLeftoverOcrHosts();
+  void dismissLeftoverEngineWindows();
 });
 
-chrome.windows.onCreated.addListener((win) => {
+chrome.windows.onCreated.addListener(() => {
   if (engineWindowWanted || hostCreating) return;
-  if (win?.type && win.type !== "popup") return;
-  // Popup may not have tab URL yet — delayed dismiss covers it.
+  // Session restore may use type "normal" or "popup"; URL may not be ready yet.
   setTimeout(() => {
     if (engineWindowWanted || hostCreating) return;
-    void dismissLeftoverOcrHosts();
+    void dismissLeftoverEngineWindows();
   }, 300);
 });
 
