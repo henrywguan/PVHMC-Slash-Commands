@@ -4,8 +4,7 @@ const enabledEl = document.getElementById("enabled");
 const triggerEl = document.getElementById("trigger");
 const triggerLabel = document.getElementById("trigger-label");
 const ocrStatus = document.getElementById("ocr-status");
-const ocrDrop = document.getElementById("ocr-drop");
-const ocrFile = document.getElementById("ocr-file");
+const ocrStart = document.getElementById("ocr-start");
 const ClipboardImage = globalThis.PvhClipboardImage;
 
 function setOcrStatus(msg, isError = false) {
@@ -41,23 +40,42 @@ function isRestrictedTabUrl(url = "") {
   );
 }
 
+/** Force OCR engine + preprocess to Auto for this one-click path. */
+async function ensureAutoOcrSettings() {
+  await saveSettings({ ocrEngine: "auto", ocrProfile: "auto" });
+}
+
+/**
+ * Peek clipboard for an image without treating "empty" as a hard error.
+ * @returns {Promise<string|null>} data URL or null
+ */
+async function tryClipboardImage() {
+  if (!ClipboardImage?.readClipboardImageAsDataUrl) return null;
+  try {
+    return await ClipboardImage.readClipboardImageAsDataUrl();
+  } catch (err) {
+    const msg = err?.message || String(err || "");
+    // No image / permission / unavailable → fall through to the OCR panel.
+    if (
+      /no image|clipboard permission|not available|could not read|denied/i.test(
+        msg
+      )
+    ) {
+      return null;
+    }
+    throw err;
+  }
+}
+
 async function openOcrStandalone(payload = {}) {
   let imageKey = null;
   if (payload.imageSource) {
     imageKey = `ocr-img-${Date.now()}-${Math.random().toString(16).slice(2)}`;
     try {
-      if (!chrome.storage?.session) {
-        throw new Error(
-          "Clipboard handoff unavailable. Reload the extension, then try again."
-        );
-      }
       await chrome.storage.session.set({ [imageKey]: payload.imageSource });
-    } catch (err) {
-      const raw = err?.message || String(err);
+    } catch {
       setOcrStatus(
-        /quota|too large|bytes/i.test(raw)
-          ? "Screenshot is too large. Try a smaller Win+Shift+S snip."
-          : raw || "Could not prepare the screenshot for OCR.",
+        "Screenshot is too large. Try a smaller Win+Shift+S snip.",
         true
       );
       return false;
@@ -84,17 +102,9 @@ async function openOcrOnPage(payload) {
   const tab = await activeTab();
   const url = tab?.url || "";
 
-  if (payload.startRegion && isRestrictedTabUrl(url)) {
-    setOcrStatus(
-      "Region capture needs a normal webpage. Use From clipboard or upload — works on New Tab too.",
-      true
-    );
-    return false;
-  }
-
   // New Tab / Settings / store / no tab → standalone OCR window.
   if (!tab?.id || isRestrictedTabUrl(url)) {
-    setOcrStatus("Opening OCR window…");
+    setOcrStatus("Opening OCR…");
     return openOcrStandalone(payload);
   }
 
@@ -111,44 +121,34 @@ async function openOcrOnPage(payload) {
     window.close();
     return true;
   } catch (err) {
-    // Fall back to standalone if the tab still can't host content scripts.
     console.warn(err);
-    setOcrStatus("Opening OCR window…");
+    setOcrStatus("Opening OCR…");
     return openOcrStandalone(payload);
   }
 }
 
-function readFileAsDataUrl(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-}
-
-async function handleImageFile(file) {
-  if (!file || !file.type.startsWith("image/")) {
-    setOcrStatus("Please choose an image file.", true);
-    return;
-  }
-  setOcrStatus("Opening OCR…");
+/**
+ * One-click OCR: auto/auto settings → clipboard image if present,
+ * otherwise open the OCR modal for region / upload / clipboard.
+ */
+async function handleOcrClick() {
+  ocrStart.disabled = true;
+  setOcrStatus("Starting OCR…");
   try {
-    const dataUrl = await readFileAsDataUrl(file);
-    await openOcrOnPage({ imageSource: dataUrl });
+    await ensureAutoOcrSettings();
+    setOcrStatus("Checking clipboard…");
+    const dataUrl = await tryClipboardImage();
+    if (dataUrl) {
+      setOcrStatus("Opening OCR…");
+      await openOcrOnPage({ imageSource: dataUrl });
+      return;
+    }
+    setOcrStatus("Opening OCR panel…");
+    await openOcrOnPage({});
   } catch (err) {
-    setOcrStatus(err?.message || "Upload failed.", true);
-  }
-}
-
-async function handleClipboardImage() {
-  setOcrStatus("Reading clipboard…");
-  try {
-    const dataUrl = await ClipboardImage.readClipboardImageAsDataUrl();
-    setOcrStatus("Opening OCR…");
-    await openOcrOnPage({ imageSource: dataUrl });
-  } catch (err) {
-    setOcrStatus(err?.message || "Clipboard read failed.", true);
+    setOcrStatus(err?.message || "Could not start OCR.", true);
+  } finally {
+    ocrStart.disabled = false;
   }
 }
 
@@ -167,59 +167,8 @@ document.getElementById("open-options").addEventListener("click", () => {
   chrome.runtime.openOptionsPage();
 });
 
-document.getElementById("ocr-region").addEventListener("click", async () => {
-  setOcrStatus("Starting region capture…");
-  await openOcrOnPage({ startRegion: true });
-});
-
-document.getElementById("ocr-clipboard").addEventListener("click", () => {
-  void handleClipboardImage();
-});
-
-ocrDrop.addEventListener("click", () => ocrFile.click());
-ocrDrop.addEventListener("keydown", (e) => {
-  if (e.key === "Enter" || e.key === " ") {
-    e.preventDefault();
-    ocrFile.click();
-  }
-});
-
-ocrFile.addEventListener("change", async () => {
-  const file = ocrFile.files?.[0];
-  ocrFile.value = "";
-  if (file) await handleImageFile(file);
-});
-
-["dragenter", "dragover"].forEach((type) => {
-  ocrDrop.addEventListener(type, (e) => {
-    e.preventDefault();
-    ocrDrop.classList.add("is-drag");
-  });
-});
-
-["dragleave", "drop"].forEach((type) => {
-  ocrDrop.addEventListener(type, (e) => {
-    e.preventDefault();
-    ocrDrop.classList.remove("is-drag");
-  });
-});
-
-ocrDrop.addEventListener("drop", async (e) => {
-  const file = e.dataTransfer?.files?.[0];
-  if (file) await handleImageFile(file);
-});
-
-/** Win+Shift+S → Ctrl+V into the popup. */
-document.addEventListener("paste", (e) => {
-  const items = e.clipboardData?.items;
-  if (!items) return;
-  for (const item of items) {
-    if (!item.type.startsWith("image/")) continue;
-    e.preventDefault();
-    const file = item.getAsFile();
-    if (file) void handleImageFile(file);
-    return;
-  }
+ocrStart.addEventListener("click", () => {
+  void handleOcrClick();
 });
 
 document.getElementById("ext-version").textContent =

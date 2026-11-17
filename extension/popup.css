@@ -103,47 +103,35 @@ kbd {
   margin-bottom: 12px;
 }
 
-h2 {
-  margin: 0 0 8px;
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--muted);
-}
-
-.ocr-drop {
-  display: grid;
-  gap: 2px;
-  place-items: center;
-  text-align: center;
-  min-height: 72px;
-  padding: 12px;
-  margin-bottom: 8px;
-  border: 1.5px dashed #d4b8c3;
+.btn-ocr {
+  width: 100%;
+  border: 0;
   border-radius: 10px;
-  background: var(--card);
-  color: var(--muted);
+  padding: 14px 12px;
+  background: #b91c1c;
+  color: #fff;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 750;
+  letter-spacing: 0.04em;
   cursor: pointer;
 }
 
-.ocr-drop strong {
-  color: var(--brand);
-  font-size: 13px;
+.btn-ocr:hover {
+  filter: brightness(1.06);
 }
 
-.ocr-drop span {
+.btn-ocr:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
+.ocr-hint {
+  margin: 8px 0 0;
   font-size: 11px;
-}
-
-.ocr-drop:hover,
-.ocr-drop.is-drag {
-  background: #f3e8ee;
-  border-color: var(--brand);
-}
-
-.ocr-buttons {
-  display: grid;
-  gap: 6px;
+  color: var(--muted);
+  text-align: center;
+  line-height: 1.4;
 }
 
 .ocr-status {
@@ -162,7 +150,7 @@ footer {
   gap: 8px;
 }
 
-button,
+button:not(.btn-ocr),
 .btn-secondary {
   width: 100%;
   border: 0;
@@ -175,7 +163,7 @@ button,
   font: inherit;
 }
 
-button:hover,
+button:not(.btn-ocr):hover,
 .btn-secondary:hover {
   filter: brightness(1.05);
 }

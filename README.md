@@ -12,7 +12,7 @@ Built for PVHMC’s Remedyforce / Salesforce work. Runs entirely in Chrome — n
 |---|---|
 | **Author** | Henry Guan |
 | **Contact** | [Henry.guan@pvhmc.org](mailto:Henry.guan@pvhmc.org) |
-| **Version** | 0.8.13 |
+| **Version** | 0.8.14 |
 | **Chrome** | Manifest V3 · Chrome 114+ |
 | **Distribution** | Internal — load unpacked (or from a local/shared server folder) |
 
@@ -79,7 +79,7 @@ One shortcut can ask for caller name, priority, impact, and more before it inser
 **Guide:** [docs/form-fields.md](docs/form-fields.md) · also **Options → Form fields guide**
 
 ### On-device OCR
-Start from `/ocr`, the toolbar popup (drop image or capture region), or the Options Message toolbar (insert plain text into a shortcut). Recognition is local — **PP-OCR** + **Tesseract** (multi-PSM) with **TrOCR** for handwriting. Options → Settings picks engine and preprocess profile (document / handwriting / auto). Nothing leaves your PC.
+Start from `/ocr`, the toolbar **OCR** button (clipboard-first, or opens the panel), or the Options Message toolbar (insert plain text into a shortcut). Recognition is local — **PP-OCR** + **Tesseract** (multi-PSM) with **TrOCR** for handwriting. Options → Settings picks engine and preprocess profile (document / handwriting / auto). Nothing leaves your PC.
 
 Pipeline upgrades: lossless PNG handoff, smart contrast/deskew, white margins, line crops, and confidence-based fallback. Intake mode produces structured fields only when labels are detected (otherwise transcript + confidence highlights).
 
@@ -95,7 +95,7 @@ Rebuild vendored models after cloning: `npm install && npm run vendor:ocr`.
 | Manage the library | Toolbar popup → **Manage commands**, or right-click the icon → Options |
 | Add form fields | Options → Message toolbar (text, paragraph, dropdown, toggle, date, clipboard, OCR) |
 | Read the field guide | [docs/form-fields.md](docs/form-fields.md) or Options → Form fields guide |
-| OCR a screenshot | `/ocr`, toolbar popup, or Options Message → OCR |
+| OCR a screenshot | `/ocr`, toolbar **OCR** button, or Options Message → OCR |
 | Update the extension | Publish to the shared drive; team relaunches via the [Chrome shortcut](docs/team-chrome-shortcut.md) |
 
 ---
