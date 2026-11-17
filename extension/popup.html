@@ -38,31 +38,17 @@
     </label>
 
     <section class="ocr-section" aria-label="OCR">
-      <h2>OCR</h2>
-      <div
-        id="ocr-drop"
-        class="ocr-drop"
-        tabindex="0"
-        role="button"
-        aria-label="Upload, drop, or paste an image for OCR"
-      >
-        <strong>Drop / paste image</strong>
-        <span>works on New Tab too · Ctrl+V after Win+Shift+S</span>
-      </div>
-      <input id="ocr-file" type="file" accept="image/*" hidden />
-      <div class="ocr-buttons">
-        <button type="button" id="ocr-clipboard" class="btn-secondary">
-          From clipboard (Win+Shift+S)
-        </button>
-        <button type="button" id="ocr-region" class="btn-secondary">
-          Capture region on page
-        </button>
-      </div>
+      <button type="button" id="ocr-start" class="btn-ocr">OCR</button>
+      <p class="ocr-hint">
+        Uses clipboard if an image is ready; otherwise opens the OCR panel.
+      </p>
       <p id="ocr-status" class="ocr-status" hidden></p>
     </section>
 
     <footer>
-      <button type="button" id="open-options">Manage commands</button>
+      <button type="button" id="open-options" class="btn-secondary">
+        Manage commands
+      </button>
       <p class="credit">
         v<span id="ext-version">—</span> · Henry Guan<br />
         <a href="mailto:Henry.guan@pvhmc.org">Henry.guan@pvhmc.org</a>

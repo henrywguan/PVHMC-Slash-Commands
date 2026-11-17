@@ -222,7 +222,7 @@ INC0012345
 
 From Options, the Message toolbar includes an **OCR** button. Upload a screenshot and the recognized plain text is inserted at the cursor — useful when building custom shortcuts from printed or on-screen content.
 
-For a full intake checklist (transcript, discrepancies, confidence), use `/ocr` on a page or the **OCR** section in the toolbar popup instead.
+For a full intake checklist (transcript, discrepancies, confidence), use `/ocr` on a page or the toolbar **OCR** button instead.
 
 ---
 

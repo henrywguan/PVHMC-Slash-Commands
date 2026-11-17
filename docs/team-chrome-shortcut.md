@@ -45,7 +45,7 @@ Personal shortcut libraries stay in each person’s Chrome storage and are **not
 ## Quick checks
 
 - Slash menu appears after typing `/` in a ticket field.
-- Toolbar popup shows **Manage commands** and OCR options.
+- Toolbar popup shows **OCR** and **Manage commands**.
 - If something looks old after you publish an update: quit Chrome completely → reopen via the shared shortcut.
 
 ## Need help?
