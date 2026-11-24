@@ -46,9 +46,9 @@
     </p>
     <div id="ocr-host-status">Starting…</div>
     <p class="hint">
-      Fallback host if the silent offscreen OCR document cannot start. Closing
-      the OCR results window also closes this window. Prefer leaving Chrome to
-      use offscreen — it will not appear on browser launch.
+      Legacy fallback page (not opened by the extension). If Chrome restored
+      this window, close it — OCR uses a silent offscreen host and only runs
+      when you click OCR.
     </p>
     <script src="vendor/tesseract.min.js"></script>
     <script src="host.js"></script>

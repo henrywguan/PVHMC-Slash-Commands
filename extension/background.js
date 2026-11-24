@@ -312,6 +312,11 @@ function pingOcrHost() {
   });
 }
 
+/**
+ * Legacy visible host — kept for emergency debugging only.
+ * Production never calls this: Chrome session-restores engine.html on the
+ * next launch, which looked like OCR starting by itself.
+ */
 async function openEngineWindow() {
   engineWindowWanted = true;
   const existing = await findEngineTab();
@@ -359,9 +364,9 @@ async function openOffscreenHost() {
 }
 
 /**
- * Prefer silent offscreen host so Chrome session restore cannot pop a visible
- * OCR engine window on launch. Fall back to engine.html popup only if
- * offscreen cannot start.
+ * Silent offscreen host only. Never open engine.html — Chrome would
+ * session-restore that popup on the next launch.
+ * OCR host starts only when recognize runs (OCR button / panel / slash).
  */
 async function ensureOcrHost() {
   if (hostReady) {
@@ -374,14 +379,12 @@ async function ensureOcrHost() {
   }
 
   // Never adopt a session-restored engine popup — close it and use offscreen.
-  if (!engineWindowWanted) {
-    const stray = await findEngineTabs();
-    if (stray.length) {
-      console.info(
-        "[PVHMC Slash] closing stray OCR engine window(s) before host start"
-      );
-      await dismissLeftoverEngineWindows();
-    }
+  const stray = await findEngineTabs();
+  if (stray.length) {
+    console.info(
+      "[PVHMC Slash] closing stray OCR engine window(s) before host start"
+    );
+    await dismissLeftoverEngineWindows();
   }
 
   // Alive offscreen host but SW lost ready flag.
@@ -396,22 +399,6 @@ async function ensureOcrHost() {
     }
   }
 
-  // Intentional engine window still up (rare fallback path).
-  if (engineWindowWanted) {
-    const engineTab = await findEngineTab();
-    if (engineTab) {
-      hostMode = "engine";
-      engineWindowId = engineTab.windowId ?? engineWindowId;
-      try {
-        await pingOcrHost();
-        markHostReady();
-        return;
-      } catch {
-        await closeOcrHost();
-      }
-    }
-  }
-
   if (hostCreating) {
     await hostCreating;
     if (!hostReady) await waitHostReady();
@@ -423,11 +410,10 @@ async function ensureOcrHost() {
     try {
       await openOffscreenHost();
     } catch (err) {
-      console.warn(
-        "[PVHMC Slash] offscreen OCR failed; falling back to engine window",
-        err
+      console.warn("[PVHMC Slash] offscreen OCR host failed", err);
+      throw new Error(
+        "OCR host could not start. Reload the extension (chrome://extensions) and try again."
       );
-      await openEngineWindow();
     }
   })();
   try {
@@ -888,7 +874,7 @@ chrome.runtime.onInstalled.addListener(async () => {
     const samples = await loadSampleCommands();
     await seedIfEmpty(samples);
     console.info("[PVHMC Slash] seeded sample commands");
-    // Never warm OCR on install/update — that opens the engine popup.
+    // Never create an OCR host on install/update — only dismiss leftovers.
     scheduleDismissLeftoverOcrHosts();
   } catch (err) {
     console.error("[PVHMC Slash] seed failed", err);

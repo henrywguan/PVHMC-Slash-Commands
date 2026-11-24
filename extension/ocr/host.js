@@ -799,16 +799,6 @@
       void killTessWorker();
       void killTrocr();
       setStatus("OCR settings changed — will reload on next snip.");
-      void ensureEngine()
-        .then((eng) => {
-          setStatus(
-            `Ready — on-device OCR idle (${engineLabel(eng)}).`
-          );
-          signalReady();
-        })
-        .catch((err) => {
-          setStatus(err?.message || "OCR engine failed to start.");
-        });
     });
   } catch {
     /* ignore */
@@ -900,17 +890,9 @@
     });
   });
 
+  // Ready for pings only — do not warm PP-OCR / Tesseract / TrOCR until a
+  // recognize job arrives. Eager load made session-restored engine.html look
+  // like OCR started on Chrome launch.
   signalReady();
-  setStatus("Starting on-device OCR engine…");
-  void ensureEngine()
-    .then((eng) => {
-      setStatus(
-        `Ready — on-device OCR idle (${engineLabel(eng)}). Closes with the results window.`
-      );
-      signalReady();
-    })
-    .catch((err) => {
-      setStatus(err?.message || "OCR engine failed to start.");
-      console.warn("[PVHMC OCR] preload failed", err);
-    });
+  setStatus("OCR host idle — waiting for a job.");
 })();
