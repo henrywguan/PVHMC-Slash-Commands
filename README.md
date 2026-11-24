@@ -12,7 +12,7 @@ Built for PVHMC’s Remedyforce / Salesforce work. Runs entirely in Chrome — n
 |---|---|
 | **Author** | Henry Guan |
 | **Contact** | [Henry.guan@pvhmc.org](mailto:Henry.guan@pvhmc.org) |
-| **Version** | 0.8.14 |
+| **Version** | 0.8.15 |
 | **Chrome** | Manifest V3 · Chrome 114+ |
 | **Distribution** | Internal — load unpacked (or from a local/shared server folder) |
 

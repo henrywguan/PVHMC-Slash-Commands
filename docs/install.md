@@ -49,8 +49,8 @@ Your personal shortcut list lives in Chrome storage (`chrome.storage.local`) and
 | `activeTab` | OCR region capture / messaging the current tab |
 | `clipboardRead` | `{{clipboard}}` form fields and OCR from Win+Shift+S snips |
 | `scripting` | Inject OCR UI into the page (bypasses site CSP) |
-| `offscreen` | Silent on-device OCR host (no visible engine window) |
-| `tabs` | Find/close leftover OCR engine windows after Chrome session restore |
+| `offscreen` | Silent on-device OCR host (starts only when you use OCR; no visible engine window) |
+| `tabs` | Close leftover OCR engine windows if Chrome session-restored an older build |
 | `alarms` | Durable cleanup if the service worker sleeps during dismiss |
 | Host access | Slash menu and OCR on Remedyforce and other sites |
 

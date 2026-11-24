@@ -6,8 +6,8 @@
   </head>
   <body>
     <!--
-      Primary silent OCR host (no visible window). engine.html is only used
-      if offscreen createDocument fails.
+      Sole OCR host (no visible window). Models load only on the first
+      recognize job — never on Chrome launch. engine.html is legacy only.
     -->
     <script src="vendor/tesseract.min.js"></script>
     <script src="host.js"></script>
