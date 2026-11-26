@@ -1,6 +1,6 @@
 # User guide
 
-A short tour of shortcuts, form fields, and on-device OCR for **PVHMC Slash Commands** (v0.8.16).
+A short tour of shortcuts, form fields, and on-device OCR for **PVHMC Slash Commands** (v0.8.17).
 
 ## Shortcuts
 
@@ -13,9 +13,13 @@ Shortcuts are reusable messages. Each one has:
 ### Run a shortcut
 
 1. Click into any editable field on any website (including Remedyforce).
-2. Type your trigger (default `/`) and keep typing.
-3. **Exact match fires immediately** — if what you typed matches a shortcut name exactly (for example `/hg`), it runs with no Enter or click.
+2. Type your trigger (default `/`) and keep typing — **or** press **Ctrl+Shift+Space** (Mac: **⌘⇧Space**) to open the command palette without typing `/`.
+3. **Exact match fires immediately** when you type the full shortcut (for example `/hg`) — no Enter or click. The palette hotkey always shows the menu so you can pick with ↑ / ↓.
 4. Otherwise use ↑ / ↓ and **Enter**, or click a row in the filter menu.
+
+Change the palette shortcut at `chrome://extensions` → **Keyboard shortcuts** → PVHMC Slash Commands.
+
+Competitor roadmap / future ideas: [competitive-research.md](competitive-research.md).
 
 ### Manage the library
 

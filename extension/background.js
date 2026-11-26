@@ -1041,3 +1041,71 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     );
   return true;
 });
+
+/**
+ * Global hotkey → open slash menu in the focused text field (including
+ * Remedyforce / Salesforce iframes).
+ */
+async function openSlashPaletteInActiveTab() {
+  const [tab] = await chrome.tabs.query({
+    active: true,
+    currentWindow: true
+  });
+  if (!tab?.id) return;
+  const url = tab.url || "";
+  if (
+    !url ||
+    /^(chrome|chrome-extension|edge|about|devtools|https:\/\/chrome\.google\.com\/webstore)/i.test(
+      url
+    )
+  ) {
+    return;
+  }
+
+  try {
+    await ensureContentScripts(tab.id);
+  } catch (err) {
+    console.warn("[PVHMC Slash] palette: content scripts unavailable", err);
+    return;
+  }
+
+  const message = { type: "pvh-open-slash-palette" };
+  let focusProbe = [];
+  try {
+    focusProbe = await chrome.scripting.executeScript({
+      target: { tabId: tab.id, allFrames: true },
+      world: "ISOLATED",
+      func: () => {
+        try {
+          return document.hasFocus();
+        } catch {
+          return false;
+        }
+      }
+    });
+  } catch (err) {
+    console.warn("[PVHMC Slash] palette: focus probe failed", err);
+  }
+
+  const focused = (focusProbe || []).filter((row) => row?.result);
+  const frameIds = focused.length
+    ? focused.map((row) => row.frameId)
+    : [0];
+
+  for (const frameId of frameIds) {
+    try {
+      const res = await chrome.tabs.sendMessage(tab.id, message, { frameId });
+      if (res?.ok) return;
+      if (res?.error && !res.skipped) {
+        console.info("[PVHMC Slash] palette:", res.error);
+      }
+    } catch {
+      /* frame navigated away */
+    }
+  }
+}
+
+chrome.commands?.onCommand?.addListener((command) => {
+  if (command !== "open-slash-palette") return;
+  void openSlashPaletteInActiveTab();
+});
