@@ -331,8 +331,9 @@ async function openEngineWindow() {
     return;
   }
 
+  // ?wanted=1 is required — bare engine.html self-closes (session restore).
   const win = await chrome.windows.create({
-    url: chrome.runtime.getURL(ENGINE_URL),
+    url: `${chrome.runtime.getURL(ENGINE_URL)}?wanted=1`,
     type: "popup",
     focused: false,
     width: 420,
@@ -928,7 +929,24 @@ chrome.tabs.onRemoved.addListener(() => {
 });
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  // Restored engine.html closes itself; finish cleanup from the SW too.
+  if (msg?.type === "pvh-engine-self-close") {
+    void dismissLeftoverEngineWindows();
+    sendResponse({ ok: true });
+    return false;
+  }
+
   if (msg?.type === "pvh-ocr-host-ready" || msg?.type === "pvh-ocr-offscreen-ready") {
+    // Never adopt a session-restored / unsolicited engine.html as the host.
+    const tabUrl = sender?.tab?.url || "";
+    if (isEngineTabUrl(tabUrl) && !engineWindowWanted) {
+      console.info(
+        "[PVHMC Slash] ignoring ready from unsolicited OCR engine tab"
+      );
+      void dismissLeftoverEngineWindows();
+      sendResponse({ ok: true });
+      return false;
+    }
     markHostReady();
     sendResponse({ ok: true });
     return false;
