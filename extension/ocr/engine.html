@@ -2,55 +2,13 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <title>PVHMC OCR engine</title>
-    <style>
-      :root {
-        color-scheme: light;
-        --pvh: #6d213f;
-      }
-      body {
-        margin: 0;
-        font: 14px/1.45 "Segoe UI", system-ui, sans-serif;
-        background: #f7f4f5;
-        color: #1c1c1c;
-        padding: 16px 18px;
-      }
-      h1 {
-        margin: 0 0 6px;
-        font-size: 16px;
-        color: var(--pvh);
-      }
-      p {
-        margin: 0 0 10px;
-        color: #444;
-      }
-      #ocr-host-status {
-        padding: 10px 12px;
-        border-radius: 8px;
-        background: #fff;
-        border: 1px solid #e4d6db;
-        min-height: 1.4em;
-      }
-      .hint {
-        margin-top: 12px;
-        font-size: 12px;
-        color: #666;
-      }
-    </style>
+    <title></title>
+    <!--
+      Legacy page. Production OCR uses ocr/offscreen.html.
+      engine-boot.js closes this window immediately unless ?wanted=1
+      (stops Chrome session restore from showing an OCR popup on launch).
+    -->
+    <script src="engine-boot.js"></script>
   </head>
-  <body>
-    <h1>PVHMC on-device OCR</h1>
-    <p>
-      English documents and handwriting. Runs locally in this extension window —
-      images stay on your PC. Engines: PP-OCR, Tesseract (multi-PSM), TrOCR.
-    </p>
-    <div id="ocr-host-status">Starting…</div>
-    <p class="hint">
-      Legacy fallback page (not opened by the extension). If Chrome restored
-      this window, close it — OCR uses a silent offscreen host and only runs
-      when you click OCR.
-    </p>
-    <script src="vendor/tesseract.min.js"></script>
-    <script src="host.js"></script>
-  </body>
+  <body></body>
 </html>
