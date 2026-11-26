@@ -12,7 +12,7 @@ Built for PVHMC’s Remedyforce / Salesforce work. Runs entirely in Chrome — n
 |---|---|
 | **Author** | Henry Guan |
 | **Contact** | [Henry.guan@pvhmc.org](mailto:Henry.guan@pvhmc.org) |
-| **Version** | 0.8.16 |
+| **Version** | 0.8.17 |
 | **Chrome** | Manifest V3 · Chrome 114+ |
 | **Distribution** | Internal — load unpacked (or from a local/shared server folder) |
 
@@ -65,7 +65,9 @@ Full write-up: [docs/team-chrome-shortcut.md](docs/team-chrome-shortcut.md)
 ## What you can do
 
 ### Slash shortcuts
-Reusable snippets for acknowledgments, triage notes, resolutions, signatures, and anything else your team types often. The menu filters as you type; an exact shortcut name runs immediately.
+Reusable snippets for acknowledgments, triage notes, resolutions, signatures, and anything else your team types often. The menu filters as you type; an exact shortcut name runs immediately. Or press **Ctrl+Shift+Space** (Mac: **⌘⇧Space**) in a text field to open the command palette without typing `/` — change the key under `chrome://extensions` → Keyboard shortcuts.
+
+Roadmap vs other tools: [docs/competitive-research.md](docs/competitive-research.md).
 
 ### Form fields
 One shortcut can ask for caller name, priority, impact, and more before it inserts. Build fields with the Message toolbar — or type placeholders like `{{text:Caller Name}}`.
@@ -138,7 +140,7 @@ extension/          ← load this folder in Chrome
   ocr/trocr/        TrOCR handwriting (quantized ONNX)
   data/             Sample commands + intake template
 
-docs/               Install, user guide, form-fields guide, logo
+docs/               Install, user guide, form-fields guide, competitive research, logo
 design/logo/        Logo brief, concepts, and icon kit
 .cursor/skills/     Integrated logo-design skill (lite)
 reference/          Internal engineering notes (not part of the UI)

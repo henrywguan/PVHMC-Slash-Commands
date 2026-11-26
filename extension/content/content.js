@@ -348,6 +348,49 @@
     renderMenu(caretRect(el));
   }
 
+  /**
+   * Global hotkey (Ctrl/⌘+Shift+Space): open the slash menu without typing /.
+   * Inserts the trigger at the caret when needed so runCommand can replace it.
+   */
+  function openSlashPalette() {
+    if (!settings.enabled) {
+      return { ok: false, error: "PVHMC Slash Commands is disabled." };
+    }
+    const el = Expand.deepestEditable(document.activeElement);
+    if (!el) {
+      return {
+        ok: false,
+        error: "Click into a text field first, then press the shortcut again."
+      };
+    }
+
+    activeEditable = el;
+    let match = getTriggerMatch(el);
+    if (!match) {
+      const trigger = settings.trigger || "/";
+      let before = "";
+      if ("value" in el && typeof el.selectionStart === "number") {
+        before = el.value.slice(0, el.selectionStart);
+      } else if (el.isContentEditable) {
+        before = textBeforeCaret(el) || "";
+      }
+      const needSpace =
+        before.length > 0 && !/[\s\u00A0]$/.test(before);
+      Expand.insertAtCaret(el, needSpace ? ` ${trigger}` : trigger, 0);
+      match = getTriggerMatch(el);
+    }
+    if (!match) {
+      return { ok: false, error: "Could not open the command palette here." };
+    }
+
+    const trigger = settings.trigger || "/";
+    query = match.token.slice(trigger.length);
+    selectedIndex = 0;
+    // Palette hotkey always shows the menu — do not auto-fire exact matches.
+    renderMenu(caretRect(el));
+    return { ok: true };
+  }
+
   function onKeyDown(e) {
     if (!settings.enabled) return;
 
@@ -418,6 +461,16 @@
    * frames do not answer first with a false error (all_frames content scripts).
    */
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+    if (msg?.type === "pvh-open-slash-palette") {
+      // Only the focused frame should open the menu (all_frames content scripts).
+      if (!document.hasFocus()) {
+        sendResponse({ ok: false, skipped: true });
+        return false;
+      }
+      sendResponse(openSlashPalette());
+      return false;
+    }
+
     if (msg?.type !== "pvh-open-ocr") return;
     if (window !== window.top) return;
     (async () => {
