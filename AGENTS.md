@@ -36,3 +36,13 @@ Cloud Agent `gh` may be read-only. Then:
 - Branch from **`main`**, open PRs **into `main`** — never stack feature → feature unless he explicitly asks.
 - Prefer one PR at a time when changes depend on each other; otherwise independent PRs each based on `main`.
 - After he asks to merge, don’t ask whether to squash — **squash is the default**.
+
+## Modern Web Guidance & Chrome extension policy
+
+When using the `chrome-extensions` or `modern-web-guidance` skills in `.cursor/skills/`:
+
+- Target **Chrome 114 or newer only**, with no non-Chrome polyfills.
+- **Never create `CHROMEWEBSTORE.md`** — distribution is internal only.
+- **Keep the `<all_urls>` host permission** in `extension/manifest.json`.
+- **Preserve the intentional no-dismiss behavior** in `extension/content/form-modal.js`: backdrop clicks and `Escape` must not close the ticket form.
+- Always set **`DISABLE_TELEMETRY=1`** for any `modern-web-guidance` CLI run.
