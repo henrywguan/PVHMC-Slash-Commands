@@ -261,6 +261,18 @@ select {
   box-shadow: inset 0 1px 2px rgba(74, 21, 41, 0.25);
 }
 
+.line-icon {
+  display: block;
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
 .search {
   width: 100%;
   border: 1px solid var(--line-dark);
@@ -935,6 +947,292 @@ select {
   transform: translateY(1px);
 }
 
+/* —— Save confirmation toast —— */
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The popover is only a positioning shell; the card inside carries the look. */
+.save-toast {
+  --save-toast-duration: 4000ms;
+  position: fixed;
+  inset: auto 16px 72px auto;
+  width: min(340px, calc(100vw - 32px));
+  max-height: calc(100dvh - 88px);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  background: transparent;
+  color: #fffdf7;
+  opacity: 0;
+  translate: 0 8px;
+  transition:
+    opacity 160ms var(--ease-in),
+    translate 160ms var(--ease-in),
+    display 160ms,
+    overlay 160ms;
+  transition-behavior: allow-discrete;
+}
+
+.save-toast:popover-open {
+  opacity: 1;
+  translate: 0 0;
+  transition-duration: 0s;
+}
+
+.save-toast-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 10px 15px 14px;
+  overflow: hidden;
+  border: 1px solid var(--header-deep);
+  border-radius: var(--radius);
+  background:
+    radial-gradient(120px 80px at 28px 50%, rgba(196, 90, 122, 0.55), transparent),
+    linear-gradient(160deg, var(--header-edge) 0%, var(--header) 45%, var(--header-deep) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+    0 4px 0 rgba(74, 21, 41, 0.35),
+    0 14px 34px rgba(42, 21, 32, 0.4);
+}
+
+/* One light sweep across the card on each save. */
+.save-toast-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 253, 247, 0.2) 50%, transparent 65%);
+  translate: -100% 0;
+  pointer-events: none;
+}
+
+.save-toast-badge {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #fffdf7, var(--select));
+  color: var(--brand);
+  box-shadow:
+    0 0 0 4px rgba(255, 253, 247, 0.14),
+    0 2px 8px rgba(42, 21, 32, 0.4);
+}
+
+.save-toast-badge::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid #f8c9d8;
+  border-radius: 50%;
+  opacity: 0;
+}
+
+.save-toast svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.save-toast-badge svg {
+  width: 22px;
+  height: 22px;
+}
+
+.save-toast-badge path {
+  stroke-dasharray: 1 2;
+  stroke-dashoffset: 0;
+}
+
+.save-toast-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.save-toast-title {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+}
+
+.save-toast-detail {
+  margin-top: 3px;
+  font-size: 12.5px;
+  color: var(--select);
+}
+
+.save-toast-shortcut {
+  margin-right: 6px;
+  padding: 1px 5px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: var(--radius);
+  background: rgba(42, 21, 32, 0.35);
+  color: #fff;
+  font-family: var(--mono);
+  font-weight: 700;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.save-toast-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--select);
+  cursor: pointer;
+  transition: background var(--t-hover) var(--ease-out);
+}
+
+.save-toast-close svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.2;
+}
+
+.save-toast-close:hover {
+  border-color: rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+
+.save-toast-close:focus-visible {
+  outline: 2px solid #fffdf7;
+  outline-offset: 1px;
+}
+
+.save-toast-timer {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--brand-glow), #f8c9d8);
+  transform-origin: left;
+  scale: 0 1;
+}
+
+.save-toast.is-in .save-toast-card {
+  transform-origin: bottom right;
+  animation: save-toast-in 380ms cubic-bezier(0.2, 1.25, 0.4, 1);
+}
+
+.save-toast.is-repeat .save-toast-card {
+  animation: save-toast-bump 280ms var(--ease-out);
+}
+
+.save-toast.is-in .save-toast-card::after {
+  animation: save-toast-sweep 800ms 150ms var(--ease-out);
+}
+
+.save-toast.is-in .save-toast-badge {
+  animation: save-toast-badge 420ms 60ms cubic-bezier(0.3, 1.6, 0.5, 1) backwards;
+}
+
+.save-toast.is-in .save-toast-badge::before {
+  animation: save-toast-ring 700ms 200ms var(--ease-out);
+}
+
+.save-toast.is-in .save-toast-badge path {
+  animation: save-toast-check 320ms 180ms var(--ease-out) backwards;
+}
+
+.save-toast.is-in .save-toast-timer {
+  animation: save-toast-countdown var(--save-toast-duration) linear forwards;
+}
+
+.save-toast.is-paused .save-toast-timer {
+  animation-play-state: paused;
+}
+
+@keyframes save-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.94);
+  }
+}
+
+@keyframes save-toast-bump {
+  40% {
+    transform: scale(1.035);
+  }
+}
+
+@keyframes save-toast-sweep {
+  to {
+    translate: 100% 0;
+  }
+}
+
+@keyframes save-toast-badge {
+  from {
+    transform: scale(0.4);
+  }
+}
+
+@keyframes save-toast-ring {
+  from {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+
+@keyframes save-toast-check {
+  from {
+    stroke-dashoffset: 1.1;
+  }
+}
+
+@keyframes save-toast-countdown {
+  from {
+    scale: 1 1;
+  }
+  to {
+    scale: 0 1;
+  }
+}
+
+@media (max-height: 320px) {
+  .save-toast {
+    bottom: 12px;
+    max-height: calc(100dvh - 24px);
+  }
+
+  .save-toast-card {
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+  }
+}
+
+@media (forced-colors: active) {
+  .save-toast-badge {
+    border: 1px solid CanvasText;
+  }
+}
+
 /* —— Dialogs (Derma DFrame pop) —— */
 
 .settings-dialog {
@@ -1099,5 +1397,18 @@ select {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .save-toast,
+  .save-toast-card,
+  .save-toast-card::after,
+  .save-toast-badge,
+  .save-toast-badge::before,
+  .save-toast-badge path {
+    animation: none !important;
+  }
+
+  .save-toast-timer {
+    display: none;
   }
 }

@@ -5,6 +5,7 @@ import {
   deleteCommand,
   getSettings
 } from "./lib/storage.js";
+import { notifySaved, dismissSaveToast } from "./lib/save-feedback.js";
 
 const FF = globalThis.PvhSlashFormFields;
 const Expand = globalThis.PvhSlashExpand;
@@ -128,11 +129,16 @@ document.getElementById("empty-create").addEventListener("click", () => {
 
 searchEl.addEventListener("input", renderList);
 
+let savingCommand = false;
+
 document.getElementById("save-command").addEventListener("click", async () => {
+  // Ignore clicks while a save is in flight so a new shortcut isn't duplicated.
+  if (savingCommand) return;
   const shortcut = document.getElementById("cmd-shortcut").value.trim();
   const name = document.getElementById("cmd-name").value.trim();
   const body = document.getElementById("cmd-body").value;
   if (!shortcut || !name || !body) {
+    dismissSaveToast();
     alert("Name, shortcut, and message are required.");
     return;
   }
@@ -144,9 +150,21 @@ document.getElementById("save-command").addEventListener("click", async () => {
       : `/${shortcut.replace(/^\/*/, "")}`,
     body
   };
-  await upsertCommand(command);
-  selectedId = command.id;
-  await refresh();
+  savingCommand = true;
+  try {
+    try {
+      await upsertCommand(command);
+    } catch (err) {
+      dismissSaveToast();
+      alert(`Could not save shortcut: ${err?.message || err}`);
+      return;
+    }
+    selectedId = command.id;
+    await refresh();
+    notifySaved(command);
+  } finally {
+    savingCommand = false;
+  }
 });
 
 document.getElementById("delete-command").addEventListener("click", async () => {
