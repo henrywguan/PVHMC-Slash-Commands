@@ -15,7 +15,9 @@ const DEFAULT_SETTINGS = {
   /** @type {'auto'|'ppocr'|'tesseract'|'trocr'} */
   ocrEngine: "auto",
   /** @type {'auto'|'document'|'handwriting'} */
-  ocrProfile: "auto"
+  ocrProfile: "auto",
+  /** @type {'current'|'flat'|'dark'|'glass'|'contrast'|'night'|'compact'} */
+  theme: "current"
 };
 
 export async function getSettings() {

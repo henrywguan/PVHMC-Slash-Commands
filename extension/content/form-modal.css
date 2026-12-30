@@ -1,10 +1,35 @@
 /* Runtime form-field modal — PVHMC Derma popup choreography */
 
 .pvh-slash-overlay {
+  --ink: #2a1520;
+  --muted: #7a5a66;
+  --cream: #f5f3ea;
+  --cream-deep: #ebe6d6;
+  --panel: #faf8f1;
+  --panel-raised: #fffdf7;
+  --line: #c9b8a8;
+  --line-dark: #8a6a74;
+  --header: #6d213f;
+  --header-deep: #4a1529;
+  --header-edge: #8a3a58;
+  --brand: #6d213f;
+  --brand-dark: #561832;
+  --brand-hot: #a33d5c;
+  --label: #6d213f;
+  --on-header: #fffdf7;
+  --on-btn: #ffffff;
+  --solid-surface: #fffdf7;
+  --overlay: rgba(42, 21, 32, 0.55);
+  --focus-ring: rgba(163, 61, 92, 0.22);
+  --header-fill: linear-gradient(180deg, #8a3a58, #6d213f 40%, #4a1529);
+  --header-fill-mid: linear-gradient(180deg, #8a3a58, #6d213f 40%, #4a1529);
+  --brand-fill: linear-gradient(180deg, #a33d5c, #6d213f 55%, #561832);
+  --btn-face: linear-gradient(180deg, #fffdf7, #f5f3ea);
+  --radius: 4px;
   position: fixed;
   inset: 0;
   z-index: 2147483646;
-  background: rgba(42, 21, 32, 0.55);
+  background: var(--overlay);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -13,13 +38,13 @@
 }
 
 .pvh-slash-modal {
-  background: #faf8f1;
-  color: #2a1520;
+  background: var(--panel);
+  color: var(--ink);
   width: min(440px, calc(100vw - 32px));
   max-height: min(80vh, 640px);
   overflow: auto;
-  border-radius: 4px;
-  border: 2px solid #4a1529;
+  border-radius: var(--radius);
+  border: 2px solid var(--header-deep);
   box-shadow:
     0 8px 0 rgba(74, 21, 41, 0.18),
     0 18px 40px rgba(42, 21, 32, 0.28);
@@ -30,8 +55,8 @@
 .pvh-slash-modal-head {
   display: flex;
   align-items: stretch;
-  background: linear-gradient(180deg, #8a3a58, #6d213f 40%, #4a1529);
-  border-bottom: 1px solid #4a1529;
+  background: var(--header-fill-mid);
+  border-bottom: 1px solid var(--header-deep);
 }
 
 .pvh-slash-modal h2 {
@@ -41,7 +66,7 @@
   font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.02em;
-  color: #fffdf7;
+  color: var(--on-header);
   text-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
 }
 
@@ -52,7 +77,7 @@
   border: 0;
   border-left: 1px solid rgba(255, 253, 247, 0.18);
   background: transparent;
-  color: #fffdf7;
+  color: var(--on-header);
   font-size: 18px;
   line-height: 1;
   cursor: pointer;
@@ -64,14 +89,14 @@
 }
 
 .pvh-slash-close:focus-visible {
-  outline: 2px solid #fffdf7;
+  outline: 2px solid var(--on-header);
   outline-offset: -2px;
 }
 
 .pvh-slash-modal .sub {
   margin: 12px 14px 0;
   font-size: 12px;
-  color: #7a5a66;
+  color: var(--muted);
 }
 
 .pvh-slash-form {
@@ -87,7 +112,7 @@
   font-size: 11px;
   font-weight: 700;
   margin-bottom: 5px;
-  color: #6d213f;
+  color: var(--label);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -97,12 +122,12 @@
 .pvh-slash-field select {
   width: 100%;
   box-sizing: border-box;
-  border: 1px solid #8a6a74;
-  border-radius: 4px;
+  border: 1px solid var(--line-dark);
+  border-radius: var(--radius);
   padding: 8px 10px;
   font-size: 13px;
-  background: #fffdf7;
-  color: #2a1520;
+  background: var(--solid-surface);
+  color: var(--ink);
   box-shadow: inset 1px 1px 0 rgba(74, 21, 41, 0.08);
   font-family: inherit;
 }
@@ -111,10 +136,10 @@
 .pvh-slash-field textarea:focus,
 .pvh-slash-field select:focus {
   outline: none;
-  border-color: #a33d5c;
+  border-color: var(--brand-hot);
   box-shadow:
     inset 1px 1px 0 rgba(74, 21, 41, 0.08),
-    0 0 0 2px rgba(163, 61, 92, 0.22);
+    0 0 0 2px var(--focus-ring);
 }
 
 .pvh-slash-field textarea {
@@ -129,7 +154,7 @@
   font-size: 13px;
   text-transform: none;
   letter-spacing: 0;
-  color: #2a1520;
+  color: var(--ink);
 }
 
 .pvh-slash-actions {
@@ -138,12 +163,12 @@
   gap: 8px;
   margin-top: 12px;
   padding: 12px 14px 14px;
-  background: #ebe6d6;
-  border-top: 1px solid #c9b8a8;
+  background: var(--cream-deep);
+  border-top: 1px solid var(--line);
 }
 
 .pvh-slash-actions button {
-  border-radius: 4px;
+  border-radius: var(--radius);
   padding: 8px 14px;
   font-size: 13px;
   cursor: pointer;
@@ -160,25 +185,36 @@
 }
 
 .pvh-slash-cancel {
-  border: 1px solid #8a6a74;
-  background: linear-gradient(180deg, #fffdf7, #f5f3ea);
-  color: #2a1520;
+  border: 1px solid var(--line-dark);
+  background: var(--btn-face);
+  color: var(--ink);
   box-shadow: inset 0 1px 0 #fff;
 }
 
 .pvh-slash-cancel:hover {
-  background: #ebe6d6;
+  background: var(--cream-deep);
 }
 
 .pvh-slash-insert {
-  border: 1px solid #4a1529;
-  background: linear-gradient(180deg, #a33d5c, #6d213f 55%, #561832);
-  color: #fff;
+  border: 1px solid var(--header-deep);
+  background: var(--brand-fill);
+  color: var(--on-btn);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
 .pvh-slash-insert:hover {
   filter: brightness(1.08);
+}
+
+.pvh-slash-overlay[data-pvh-theme="dark"] .pvh-slash-insert,
+.pvh-slash-overlay[data-pvh-theme="night"] .pvh-slash-insert {
+  background: var(--header-fill-mid);
+  color: var(--on-header);
+}
+
+.pvh-slash-overlay[data-pvh-theme="dark"] .pvh-slash-field label,
+.pvh-slash-overlay[data-pvh-theme="night"] .pvh-slash-field label {
+  color: var(--brand);
 }
 
 @keyframes pvh-derma-pop {
