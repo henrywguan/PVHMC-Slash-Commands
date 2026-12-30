@@ -1,6 +1,6 @@
 # User guide
 
-A short tour of shortcuts, form fields, and on-device OCR for **PVHMC Slash Commands** (v0.8.18).
+A short tour of shortcuts, form fields, and on-device OCR for **PVHMC Slash Commands** (v0.8.19).
 
 ## Shortcuts
 
@@ -19,6 +19,8 @@ Shortcuts are reusable messages. Each one has:
 
 Change the palette shortcut at `chrome://extensions` → **Keyboard shortcuts** → PVHMC Slash Commands.
 
+Pick a look in **Options → Settings → Theme**. Current keeps the cream-and-burgundy Derma skin. The other choices are Flat clinical, Dark mode, Glass UI, High contrast, Night dim, and Compact. The choice applies immediately to the popup, options, form modal, save toast, slash menu, and OCR panel.
+
 Competitor roadmap / future ideas: [competitive-research.md](competitive-research.md).
 
 ### Manage the library
@@ -30,7 +32,7 @@ From there you can:
 - Add, edit, and delete shortcuts  
 - Search and scroll the library  
 - Export / import JSON  
-- Change the trigger character and enable/disable the extension (gear in the top bar)  
+- Change the trigger character, theme, and enable/disable the extension (gear in the top bar)  
 - Build Messages with the toolbar (fields, date, clipboard, OCR)  
 - Test a shortcut in the built-in test box  
 

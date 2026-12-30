@@ -1,10 +1,13 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="pvh-theme-root" data-pvh-theme="current">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
     <title>PVHMC Slash Commands — Options</title>
     <link rel="stylesheet" href="options.css" />
+    <link rel="stylesheet" href="themes.css" />
+    <script src="lib/theme.js"></script>
   </head>
   <body>
     <header class="topbar">
@@ -313,6 +316,46 @@
           Trigger character
           <input id="set-trigger" type="text" maxlength="3" value="/" />
         </label>
+        <fieldset class="theme-picker">
+          <legend>Theme</legend>
+          <div class="theme-grid" id="set-theme" role="radiogroup" aria-label="Theme">
+            <label class="theme-option">
+              <input type="radio" name="theme" value="current" checked />
+              <span class="theme-swatch" data-theme="current" aria-hidden="true"></span>
+              <span class="theme-option-text">Current<span class="theme-option-hint">Cream and burgundy Derma</span></span>
+            </label>
+            <label class="theme-option">
+              <input type="radio" name="theme" value="flat" />
+              <span class="theme-swatch" data-theme="flat" aria-hidden="true"></span>
+              <span class="theme-option-text">Flat clinical<span class="theme-option-hint">Clean sage surfaces</span></span>
+            </label>
+            <label class="theme-option">
+              <input type="radio" name="theme" value="dark" />
+              <span class="theme-swatch" data-theme="dark" aria-hidden="true"></span>
+              <span class="theme-option-text">Dark mode<span class="theme-option-hint">Low-light burgundy</span></span>
+            </label>
+            <label class="theme-option">
+              <input type="radio" name="theme" value="glass" />
+              <span class="theme-swatch" data-theme="glass" aria-hidden="true"></span>
+              <span class="theme-option-text">Glass UI<span class="theme-option-hint">Frosted chrome, solid fields</span></span>
+            </label>
+            <label class="theme-option">
+              <input type="radio" name="theme" value="contrast" />
+              <span class="theme-swatch" data-theme="contrast" aria-hidden="true"></span>
+              <span class="theme-option-text">High contrast<span class="theme-option-hint">Black, white, and yellow</span></span>
+            </label>
+            <label class="theme-option">
+              <input type="radio" name="theme" value="night" />
+              <span class="theme-swatch" data-theme="night" aria-hidden="true"></span>
+              <span class="theme-option-text">Night dim<span class="theme-option-hint">Warm dim for late shifts</span></span>
+            </label>
+            <label class="theme-option">
+              <input type="radio" name="theme" value="compact" />
+              <span class="theme-swatch" data-theme="compact" aria-hidden="true"></span>
+              <span class="theme-option-text">Compact<span class="theme-option-hint">Tighter layout, same colors</span></span>
+            </label>
+          </div>
+        </fieldset>
         <label>
           OCR engine (on-device, English)
           <select id="set-ocr-engine">

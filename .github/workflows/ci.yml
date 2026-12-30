@@ -24,4 +24,5 @@ jobs:
           if command -v node >/dev/null; then
             find extension -name '*.js' ! -path '*/ocr/vendor/*' -print0 \
               | xargs -0 -n1 node --check
+            node scripts/check-theme.mjs
           fi

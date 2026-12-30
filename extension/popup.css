@@ -5,6 +5,13 @@
   --brand: #6d213f;
   --line: #e8e4d8;
   --card: #ffffff;
+  --kbd-bg: #f3e8ee;
+  --kbd-border: #d4b8c3;
+  --popup-ocr: #b91c1c;
+  --on-btn: #ffffff;
+  --header: #6d213f;
+  --on-header: #ffffff;
+  --label: #6d213f;
 }
 
 * {
@@ -73,9 +80,9 @@ header {
 
 kbd {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  background: #f3e8ee;
+  background: var(--kbd-bg);
   color: var(--brand);
-  border: 1px solid #d4b8c3;
+  border: 1px solid var(--kbd-border);
   border-radius: 4px;
   padding: 0 4px;
 }
@@ -108,8 +115,8 @@ kbd {
   border: 0;
   border-radius: 10px;
   padding: 14px 12px;
-  background: #b91c1c;
-  color: #fff;
+  background: var(--popup-ocr);
+  color: var(--on-btn);
   font: inherit;
   font-size: 16px;
   font-weight: 750;
@@ -141,7 +148,7 @@ kbd {
 }
 
 .ocr-status.is-error {
-  color: #b91c1c;
+  color: var(--popup-ocr);
 }
 
 footer {
@@ -157,7 +164,7 @@ button:not(.btn-ocr),
   border-radius: 8px;
   padding: 10px 12px;
   background: var(--brand);
-  color: #fff;
+  color: var(--on-btn);
   font-weight: 650;
   cursor: pointer;
   font: inherit;
@@ -169,9 +176,9 @@ button:not(.btn-ocr):hover,
 }
 
 .btn-secondary {
-  background: #fff;
+  background: var(--card);
   color: var(--brand);
-  border: 1px solid #d4b8c3;
+  border: 1px solid var(--kbd-border);
 }
 
 .credit {

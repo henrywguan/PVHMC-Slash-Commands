@@ -2,9 +2,9 @@ html,
 body {
   margin: 0;
   min-height: 100%;
-  background: #f5f3ea;
+  background: var(--ocr-bg, #f5f3ea);
   font: 13px/1.45 "Segoe UI", system-ui, sans-serif;
-  color: #1f2937;
+  color: var(--ocr-ink, #1f2937);
 }
 
 body {
@@ -30,14 +30,14 @@ body {
 .ocr-results-note {
   margin: 0;
   font-size: 12px;
-  color: #64748b;
+  color: var(--ocr-muted, #64748b);
 }
 
 .ocr-results-note kbd {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  background: #f3e8ee;
-  color: #6d213f;
-  border: 1px solid #d4b8c3;
+  background: var(--ocr-select, #f3e8ee);
+  color: var(--ocr-brand, #6d213f);
+  border: 1px solid var(--ocr-select-border, #d4b8c3);
   border-radius: 4px;
   padding: 0 4px;
 }

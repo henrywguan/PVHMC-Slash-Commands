@@ -9,6 +9,7 @@ import { seedIfEmpty } from "./lib/storage.js";
 const CONTENT_JS = [
   "lib/form-fields.js",
   "lib/expand.js",
+  "lib/theme.js",
   "content/form-modal.js",
   "content/content.js"
 ];
@@ -16,7 +17,8 @@ const CONTENT_JS = [
 const CONTENT_CSS = [
   "content/content.css",
   "content/form-modal.css",
-  "content/ocr-panel.css"
+  "content/ocr-panel.css",
+  "themes.css"
 ];
 
 /**

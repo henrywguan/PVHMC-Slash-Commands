@@ -3,9 +3,12 @@ import {
   saveCommands,
   upsertCommand,
   deleteCommand,
-  getSettings
+  getSettings,
+  saveSettings
 } from "./lib/storage.js";
 import { notifySaved, dismissSaveToast } from "./lib/save-feedback.js";
+
+const Theme = globalThis.PvhTheme;
 
 const FF = globalThis.PvhSlashFormFields;
 const Expand = globalThis.PvhSlashExpand;
@@ -22,7 +25,19 @@ const bodyEl = () => document.getElementById("cmd-body");
 
 let commands = [];
 let selectedId = null;
-let settings = { trigger: "/", enabled: true };
+let settings = { trigger: "/", enabled: true, theme: "current" };
+
+function selectedTheme() {
+  const checked = document.querySelector('#set-theme input[name="theme"]:checked');
+  return Theme?.normalizeTheme(checked?.value) || "current";
+}
+
+function setThemeRadios(theme) {
+  const id = Theme?.normalizeTheme(theme) || "current";
+  const input = document.querySelector(`#set-theme input[name="theme"][value="${id}"]`);
+  if (input) input.checked = true;
+}
+
 let selectedDateFormat = "MM/dd/yyyy";
 
 function uuid() {
@@ -263,7 +278,16 @@ document.getElementById("open-settings").addEventListener("click", async () => {
   const prof = s.ocrProfile || "auto";
   document.getElementById("set-ocr-profile").value =
     prof === "document" || prof === "handwriting" ? prof : "auto";
+  setThemeRadios(s.theme);
   settingsDialog.showModal();
+});
+
+document.getElementById("set-theme").addEventListener("change", async (e) => {
+  const input = e.target;
+  if (!(input instanceof HTMLInputElement) || input.name !== "theme") return;
+  const theme = Theme?.normalizeTheme(input.value) || "current";
+  Theme?.applyTheme(theme);
+  settings = await saveSettings({ theme });
 });
 
 document.getElementById("settings-form").addEventListener("submit", async (e) => {
@@ -283,17 +307,20 @@ document.getElementById("settings-form").addEventListener("submit", async (e) =>
     ocrProfileRaw === "document" || ocrProfileRaw === "handwriting"
       ? ocrProfileRaw
       : "auto";
+  const theme = selectedTheme();
   const next = {
     ...(await getSettings()),
     enabled: document.getElementById("set-enabled").checked,
     trigger,
     ocrEngine,
-    ocrProfile
+    ocrProfile,
+    theme
   };
   // Drop legacy workflow-hotkey overrides if still stored.
   delete next.workflowHotkeys;
   await chrome.storage.local.set({ settings: next });
   settings = next;
+  Theme?.applyTheme(theme);
   settingsDialog.close();
 });
 

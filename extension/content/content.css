@@ -1,14 +1,21 @@
 .pvh-slash-menu {
+  --slash-bg: #ffffff;
+  --slash-ink: #0f172a;
+  --slash-border: #d4b8c3;
+  --slash-hover: #f3e8ee;
+  --slash-brand: #6d213f;
+  --slash-muted: #64748b;
+  --slash-shadow: 0 12px 40px rgba(109, 33, 63, 0.18);
   position: fixed;
   z-index: 2147483645;
   width: 340px;
   max-height: 280px;
   overflow: auto;
-  background: #ffffff;
-  color: #0f172a;
-  border: 1px solid #d4b8c3;
+  background: var(--slash-bg);
+  color: var(--slash-ink);
+  border: 1px solid var(--slash-border);
   border-radius: 10px;
-  box-shadow: 0 12px 40px rgba(109, 33, 63, 0.18);
+  box-shadow: var(--slash-shadow);
   padding: 6px;
   font-family: "Segoe UI", system-ui, sans-serif;
 }
@@ -31,13 +38,13 @@
 
 .pvh-slash-item:hover,
 .pvh-slash-item.is-active {
-  background: #f3e8ee;
+  background: var(--slash-hover);
 }
 
 .pvh-slash-item .sc {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-weight: 700;
-  color: #6d213f;
+  color: var(--slash-brand);
 }
 
 .pvh-slash-item .nm {
@@ -50,5 +57,5 @@
 .pvh-slash-empty {
   padding: 12px 14px;
   font-size: 12px;
-  color: #64748b;
+  color: var(--slash-muted);
 }
